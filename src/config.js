@@ -43,6 +43,7 @@ export const PUNTOS_FASE2 = {
   preventivoInnecesario: -10,
   repuesto: -20,
   emergencia: -40,
+  dimensionado: 25, // fin del turno sin reparaciones de emergencia y con 1 repuesto o menos sin usar (decisión F2-A21)
 };
 // Colores de la herramienta (docs/arte.md 13.1): verde y amarillo de la paleta y los dos colores nuevos 15 y 16.
 export const COLORES_HERRAMIENTA = {

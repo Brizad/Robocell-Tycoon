@@ -94,7 +94,7 @@ export class Resultados extends Phaser.Scene {
 
     // Logros: los 6, con los ganados en este turno resaltados. Cada uno es clicable y abre su ficha.
     const nuevos = planta.logrosDelTurno ?? [];
-    const progreso = Object.fromEntries((planta.logros?.progreso?.() ?? []).map((p) => [p.id, p.texto]));
+    const progreso = Object.fromEntries((planta.logros?.progreso?.(true) ?? []).map((p) => [p.id, p.texto]));
     const guardados = datosJugador(planta.jugador).logros;
     const tieneLogro = (id) => partida.logros.ganados.has(id) || id in guardados;
     texto(24, 286, `Logros de ${planta.jugador} (${LOGROS.filter((l) => tieneLogro(l.id)).length} de ${LOGROS.length}) · toca uno para ver su ficha`, { fontStyle: 'bold', color: TEXTO_HEX.espera });

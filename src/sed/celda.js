@@ -429,6 +429,11 @@ export class Celda {
     if (this.terminado) return;
     this.terminado = true;
     this.resultado = resultado;
+    // Fase 2 (guía 5.7.7, «recursos bien dimensionados»): sin reparaciones de emergencia y sin sobrar más de 1 repuesto.
+    const h = this.herramientas;
+    if (h && !h.ilimitados && h.red && h.contadores.emergencias === 0 && h.repuestos <= 1) {
+      this.sumarPuntos(PUNTOS_FASE2.dimensionado, 'repuestos bien dimensionados');
+    }
     this.desactivarControlador();
     this.reloj.pausar();
     this._emitir({ tipo: 'finTurno', resultado, resumen: this.resumen() });

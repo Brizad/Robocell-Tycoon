@@ -26,14 +26,26 @@ export class Herramientas {
    * @param {number} [opciones.rngEstado] Estado del generador para continuar una partida (turno siguiente).
    * @param {Object<string,string>} [opciones.estados] Estado inicial de cada herramienta (por defecto se muestrea pi^(0)).
    * @param {number} [opciones.repuestos] Fichas iniciales de Repuestos (por defecto las del JSON). Infinity = sin límite.
+   * @param {object} [opciones.acumulados] Conteos n_ij, visitas y pasos de los turnos anteriores (Datos de la partida y logro L9).
    */
-  constructor({ json, redRepuestos = null, cncs = ['CNC1', 'CNC2'], semilla = SEMILLA_MARKOV, rngEstado = null, estados = {}, repuestos = null }) {
+  constructor({ json, redRepuestos = null, cncs = ['CNC1', 'CNC2'], semilla = SEMILLA_MARKOV, rngEstado = null, estados = {}, repuestos = null, acumulados = null }) {
     this.json = json;
     this.cncs = [...cncs];
     this.rng = crearAleatorio(semilla);
     if (rngEstado !== null && rngEstado !== undefined) this.rng.restaurarEstado(rngEstado);
     this.cadenas = {};
     for (const cnc of this.cncs) this.cadenas[cnc] = new CadenaMarkov(json, this.rng, { estadoInicial: estados[cnc] });
+    if (acumulados) {
+      for (const cnc of this.cncs) {
+        const a = acumulados[cnc];
+        if (!a) continue;
+        const c = this.cadenas[cnc];
+        c.conteos = a.conteos.map((f) => [...f]);
+        c.visitas = [...a.visitas];
+        c._k = a.k;
+        c.forzados = a.forzados ?? 0;
+      }
+    }
     this.peligroso = json.peligroso ?? 'Ruptura';
     this.pendiente = Object.fromEntries(this.cncs.map((c) => [c, null])); // paso sorteado del fresado en curso
     this.cambio = Object.fromEntries(this.cncs.map((c) => [c, false])); // cambio preventivo programado
@@ -238,7 +250,11 @@ export class Herramientas {
 
   /** Lo que pasa al turno siguiente: el estado de cada herramienta y el generador. */
   continuacion() {
-    return { estados: Object.fromEntries(this.cncs.map((c) => [c, this.estado(c)])), rngEstado: this.rng.obtenerEstado() };
+    const acumulados = Object.fromEntries(this.cncs.map((c) => {
+      const x = this.cadenas[c];
+      return [c, { conteos: x.conteos.map((f) => [...f]), visitas: [...x.visitas], k: x.k, forzados: x.forzados }];
+    }));
+    return { estados: Object.fromEntries(this.cncs.map((c) => [c, this.estado(c)])), rngEstado: this.rng.obtenerEstado(), acumulados };
   }
 
   /** Resumen para Resultados y el informe. */

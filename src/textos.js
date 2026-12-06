@@ -131,6 +131,7 @@ const ETIQUETA_PUNTOS = {
   'cambio preventivo de herramienta': 'cambio preventivo',
   'herramienta de emergencia (sin repuesto)': 'sin repuesto',
   'compra de repuesto': 'repuesto',
+  'repuestos bien dimensionados': 'almacén justo',
 };
 
 /** Nombre legible de un estado de la herramienta (con tilde, como en la ficha D.2). */
