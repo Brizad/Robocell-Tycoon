@@ -709,6 +709,7 @@ copia tal como se envió. Trabajo en la rama `fase2`.
 | N.º | Resultado | Qué pasó |
 |---|---|---|
 | 33 | Funcionó (con preguntas al equipo) | Secciones 5.2 a 5.6 de la guía: Python, habilidades, modelo, log, GDD, arte, entorno y base de la Fase 2 |
+| 34 | Funcionó (con decisiones anotadas) | Secciones 5.7 a 5.11 y 5.13: mecánicas, telemetría, pulido, minería de procesos, pruebas y entrega, trabajando solo toda la noche |
 
 ## Prompt 33 · Funcionó (con preguntas al equipo)
 
@@ -768,3 +769,127 @@ valores de la ficha D.2 (π, retorno 15,5, t = 14,5, 0,3648 y 0,8052) y falla si
 mapeo con preguntas abiertas), GDD sección 19, `docs/arte.md` sección 13 y `docs/decisiones_por_confirmar.md` («Fase 2», con el
 hallazgo H2 pendiente del docente). Decisiones que el pedido no definía y que quedaron como preguntas: F2-1 a F2-9 de
 `docs/decisiones_por_confirmar.md`.
+
+## Prompt 34 · Funcionó (con decisiones anotadas)
+
+*Fase 2, secciones 5.7 a 5.11 y 5.13: decisiones F2-1 a F2-9, mecánicas de Markov, registrador y exportación del log, pulido,
+minería de procesos, pruebas, entrega y reporte. El agente trabajó solo, sin preguntar, y anotó cada decisión.*
+
+Fecha: 2026-12-05 y 2026-12-06
+
+```text
+FASE 2 COMPLETA DE ROBOCELL TYCOON (rama fase2). Vas a trabajar SOLO toda la
+noche: NO te detengas a preguntarme. Cuando algo no esté claro, toma la decisión
+más fiel a la guía, anótala en docs/decisiones_por_confirmar.md y sigue.
+
+Fuente de verdad (léela de nuevo si hace falta):
+C:\Users\braya\OneDrive\9. NOVENO SEMESTRE\MODELADO DISCRETO\CORTE 3\GUIAS MEJORA DEL JUEGO LAB 2\
+Guia_Laboratorio2_SED_Phaser_Markov_ProcessMining.pdf (secciones 5.7 a 5.11,
+ficha D.2 en la página 36) y los otros 3 PDF de esa carpeta.
+
+REGLAS FIJAS
+- La Fase 1 queda intacta: autómatas, red de Petri original, supervisor,
+  controles paso a paso (un botón o tecla = un evento), radar, inspector,
+  tutorial y puntaje. Las pruebas de la Fase 1 deben seguir pasando.
+- src/sed/ sin Phaser ni DOM. Ningún Math.random() en src/: todo con el
+  generador con semilla.
+- Todo en español. Un commit por sección de la guía. Push a fase2 tras cada commit.
+
+A. DECISIONES (respuestas a F2-1 a F2-9; actualiza docs/log.md, GDD y decisiones)
+1. Log: el caso es la PIEZA (ficha D.2), no hay log aparte del AGV. Cada entrega
+   de metal deja un "chasis" en una cola FIFO de telemetría (no cambia la red).
+   Al cargar una CNC, la pieza toma el chasis más antiguo y su traza empieza con
+   Recibir_chasis y Transportar_AGV (Resource_ID AGV_1/AGV_2, tiempos reales).
+   Sin chasis en cola, la pieza empieza en Cargar_CNC (desvío válido).
+2. Inspeccionar (Inspector, 3 s) y Despachar (2 s) son pasos AUTOMÁTICOS tras
+   Descargar_CNC, con una mesa de inspección y animación. Solo telemetría; la
+   pieza cuenta para la meta al descargarse, como hoy.
+3. Tras Ruptura la pieza va a retrabajo: la próxima carga de esa CNC la toma
+   primero y se fresa de nuevo (Fresar repetido). Si la misma pieza sufre otra
+   Ruptura: Desechar_pieza.
+4. La cadena de cada CNC avanza 1 paso por fresado (1 paso = 1 ciclo de 10 s).
+   Si el paso cae en Ruptura, se dispara falla_husillo por δ durante ese
+   fresado. El contador k del HUD cuenta pasos de 10 s; acláralo en el GDD.
+5. La cadena REEMPLAZA las fallas por porcentaje de los turnos. Rebalancea con
+   scripts/balance.mjs (metas o AGV) para que siga siendo exigente pero
+   ganable, y anótalo.
+6. Pantalla completa pasa a K; L abre la lista del log.
+7. Se acepta el reloj de simulación en lugar de Phaser.Time.TimerEvent;
+   justifícalo en el informe.
+8. Aceptados: aviso amarillo con P(Ruptura en 3 pasos) >= 0,50, +30/-10 por el
+   cambio preventivo y los logros L7 a L10.
+
+B. MECÁNICAS (guía 5.7.1 a 5.7.7, con cada criterio ☐ de la guía cumplido)
+1. 5.7.1 markov.js completo: paso con semilla, π^(n) = π^(0)·P^n, P^n,
+   estacionaria, clases y periodo, absorción (N, t, B), P estimada por conteos y
+   chi-cuadrado. JSON en src/sed/modelos/markov/. Pruebas contra
+   analisis/resultados_python.json (4 decimales).
+2. 5.7.2 Cada CNC muestra el estado de su herramienta con el color e ícono de
+   docs/arte.md. Ruptura dispara falla_husillo por δ (la consola HCTCR sigue
+   siendo obligatoria). Cambio preventivo: botón en la barra de cada CNC y en su
+   panel (elige teclas libres y anótalas), habilitado solo en Alerta_Vibracion:
+   la herramienta pasa a Nueva al siguiente paso y no se pierde la pieza.
+   Prueba: en 300 pasos los conteos se parecen a π.
+3. 5.7.3 Panel de Markov (M), pestaña transitoria: π^(n) para el n que elija el
+   jugador, mapa de calor de P^n con números legibles, comprobación en pantalla
+   de P^(m+n) = P^m · P^n y el aviso amarillo del punto A8.
+4. 5.7.4 Pestaña estacionaria: π, tiempos de retorno, clasificación, versión
+   absorbente (t = 14,5), P estimada de la partida vs P teórica y chi-cuadrado.
+   Haz el "dimensionamiento" que pide la guía para RoboCell (por ejemplo,
+   herramientas de repuesto según π) y que la compra afecte los recursos de la
+   Fase 1 como dice el criterio, SIN romper la red original ni sus pruebas.
+5. 5.7.5 Registrador con las columnas que pide la guía (Case_ID único,
+   Activity, Timestamp_Inicio, Timestamp_Fin, Resource_ID, Markov_State y la que
+   falte para las 7), tiempos del reloj de simulación + FECHA_BASE_LOG.
+6. 5.7.6 Botón y tecla E: descarga CSV y XES (IEEE 1849) desde el navegador,
+   en Netlify y en el ZIP. Lista del log con L. Modo rápido: 300 casos cerrados
+   con la semilla del GDD.
+7. 5.7.7 HUD en las posiciones del GDD, 4 logros nuevos con aviso animado y
+   pantalla de resultados con tiempo de ciclo y frecuencias.
+8. 5.8 Pulido: ícono de vibración, glow en Alerta_Vibracion y chispas en
+   Ruptura. Nada encimado (corre el script de solapes).
+9. Tutorial: agrega pocos pasos cortos para el estado de la herramienta, el
+   cambio preventivo, el panel M y exportar con E.
+
+C. MINERÍA DE PROCESOS (guía 5.9, análisis principal: Conformance)
+1. Script Node que use el mismo núcleo sin Phaser para generar el log BASE
+   (300 casos, semilla del GDD) y el log MEJORADO (misma semilla, con cambio
+   preventivo en Alerta_Vibracion), en CSV y XES, en analisis/logs/entrega/.
+2. analisis/modelo_normativo.pnml: Workflow Net con el orden ideal de la ficha.
+3. analisis/mineria.py (y mineria.ipynb si puedes): descubrimiento (Alpha,
+   Heuristic, Inductive), conformidad (token replay: fitness y precisión;
+   alineamientos con 3 casos desviados explicados), desempeño (cuello de
+   botella, recurso más cargado, tiempo de ciclo) y mejora base vs mejorado con
+   un número. Responde las preguntas guía de la ficha D.2 (porcentaje de piezas
+   que repiten Fresar vs 6,45 %; desvíos por bloqueos AGV–robot). Figuras en
+   analisis/salidas/ y resultados en analisis/salidas/mineria_resultados.json.
+4. Graphviz: intenta instalarlo (winget install graphviz). Si no se puede, no
+   te bloquees: guarda los modelos en PNML/texto y dibuja con matplotlib.
+
+D. PRUEBAS Y ENTREGA (guía 5.10, 5.11 y 5.13)
+1. Tabla de criterios de 5.10, log de 1000 pasos vs π, 3 trazas del CSV vs el
+   historial del HUD, celular, fps y las pruebas de navegador existentes.
+2. npm test, npm run build, npm run preview y genera
+   entrega/Grupo2_RoboCell_Fase2.zip (contenido de dist/, index.html en la
+   raíz, MÁXIMO 5 MB porque Moodle lo limita) con la descarga del log funcionando.
+3. Actualiza README, PROMPTS.md (este prompt incluido), docs/GDD.md,
+   docs/modelo/markov.md, docs/log.md y docs/informe.md con las tablas de 5.2,
+   5.9 y 5.10 (postmortem 5.14 con "por completar" donde falte la opinión del
+   equipo, sin inventar).
+4. Si TODO pasa (pruebas, build y navegador), fusiona fase2 en main y haz push
+   (Netlify se actualiza solo). Si algo crítico falla, NO fusiones.
+
+E. AL TERMINAR
+Escribe docs/REPORTE_FASE2.md: qué quedó hecho por sección de la guía (✅/❌),
+números clave (π, fitness, precisión, cuello de botella, mejora), decisiones
+tomadas solo, qué falta y qué debo revisar yo al despertar.
+```
+
+Resultado: un commit por sección de la guía en la rama `fase2` (5.7.1 a 5.7.7, 5.8, 5.9 y 5.10), con push tras cada uno. Cadena de
+Markov por CNC con el panel M (cinco pestañas), cambio preventivo (Y y U), red de repuestos aparte, registrador del Event Log
+(caso = pieza) con exportación CSV y XES (E), lista del log (L), modo rápido de 300 casos en el título, mapa de calor (H), 4
+logros nuevos y columna de la Fase 2 en Resultados. Minería en `analisis/mineria.py` y `mineria.ipynb`: fitness 0,951 (tokens) y
+0,945 (alineamientos), precisión 1,000, cuello de botella Descargar_CNC (el brazo), 6,67 % de piezas que repiten Fresar frente a
+π_Ruptura = 6,45 %, y la mejora preventiva baja el retrabajo un 90 %. Graphviz no se pudo instalar (pide permisos de administrador):
+las figuras se dibujaron con matplotlib. Decisiones F2-A1 a F2-A32 en `docs/decisiones_por_confirmar.md`; resumen y pendientes en
+`docs/REPORTE_FASE2.md`.

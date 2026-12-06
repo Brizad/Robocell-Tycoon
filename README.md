@@ -29,7 +29,7 @@ npm run build          # compila a dist/
 npm run preview        # sirve dist/: http://localhost:4173
 npm run pruebas        # conformidad modelo–juego y criterios del GDD
 npm run modelos        # regenera src/sed/modelos/*.json desde modelos/
-npm run empaquetar     # build + entrega/GrupoN_RoboCell.zip (index.html en la raíz)
+npm run empaquetar     # build + entrega/Grupo2_RoboCell_Fase2.zip (index.html en la raíz, máximo 5 MB)
 node scripts/balance.mjs                 # mide el balance de los 3 turnos con el piloto (docs/datos/balance.json)
 node scripts/azar-navegador.mjs juego 120 4   # clics y teclas al azar en Edge sin ventana (modos: juego, tutorial, flujos, galeria)
 node scripts/movil-navegador.mjs         # tamaños de celular: sin scroll, aviso de girar, toques y pellizco
@@ -38,7 +38,8 @@ node scripts/costo-cuadro.mjs 5173       # costo de JS por cuadro (los fps reale
 node scripts/revisar-tildes.mjs          # busca palabras sin tilde en los textos del juego
 ```
 
-Los scripts del navegador necesitan `npm run dev` abierto en el puerto 5199 (`npx vite --port 5199`) y Microsoft Edge instalado.
+Los scripts del navegador necesitan `npm run dev` abierto en el puerto 5199 (`npx vite --port 5199`; otro puerto se pasa como
+argumento) y Microsoft Edge instalado.
 
 La tecla **F** (fuerza una falla del husillo para probar la consola de reparación) solo existe con `npm run dev`.
 
@@ -55,7 +56,7 @@ La tecla **F** (fuerza una falla del husillo para probar la consola de reparaci�
    a la vez**: cada uno toma un recurso y espera el otro (deadlock). El radar pasa a amarillo cuando hay peligro. El **Controlador de celda**
    (−150) lo evita.
 5. Si una CNC falla, su botón dice **Reparar**: escribe en su consola una palabra del lenguaje `^H(CT?)+R$` (por ejemplo `HCTCR`) y pulsa Enter.
-6. Son 3 turnos de 180 s con metas de 6, 8 y 8 piezas. Hay 6 logros. Cada turno empieza con una tarjeta y la cuenta 3, 2, 1, ¡Ya!,
+6. Son 3 turnos de 180 s con metas de 6, 8 y 9 piezas (en la Fase 1 eran 6, 8 y 8). Hay 10 logros (6 de la Fase 1 y 4 de la Fase 2). Cada turno empieza con una tarjeta y la cuenta 3, 2, 1, ¡Ya!,
    y si el radar se pone amarillo la zona de alertas dice qué AGV no atender. Con **?** se abre «Cómo jugar» en cualquier momento.
 7. En el celular, usa el teléfono en horizontal (en vertical aparece un aviso para girarlo). El pellizco acerca y aleja la planta.
 
@@ -78,9 +79,14 @@ La tecla **F** (fuerza una falla del husillo para probar la consola de reparaci�
 | Consola de reparación | **H**, **C**, **T**, **R**, Retroceso, Enter | Botones de comandos |
 | Cerrar un panel | **Esc** | Botón X |
 | Mover y acercar la cámara | Arrastrar y rueda | Arrastrar y pellizco |
-| Pantalla completa | **L** | Botón ⛶ |
+| Pantalla completa | **K** (en la Fase 1 era L) | Botón ⛶ |
 | Silenciar, fps y demostración | **N**, **F1**, **F2** | Botón del altavoz |
-| Panel de Markov (no pausa) y exportar el Event Log (Fase 2) | **M** y **E** | Botones «Markov» y «Log» |
+| Panel de Markov (no pausa; Fase 2) | **M** o clic derecho en una CNC | Botón «Markov» |
+| Cambio preventivo de la herramienta, solo en Alerta_Vibracion (Fase 2) | **Y** (CNC 1) y **U** (CNC 2) | Botón de la herramienta junto a «Fresar» |
+| Exportar el Event Log en CSV o XES (Fase 2) | **E** | Botón «Log» |
+| Últimos 10 eventos del log (Fase 2) | **L** | Menú del botón «Log» → «Ver últimos 10 eventos» |
+| Mapa de calor de las esperas (Fase 2) | **H** | — |
+| Generar un log de 300 casos (título, Fase 2) | **G** | Botón «Generar log (300 casos)» |
 
 ## Estructura
 
@@ -94,10 +100,13 @@ docs/
   pruebas.md, informe.md          Pruebas de la guía 5.9 y el informe con el postmortem
   PLAN_FINAL.md, decisiones_por_confirmar.md
   capturas/                       Capturas de las pruebas y de las funciones
-.agents/skills/                   Las 3 habilidades del agente (diseñador, ingeniero SED y director de arte)
+.agents/skills/                   Las 5 habilidades del agente (diseñador, ingeniero SED, director de arte, ingeniero estocástico y analista de procesos)
 src/sed/                          Núcleo formal SIN Phaser ni DOM: Automata, composición y supervisor, RedPetri,
                                   árbol de cobertura, Celda (sincroniza todo), consola de reparación, logros, tutorial
-src/sed/modelos/                  JSON que salen de modelos/ (los importa el navegador)
+src/sed/modelos/                  JSON que salen de modelos/ (los importa el navegador); markov/ tiene la cadena de la Fase 2
+src/sed/markov.js, herramientas.js   Cadena de Markov (P^n, π, clases, absorción, chi-cuadrado) y las herramientas de las CNC (Fase 2)
+src/telemetria/                   Registrador del Event Log, exportadores CSV y XES, descarga y modo rápido (Fase 2)
+analisis/                         Python de la Fase 2: validación de la cadena, minería de procesos, logs de entrega y figuras
 src/entidades/, src/escenas/      Parte visible con Phaser: máquinas, fichas, vista de red, HUD, inspector, resultados, menú de pausa y ayuda
 src/textos.js, src/guardado.js    Textos de ayuda (controles, leyenda, aviso de turno) y guardado local (sin Phaser)
 src/disposicion.js, src/pantalla.js   Zonas y botones del HUD (con prueba de que no se encimen) y pantalla completa
@@ -120,33 +129,50 @@ PROMPTS.md                        Prompts usados, en orden, y cuáles hubo que c
 
 `npm run empaquetar` hace el build y deja en `entrega/` (carpeta ignorada por git):
 
-- `Grupo2_RoboCell.zip`: contenido de `dist/` con `index.html` en la raíz (0,06 MB; el máximo es 25 MB). Para el aula virtual.
-- `Grupo2_RoboCell_completo.zip`: `modelos/`, `.agents/skills/`, `docs/`, `src/`, `test/`, `scripts/`, `README.md`, `PROMPTS.md`,
-  `package.json`, `index.html` y los archivos para volver a construirlo (`package-lock.json`, `vite.config.js`, `netlify.toml`). Sin
-  `node_modules` ni `dist`.
-- `ENTREGA.md`: la lista de la sección 5.12 de la guía con lo que está listo y lo pendiente.
+- `Grupo2_RoboCell_Fase2.zip`: contenido de `dist/` con `index.html` en la raíz, para el aula virtual. El script falla si pasa de
+  **5 MB** (límite de Moodle; la guía permite 25 MB). La descarga del log (CSV y XES) funciona dentro del ZIP: no necesita servidor.
+- `Grupo2_RoboCell_Fase2_completo.zip`: `modelos/`, `.agents/skills/`, `docs/`, `src/`, `test/`, `scripts/`, `analisis/` (sin
+  `.venv`), `README.md`, `PROMPTS.md`, `package.json`, `index.html` y los archivos para volver a construirlo (`package-lock.json`,
+  `vite.config.js`, `netlify.toml`). Sin `node_modules` ni `dist`.
 
 El ZIP del juego se abre con un servidor local (por ejemplo `python -m http.server` dentro de la carpeta descomprimida) o en la
 previsualización del aula virtual. Con doble clic (`file://`) el navegador bloquea el script de tipo módulo que genera Vite.
 
 Versión publicada: https://flourishing-caramel-127c26.netlify.app (`netlify.toml`: comando `npm run build`, carpeta `dist`).
 
-## Fase 2 (rama `fase2`): Cadenas de Markov y minería de procesos
+## Fase 2: Cadenas de Markov y minería de procesos
 
-Laboratorio 2. Se construye sobre la Fase 1 sin cambiarla (`npm test` sigue pasando). Documentos: `docs/modelo/markov.md`
-(cadena de desgaste de la herramienta, ficha D.2), `docs/log.md` (Event Log), GDD sección 19 y `docs/arte.md` sección 13.
-Pendientes de decisión: `docs/decisiones_por_confirmar.md`, sección «Fase 2».
+Laboratorio 2, ficha D.2. Se construye sobre la Fase 1 sin cambiarla (`npm test` sigue pasando). Cada CNC tiene una herramienta
+que se desgasta según una Cadena de Markov (Nueva → Desgaste_Medio → Alerta_Vibracion → Ruptura); la Ruptura dispara la falla del
+husillo de la Fase 1 por δ. El panel de Markov (M) muestra P, π^(n), Chapman-Kolmogorov, π, la vida útil y la P estimada de la
+partida con su prueba chi-cuadrado. El juego registra un **Event Log** (caso = pieza) y lo descarga en CSV y XES (E).
+Documentos: `docs/modelo/markov.md`, `docs/log.md`, GDD sección 19, `docs/arte.md` sección 13, `docs/informe.md` (partes 4 a 8) y
+`docs/decisiones_por_confirmar.md` («Fase 2»).
+
+```bash
+node scripts/markov-vs-python.mjs        # la cadena del juego frente a analisis/resultados_python.json
+node scripts/generar-logs.mjs            # logs base y mejorado (300 casos, semilla 2026) en analisis/logs/entrega/
+node scripts/validar-fase2.mjs           # pruebas de 5.10: 1000 pasos frente a π y chi-cuadrado, misma semilla = mismo log, fidelidad
+node scripts/markov-navegador.mjs 5199   # panel, log, exportación, HUD, mapa de calor y rendimiento en Edge sin ventana
+node scripts/zip-navegador.mjs           # el ZIP de entrega: carga sin 404 y el CSV y el XES llegan a la carpeta de descargas
+```
 
 Entorno de análisis (Python 3.11 o superior; solo para formular y analizar, el juego no depende de Python):
 
 ```bash
 python -m venv analisis/.venv
 analisis/.venv/Scripts/python -m pip install -r analisis/requirements.txt   # macOS y Linux: analisis/.venv/bin/python
-analisis/.venv/Scripts/python analisis/markov_validacion.py                  # desde la raíz del proyecto
+analisis/.venv/Scripts/python analisis/markov_validacion.py                  # valida la cadena (ficha D.2)
+analisis/.venv/Scripts/python analisis/modelo_normativo.py                   # Workflow Net normativa (modelo_normativo.pnml)
+analisis/.venv/Scripts/python analisis/mineria.py                            # descubrimiento, conformidad, desempeño y mejora
 ```
 
-`markov_validacion.py` verifica P, Chapman-Kolmogorov, clases y periodo, π, la vida útil con Ruptura absorbente y una simulación de
-10 000 pasos con semilla 2026; escribe `analisis/resultados_python.json` y las figuras de `analisis/salidas/`, y falla si un valor no
-coincide con la ficha. Los logs exportados van a `analisis/logs/` (los `.xes` no se suben a git; los de la entrega, en
-`analisis/logs/entrega/`). `analisis/` y `.venv` no entran en el ZIP del juego. PM4Py necesita Graphviz (`dot`) instalado en el sistema
-para dibujar los modelos (sección 5.9).
+- `markov_validacion.py` verifica P, Chapman-Kolmogorov, clases y periodo, π, la vida útil con Ruptura absorbente y una simulación de
+  10 000 pasos con semilla 2026; escribe `analisis/resultados_python.json` y falla si un valor no coincide con la ficha.
+- `mineria.py` (y el cuaderno `mineria.ipynb`) analiza `analisis/logs/entrega/base.csv` y `mejorado.csv` (o las rutas que se le
+  pasen): Alpha, Heuristic e Inductive Miner, fitness por tokens y alineamientos, precisión, 3 casos desviados explicados, cuello de
+  botella, recurso más cargado, tiempo de ciclo, las preguntas de la ficha D.2 y la comparación base frente a mejorado. Figuras en
+  `analisis/salidas/` y números en `analisis/salidas/mineria_resultados.json`. Si Graphviz (`dot`) está instalado usa los dibujos
+  de PM4Py; si no, dibuja con matplotlib.
+- Un log de una partida se descarga con **E** (o el botón Log) y otro de 300 casos con **Generar log** en el título. `analisis/` y
+  `.venv` no entran en el ZIP del juego.
