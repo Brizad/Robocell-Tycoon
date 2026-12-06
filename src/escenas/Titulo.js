@@ -7,9 +7,9 @@
 import { COLORES, TEXTO_HEX, ANCHO, ALTO } from '../config.js';
 import { Partida } from '../sed/partida.js';
 import { resaltable } from './resaltar.js';
-import { LOGROS } from '../sed/logros.js';
+import { LOGROS_TODOS as LOGROS, LOGROS_FASE2 } from '../sed/logros.js';
 import { CONTROLES } from '../textos.js';
-import { jugadorActual, fijarJugador, datosJugador, mejoresPuntajes, borrarPuntajes, validarNombre, fechaCorta } from '../guardado.js';
+import { jugadorActual, fijarJugador, datosJugador, mejoresPuntajes, borrarPuntajes, validarNombre, fechaCorta, guardarLogros } from '../guardado.js';
 import { camaraLogica } from './camara.js';
 import { ZONAS_TITULO } from '../disposicion.js';
 import { fichaLogro, confirmar, pedirNombre } from './ventanas.js';
@@ -80,7 +80,7 @@ export class Titulo extends Phaser.Scene {
       boton(cx - 110, 272, 'Jugar', COLORES.operacion, () => this._iniciar(false), 'Los 3 turnos de 180 s: cumple la meta de piezas sin bloquear la celda.'),
       boton(cx + 110, 272, 'Tutorial', COLORES.mantenimiento, () => this._iniciar(true), 'Turno 0 guiado paso a paso, sin tiempo ni fallas.'),
       boton(cx - 110, 334, 'Controles', COLORES.banda, () => this._controles(true), 'Tabla de teclas, clics y gestos táctiles.'),
-      boton(cx + 110, 334, 'Logros', 0x7a5c12, () => this._verLogros(true), 'Los 6 logros: toca uno para ver qué significa y cómo se gana.'),
+      boton(cx + 110, 334, 'Logros', 0x7a5c12, () => this._verLogros(true), 'Los 10 logros (6 de la Fase 1 y 4 de la Fase 2): toca uno para ver qué significa y cómo se gana.'),
     ];
     // Fase 2: modo rápido (ancho de los dos botones de arriba, más bajo).
     this.botones.push(this._botonGenerar(cx, 386, boton));
@@ -202,17 +202,25 @@ export class Titulo extends Phaser.Scene {
     this.listaLogros.removeAll(true);
     const ganados = LOGROS.filter((l) => d.logros[l.id]).length;
     this.tituloLogros.setText(`Logros de ${this.jugador ?? '—'} (${ganados} de ${LOGROS.length})`);
-    LOGROS.forEach((l, i) => {
-      const ganado = l.id in d.logros;
-      const y = y0 + 70 + i * 54;
-      const rect = resaltable(this.add.rectangle(x0 + 20, y, ancho - 40, 48, ganado ? 0x3a2f10 : 0x0d1117).setOrigin(0).setInteractive({ useHandCursor: true }), [1, ganado ? 0xd4af37 : COLORES.banda, 1]);
-      rect.on('pointerup', () => this._abrirFicha(l));
-      const nombre = this.add.text(x0 + 36, y + 6, `${ganado ? '★' : '☆'}  ${l.nombre}`, { fontFamily: 'Arial', fontSize: '15px', fontStyle: 'bold', color: ganado ? '#d4af37' : TEXTO_HEX.texto });
-      const desc = this.add.text(x0 + 62, y + 27, l.comoSeGana, { fontFamily: 'Arial', fontSize: '11px', color: GRIS, wordWrap: { width: ancho - 220 } });
-      const estado = this.add.text(x0 + ancho - 36, y + 8, ganado ? `Ganado${d.logros[l.id] ? ` · ${fechaCorta(d.logros[l.id])}` : ''}` : 'Bloqueado', {
-        fontFamily: 'Arial', fontSize: '12px', fontStyle: 'bold', color: ganado ? TEXTO_HEX.operacion : '#566170',
-      }).setOrigin(1, 0);
-      this.listaLogros.add([rect, nombre, desc, estado]);
+    // Dos columnas: los 6 de la Fase 1 a la izquierda y los 4 de la Fase 2 (L7 a L10) a la derecha.
+    const fase2 = new Set(LOGROS_FASE2.map((l) => l.id));
+    const colAncho = (ancho - 52) / 2;
+    const columnas = [LOGROS.filter((l) => !fase2.has(l.id)), LOGROS.filter((l) => fase2.has(l.id))];
+    columnas.forEach((lista, c) => {
+      const cx = x0 + 20 + c * (colAncho + 12);
+      this.listaLogros.add(this.add.text(cx, y0 + 62, c === 0 ? 'Fase 1' : 'Fase 2 · Markov y Event Log', { fontFamily: 'Arial', fontSize: '11px', fontStyle: 'bold', color: GRIS }));
+      lista.forEach((l, i) => {
+        const ganado = l.id in d.logros;
+        const y = y0 + 78 + i * 53;
+        const rect = resaltable(this.add.rectangle(cx, y, colAncho, 48, ganado ? 0x3a2f10 : 0x0d1117).setOrigin(0).setInteractive({ useHandCursor: true }), [1, ganado ? 0xd4af37 : COLORES.banda, 1]);
+        rect.on('pointerup', () => this._abrirFicha(l));
+        const nombre = this.add.text(cx + 10, y + 5, `${ganado ? '★' : '☆'}  ${l.nombre}`, { fontFamily: 'Arial', fontSize: '13px', fontStyle: 'bold', color: ganado ? '#d4af37' : TEXTO_HEX.texto });
+        const desc = this.add.text(cx + 10, y + 24, l.descripcion, { fontFamily: 'Arial', fontSize: '10px', color: GRIS, wordWrap: { width: colAncho - 20 } });
+        const estado = this.add.text(cx + colAncho - 8, y + 6, ganado ? 'Ganado' : 'Bloqueado', {
+          fontFamily: 'Arial', fontSize: '10px', fontStyle: 'bold', color: ganado ? TEXTO_HEX.operacion : '#566170',
+        }).setOrigin(1, 0);
+        this.listaLogros.add([rect, nombre, desc, estado]);
+      });
     });
   }
 
@@ -293,6 +301,10 @@ export class Titulo extends Phaser.Scene {
       titulo.setText('Event Log listo');
       txt.setText([`${CASOS_LOG} casos cerrados · ${r.eventos} eventos · ${Math.round(r.segundos)} s simulados`, 'Descargados:', ...nombres].join('\n'));
       this.ultimoLog = { nombres, ...r };
+      if (this.jugador) {
+        guardarLogros(this.jugador, ['analista']); // L10: un log de 300 casos cerrados
+        this._actualizarJugador();
+      }
       cerrar.setVisible(true);
       txtCerrar.setVisible(true);
     };

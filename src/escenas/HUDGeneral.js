@@ -181,6 +181,7 @@ export class HUDGeneral extends Phaser.Scene {
     descargar(nombre, contenido, formato === 'csv' ? 'text/csv' : 'application/xml');
     this.planta.exportaciones = (this.planta.exportaciones ?? 0) + 1;
     const casos = new Set(reg.filas(op).map((f) => f.Case_ID)).size;
+    this.planta.logros?.alExportar?.(reg.cerrados); // L10 «Analista»: 200 casos cerrados o más
     this.alertas.avisar(`Log exportado: ${nombre} (${casos} casos)`, 'operacion');
     this.planta.sonidos.clic();
     return nombre;

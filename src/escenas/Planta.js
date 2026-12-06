@@ -343,6 +343,10 @@ export class Planta extends Phaser.Scene {
     else if (e.tipo === 'rechazo' && e.motivo === 'supervisor') s.bloqueado();
     else if (e.tipo === 'deadlock') s.deadlock();
     else if (e.tipo === 'automata' && e.evento === 'fin_fresado') s.ding();
+    // Fase 2 (guía 5.7.7): cambios de estado peligrosos de la herramienta y cambio de herramienta.
+    else if (e.tipo === 'markov' && e.hacia === 'Alerta_Vibracion' && e.desde !== 'Alerta_Vibracion') s.alerta();
+    else if (e.tipo === 'markov' && e.hacia === 'Ruptura') s.ruptura();
+    else if (e.tipo === 'preventivo') s.cambioHerramienta();
     else if (e.tipo === 'finTurno' && !this.partida.tutorial) (e.resultado === 'victoria' ? s.fanfarria() : s.derrota());
   }
 

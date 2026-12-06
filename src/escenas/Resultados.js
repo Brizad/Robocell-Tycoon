@@ -1,9 +1,11 @@
 // Resultados del turno (GDD, secciones 4.3 y 11): piezas, fallas reparadas, intentos bloqueados, pedidos vencidos,
 // deadlocks evitados y puntaje. Botón "Siguiente turno" si se ganó, "Reintentar" si se perdió y, tras ganar el
 // turno 3, la pantalla de victoria de la partida. Es una escena superpuesta: la simulación ya está detenida.
+// Fase 2 (guía 5.7.7): columna derecha con los casos cerrados, el tiempo medio de ciclo, las frecuencias de cada estado de la
+// herramienta frente a π y botones para exportar el log; los 10 logros (L7 a L10 incluidos).
 
-import { COLORES, TEXTO_HEX, ANCHO, TURNOS } from '../config.js';
-import { LOGROS } from '../sed/logros.js';
+import { COLORES, TEXTO_HEX, ANCHO, TURNOS, COLORES_HERRAMIENTA } from '../config.js';
+import { LOGROS_TODOS as LOGROS } from '../sed/logros.js';
 import { Partida } from '../sed/partida.js';
 import { camaraLogica } from './camara.js';
 import { fraseJefe, estrellas } from '../textos.js';
@@ -11,7 +13,9 @@ import { resaltable } from './resaltar.js';
 import { fichaLogro } from './ventanas.js';
 import { datosJugador } from '../guardado.js';
 
-const PANEL = { ancho: 620, alto: 460 };
+const PANEL = { ancho: 920, alto: 494 };
+const IZQ = 600; // ancho de la columna de la Fase 1; a la derecha, la de la Fase 2
+const num = (x, d = 3) => x.toFixed(d).replace('.', ',');
 
 export class Resultados extends Phaser.Scene {
   constructor() {
@@ -30,7 +34,7 @@ export class Resultados extends Phaser.Scene {
     const victoria = r.resultado === 'victoria';
     const final = victoria && partida.esUltimo;
     const x0 = (ANCHO - PANEL.ancho) / 2;
-    const y0 = 40;
+    const y0 = 23;
 
     const velo = this.add.rectangle(0, 0, ANCHO, 540, 0x000000, 0.6).setOrigin(0).setInteractive();
     velo.on('pointerup', () => {});
@@ -54,7 +58,7 @@ export class Resultados extends Phaser.Scene {
     // Estrellas del turno (1 a 3 según las piezas sobre la meta): entran una por una con un rebote.
     const n = estrellas(r);
     for (let i = 0; i < 3; i++) {
-      const g = this.add.graphics({ x: x0 + PANEL.ancho - 130 + i * 44, y: y0 + 34 });
+      const g = this.add.graphics({ x: x0 + IZQ - 130 + i * 44, y: y0 + 34 });
       const puntos = [];
       for (let k = 0; k < 10; k++) {
         const ang = (-90 + k * 36) * (Math.PI / 180);
@@ -89,10 +93,12 @@ export class Resultados extends Phaser.Scene {
       const y = 84 + i * 22;
       const destacado = i >= filas.length - 2;
       texto(24, y, nombre, { fontStyle: destacado ? 'bold' : 'normal' });
-      texto(PANEL.ancho - 24, y, valor, { fontStyle: 'bold', fontSize: destacado ? '15px' : '13px' }).setOrigin(1, 0);
+      texto(IZQ - 24, y, valor, { fontStyle: 'bold', fontSize: destacado ? '15px' : '13px' }).setOrigin(1, 0);
     });
 
-    // Logros: los 6, con los ganados en este turno resaltados. Cada uno es clicable y abre su ficha.
+    this._columnaFase2(texto, x0, y0);
+
+    // Logros: los 10, con los ganados en este turno resaltados. Cada uno es clicable y abre su ficha.
     const nuevos = planta.logrosDelTurno ?? [];
     const progreso = Object.fromEntries((planta.logros?.progreso?.(true) ?? []).map((p) => [p.id, p.texto]));
     const guardados = datosJugador(planta.jugador).logros;
@@ -101,9 +107,9 @@ export class Resultados extends Phaser.Scene {
     LOGROS.forEach((l, i) => {
       const ganado = tieneLogro(l.id);
       const nuevo = nuevos.includes(l.id);
-      const x = 20 + (i % 2) * 292;
-      const y = 306 + Math.floor(i / 2) * 26;
-      const zona = resaltable(this.add.rectangle(x0 + x, y0 + y, 286, 24, ganado ? 0x3a2f10 : 0x0d1117).setOrigin(0).setInteractive({ useHandCursor: true }), [1, ganado ? 0xd4af37 : COLORES.banda, 0.8]);
+      const x = 20 + (i % 2) * 284;
+      const y = 306 + Math.floor(i / 2) * 25;
+      const zona = resaltable(this.add.rectangle(x0 + x, y0 + y, 278, 23, ganado ? 0x3a2f10 : 0x0d1117).setOrigin(0).setInteractive({ useHandCursor: true }), [1, ganado ? 0xd4af37 : COLORES.banda, 0.8]);
       zona.on('pointerup', () => {
         if (this._ficha) return;
         this._ficha = fichaLogro(this, l, { ganado, fecha: guardados[l.id], progreso: progreso[l.id], alCerrar: () => { this._ficha = null; } });
@@ -115,8 +121,8 @@ export class Resultados extends Phaser.Scene {
 
     // Botones.
     const boton = (x, ancho, etiqueta, color, accion) => {
-      const rect = resaltable(this.add.rectangle(x0 + x, y0 + 394, ancho, 46, color).setOrigin(0).setInteractive({ useHandCursor: true }));
-      this.add.text(x0 + x + ancho / 2, y0 + 417, etiqueta, { fontFamily: 'Arial', fontSize: '14px', fontStyle: 'bold', color: TEXTO_HEX.texto }).setOrigin(0.5);
+      const rect = resaltable(this.add.rectangle(x0 + x, y0 + 440, ancho, 46, color).setOrigin(0).setInteractive({ useHandCursor: true }));
+      this.add.text(x0 + x + ancho / 2, y0 + 463, etiqueta, { fontFamily: 'Arial', fontSize: '14px', fontStyle: 'bold', color: TEXTO_HEX.texto }).setOrigin(0.5);
       rect.on('pointerup', accion);
     };
     if (final) boton(20, 270, 'Jugar de nuevo', COLORES.operacion, () => this._reiniciar(true));
@@ -126,6 +132,61 @@ export class Resultados extends Phaser.Scene {
     });
     else boton(20, 270, 'Reintentar', COLORES.mantenimiento, () => this._reiniciar(false));
     if (!victoria) boton(300, 300, 'Reiniciar la partida', COLORES.banda, () => this._reiniciar(true));
+  }
+
+  /** Columna de la Fase 2: Event Log de la partida, herramientas del turno y frecuencias frente a π. */
+  _columnaFase2(texto, x0, y0) {
+    const planta = this.planta;
+    const h = planta.celda.herramientas;
+    const reg = planta.registrador;
+    const X = IZQ + 10;
+    const g = this.add.graphics();
+    g.lineStyle(1, COLORES.banda, 1).lineBetween(x0 + IZQ, y0 + 84, x0 + IZQ, y0 + 424);
+    texto(X, 84, 'Fase 2 · Herramientas y Event Log', { fontStyle: 'bold', color: TEXTO_HEX.espera });
+    if (!h || !reg) {
+      texto(X, 108, 'Sin cadena de Markov en esta partida.', { color: '#8794a3' });
+      return;
+    }
+    const ciclos = reg.tiemposDeCiclo();
+    const medio = ciclos.length ? ciclos.reduce((s, c) => s + c.ciclo, 0) / ciclos.length : 0;
+    const r = reg.resumen;
+    const c = h.contadores;
+    const filas = [
+      ['Casos cerrados (partida)', `${r.cerrados}`],
+      ['Casos abiertos o incompletos', `${reg.casos.length - r.cerrados}`],
+      ['Tiempo medio de ciclo', ciclos.length ? `${num(medio, 1)} s` : '—'],
+      ['Eventos del log', `${r.eventos}`],
+      ['Rupturas de herramienta', `${c.rupturas}`],
+      ['Cambios preventivos', `${c.preventivos}`],
+      ['Repuestos: comprados · emergencias', `${c.comprados} · ${c.emergencias}`],
+    ];
+    filas.forEach(([n, v], i) => {
+      texto(X, 106 + i * 19, n, { fontSize: '12px' });
+      texto(PANEL.ancho - 16, 106 + i * 19, v, { fontSize: '12px', fontStyle: 'bold' }).setOrigin(1, 0);
+    });
+    // Frecuencia observada de cada estado (las 2 CNC, toda la partida) frente a π.
+    const f = h.frecuencias();
+    const pi = h.cadenas[h.cncs[0]].estacionaria();
+    texto(X, 246, `Frecuencia observada frente a π (${f.total} pasos)`, { fontSize: '12px', fontStyle: 'bold' });
+    const escala = 150 / 0.6;
+    const barras = this.add.graphics();
+    h.json.estados.forEach((e, j) => {
+      const y = y0 + 266 + j * 26;
+      const bx = x0 + X + 92;
+      texto(X, 266 + j * 26 + 3, e.replace('_', ' ').replace('Vibracion', 'vibración'), { fontSize: '10px', color: '#8794a3' });
+      barras.fillStyle(COLORES_HERRAMIENTA[e], 1).fillRect(bx, y + 2, Math.min(150, f.frecuencias[j] * escala), 9);
+      barras.lineStyle(1, COLORES.texto, 0.9).strokeRect(bx, y + 12, Math.min(150, pi[j] * escala), 5);
+      texto(X + 92 + 156, 266 + j * 26 + 1, `${num(f.frecuencias[j])} / ${num(pi[j])}`, { fontSize: '10px' });
+    });
+    texto(X, 372, 'Barra llena: observado · borde: π', { fontSize: '9px', color: '#8794a3' });
+    // Exportar el log de la partida (mismo menú que la tecla E).
+    const hud = this.planta.scene.get('HUDGeneral');
+    [['csv', 'Exportar CSV'], ['xes', 'Exportar XES']].forEach(([formato, etiqueta], i) => {
+      const bx = x0 + X + i * 146;
+      const rect = resaltable(this.add.rectangle(bx, y0 + 384, 138, 44, COLORES.mantenimiento).setOrigin(0).setInteractive({ useHandCursor: true }));
+      this.add.text(bx + 69, y0 + 406, etiqueta, { fontFamily: 'Arial', fontSize: '13px', fontStyle: 'bold', color: TEXTO_HEX.texto }).setOrigin(0.5);
+      rect.on('pointerup', () => { this.ultimaExportacion = hud?.exportarLog(formato); });
+    });
   }
 
   /** Bloquea todos los clics de abajo mientras la pantalla está abierta. */

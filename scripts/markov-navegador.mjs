@@ -191,5 +191,24 @@ if (secciones === 'all' || secciones.includes('576')) {
   ok('5.7.6: E otra vez cierra el menú', !(await ev(`${J}('HUDGeneral').menuExportarAbierto`)));
 }
 
+if (secciones === 'all' || secciones.includes('577')) {
+  await correr(60);
+  await ev(`(()=>{const P=${J}('PanelMarkov');P.abierto&&P.cerrar();const H=${J}('HUDGeneral');H.menuExportarAbierto&&H.alternarMenuExportar();H.listaLogAbierta&&H.alternarListaLog();return 1})()`); await cuadros(3);
+  await foto('577_hud');
+  const hud = JSON.parse(await ev(`JSON.stringify({k:${J}('HUDGeneral').txtK.text,log:${J}('HUDGeneral').txtLog.text,cerrados:${J}('Planta').registrador.cerrados})`));
+  ok('5.7.7: HUD con k junto al reloj y los casos cerrados en el botón Log', hud.k.startsWith('k = ') && hud.log === String(hud.cerrados), JSON.stringify(hud));
+  // Fin del turno (el arnés lo había anulado): sale Resultados con la columna de la Fase 2.
+  await ev(`(()=>{const c=${J}('Planta').celda;delete c._terminarTurno;c._terminarTurno('victoria');return 1})()`);
+  for (let i = 0; i < 30 && !(await ev(`${J}('Resultados').scene.isActive()`)); i++) await sl(300);
+  await sl(1500); await cuadros(4);
+  ok('5.7.7: Resultados abierto', await ev(`${J}('Resultados').scene.isActive()`));
+  await foto('577_resultados');
+  await ev(`(()=>{const R=${J}('Resultados');const b=R.children.list.filter(o=>o.type==='Rectangle'&&o.input&&o.fillColor===${J}('HUDGeneral').botonMarkov.rect.fillColor);return 1})()`);
+  const nombre = await ev(`(()=>{const R=${J}('Resultados');R._columnaFase2;const H=${J}('HUDGeneral');return H.exportarLog('xes')})()`);
+  ok('5.7.7: exportar el log desde Resultados', typeof nombre === 'string' && nombre.endsWith('.xes'), nombre);
+  const logros = await ev(`${J}('Planta').logros.progreso(true).length`);
+  ok('5.7.7: el progreso de los 10 logros se puede consultar', logros === 10);
+}
+
 console.log('errores de página:', errs.length); errs.slice(0, 5).forEach((e) => console.log('  ', e));
 edge.kill(); process.exit(filas.some((f) => f.startsWith('FALLA')) || errs.length ? 1 : 0);
