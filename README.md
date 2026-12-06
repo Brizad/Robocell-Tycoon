@@ -129,3 +129,23 @@ El ZIP del juego se abre con un servidor local (por ejemplo `python -m http.serv
 previsualización del aula virtual. Con doble clic (`file://`) el navegador bloquea el script de tipo módulo que genera Vite.
 
 Versión publicada: https://flourishing-caramel-127c26.netlify.app (`netlify.toml`: comando `npm run build`, carpeta `dist`).
+
+## Fase 2 (rama `fase2`): Cadenas de Markov y minería de procesos
+
+Laboratorio 2. Se construye sobre la Fase 1 sin cambiarla (`npm test` sigue pasando). Documentos: `docs/modelo/markov.md`
+(cadena de desgaste de la herramienta, ficha D.2), `docs/log.md` (Event Log), GDD sección 19 y `docs/arte.md` sección 13.
+Pendientes de decisión: `docs/decisiones_por_confirmar.md`, sección «Fase 2».
+
+Entorno de análisis (Python 3.11 o superior; solo para formular y analizar, el juego no depende de Python):
+
+```bash
+python -m venv analisis/.venv
+analisis/.venv/Scripts/python -m pip install -r analisis/requirements.txt   # macOS y Linux: analisis/.venv/bin/python
+analisis/.venv/Scripts/python analisis/markov_validacion.py                  # desde la raíz del proyecto
+```
+
+`markov_validacion.py` verifica P, Chapman-Kolmogorov, clases y periodo, π, la vida útil con Ruptura absorbente y una simulación de
+10 000 pasos con semilla 2026; escribe `analisis/resultados_python.json` y las figuras de `analisis/salidas/`, y falla si un valor no
+coincide con la ficha. Los logs exportados van a `analisis/logs/` (los `.xes` no se suben a git; los de la entrega, en
+`analisis/logs/entrega/`). `analisis/` y `.venv` no entran en el ZIP del juego. PM4Py necesita Graphviz (`dot`) instalado en el sistema
+para dibujar los modelos (sección 5.9).

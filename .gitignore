@@ -1,6 +1,7 @@
 node_modules
 dist
-entrega
+/entrega
 tmp-capturas
 .venv/
 __pycache__/
+analisis/logs/*.xes
