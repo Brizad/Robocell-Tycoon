@@ -28,7 +28,7 @@ function nueva(extra = {}) {
 
 test('la barra tiene los 11 verbos con sus teclas: Z X A C D E V para el brazo, F G para las CNC y Q W para los AGV', () => {
   assert.deepEqual(VERBOS.map((v) => `${v.verbo} (${v.tecla})`), [
-    'Ir a CNC 1 (Z)', 'Ir a CNC 2 (X)', 'Abrir pinza (A)', 'Meter bloque (C)', 'Sacar pieza (D)', 'Cerrar pinza (E)', 'Volver (V)',
+    'Ir a CNC 1 (Z)', 'Ir a CNC 2 (X)', 'Abrir pinza (A)', 'Meter bloque (C)', 'Sacar pieza (D)', 'Cerrar pinza (S)', 'Volver (V)',
     'Fresar (F)', 'Fresar (G)', 'Atender AGV 1 (Q)', 'Atender AGV 2 (W)',
   ]);
   assert.deepEqual(VERBOS.filter((v) => v.grupo === 'BRAZO').length, 7);

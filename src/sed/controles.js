@@ -12,14 +12,29 @@ export const VERBOS = [
   { id: 'abrir', grupo: 'BRAZO', verbo: 'Abrir pinza', tecla: 'A', codigo: 'a', nombre: 'abrir_mandril' },
   { id: 'meter', grupo: 'BRAZO', verbo: 'Meter bloque', tecla: 'C', codigo: 'c', nombre: 'cargar' },
   { id: 'sacar', grupo: 'BRAZO', verbo: 'Sacar pieza', tecla: 'D', codigo: 'd', nombre: 'descargar' },
-  { id: 'cerrar', grupo: 'BRAZO', verbo: 'Cerrar pinza', tecla: 'E', codigo: 'e', nombre: 'cerrar_mandril' },
+  { id: 'cerrar', grupo: 'BRAZO', verbo: 'Cerrar pinza', tecla: 'S', codigo: 'e', nombre: 'cerrar_mandril' },
   { id: 'volver', grupo: 'BRAZO', verbo: 'Volver', tecla: 'V', codigo: 'm', nombre: 'mover' },
   { id: 'fresar1', grupo: 'CNC1', verbo: 'Fresar', tecla: 'F', codigo: 'i', nombre: 'iniciar_fresado' },
   { id: 'fresar2', grupo: 'CNC2', verbo: 'Fresar', tecla: 'G', codigo: 'i', nombre: 'iniciar_fresado' },
   { id: 'agv1', grupo: 'AGV', verbo: 'Atender AGV 1', tecla: 'Q', codigo: 'v', nombre: 'reservar' },
   { id: 'agv2', grupo: 'AGV', verbo: 'Atender AGV 2', tecla: 'W', codigo: 'v', nombre: 'reservar' },
 ];
-const POR_ID = new Map(VERBOS.map((v) => [v.id, v]));
+/**
+ * Fase 2 (guía 5.7.2): cambio preventivo de la herramienta de cada CNC. Lista aparte de VERBOS (la barra de la Fase 1 no cambia):
+ * un botón junto a «Fresar» y una tecla por CNC (Y y U, libres en la Fase 1). Es un evento controlable de la cadena, no del autómata.
+ */
+export const PREVENTIVOS = [
+  { id: 'herr1', grupo: 'CNC1', verbo: 'Herramienta', tecla: 'Y', codigo: 'h', nombre: 'cambio_preventivo' },
+  { id: 'herr2', grupo: 'CNC2', verbo: 'Herramienta', tecla: 'U', codigo: 'h', nombre: 'cambio_preventivo' },
+];
+const POR_ID = new Map([...VERBOS, ...PREVENTIVOS].map((v) => [v.id, v]));
+const MOTIVO_PREVENTIVO = {
+  sin_cadena: 'Esta partida no usa la cadena de Markov.',
+  fresando: 'La CNC está fresando: cambia la herramienta cuando termine el ciclo.',
+  estado: 'Solo se cambia en Alerta_Vibracion (naranja): antes es gastar un repuesto sin necesidad.',
+  programado: 'Cambio ya programado: la herramienta pasa a Nueva en el siguiente fresado.',
+  sin_repuesto: 'No quedan repuestos: compra uno en el panel de Markov (M), pestaña Largo plazo.',
+};
 const NOMBRE = { CNC1: 'CNC 1', CNC2: 'CNC 2', AGV1: 'AGV 1', AGV2: 'AGV 2', BRAZO: 'brazo' };
 const estado = (q) => q.replace(/_/g, ' ');
 
@@ -28,6 +43,11 @@ export function verbosDe(maquina) {
   if (maquina === 'CNC1' || maquina === 'CNC2') return ['meter', `fresar${maquina.slice(3)}`, 'sacar'];
   if (maquina === 'BRAZO') return ['ir1', 'ir2', 'abrir', 'meter', 'sacar', 'cerrar', 'volver'];
   return [`agv${maquina.slice(3)}`];
+}
+
+/** Fase 2: botones extra de la pestaña «Acciones» del panel de una CNC (cambio preventivo de su herramienta). */
+export function verbosFase2De(maquina) {
+  return maquina === 'CNC1' || maquina === 'CNC2' ? [`herr${maquina.slice(3)}`] : [];
 }
 
 /** Progreso del fresado de una CNC (0 a 1) y los segundos que lleva. */
@@ -131,6 +151,20 @@ export function describir(celda, id, contexto = {}) {
       return pedir(agv, 'reservar', undefined, null, `Evento v · reservar (transición t${agv.slice(3)}a): el ${NOMBRE[agv]} toma ${recurso} y trae el metal.`,
         `δ no está definida: el ${NOMBRE[agv]} debe estar Libre (ahora: ${estado(c.estado(agv))}).`);
     }
+    case 'herr1':
+    case 'herr2': {
+      const cnc = `CNC${id.slice(4)}`;
+      const motivo = c.motivoSinPreventivo ? c.motivoSinPreventivo(cnc) : 'sin_cadena';
+      const h = c.herramientas;
+      const estadoH = h ? h.estado(cnc) : '—';
+      const datos = { ...base, cnc, maquina: cnc, evento: 'cambio_preventivo', estadoHerramienta: estadoH };
+      if (motivo === null) {
+        return { ...datos, tipo: 'verde', tip: `Cambio preventivo: la herramienta de la ${NOMBRE[cnc]} pasa a Nueva en el siguiente paso. +30 puntos y usa 1 repuesto.` };
+      }
+      const simple = MOTIVO_PREVENTIVO[motivo] ?? 'Ahora no se puede cambiar la herramienta.';
+      const formal = `Herramienta de la ${NOMBRE[cnc]} en ${estadoH}; el cambio solo está habilitado en Alerta_Vibracion${h ? ` · repuestos: ${h.repuestos === Infinity ? '∞' : h.repuestos}` : ''}.`;
+      return { ...datos, tipo: 'gris', tip: simple, razon: { simple, formal } };
+    }
     default:
       return gris('');
   }
@@ -145,6 +179,7 @@ export function ejecutar(celda, id, contexto = {}) {
   const d = describir(celda, id, contexto);
   if (d.tipo === 'reparar') return { ok: false, tipo: d.tipo, tip: d.tip, reparar: d.cnc };
   if (d.tipo === 'gris') return { ok: false, tipo: d.tipo, tip: d.tip, motivo: 'gris', razon: d.razon };
+  if (d.evento === 'cambio_preventivo') return { ...celda.cambioPreventivo(d.cnc), tipo: d.tipo, tip: d.tip, razon: null };
   const r = celda.solicitar(d.maquina, d.evento, d.opciones);
   return { ...r, tipo: d.tipo, tip: d.tip, razon: r.ok ? null : d.razon };
 }

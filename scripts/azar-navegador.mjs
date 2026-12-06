@@ -87,7 +87,7 @@ const VK = (code) => (/^Key[A-Z]$/.test(code) ? code.charCodeAt(3) : /^Digit\d$/
 const tecla = async (k, code) => {
   for (const t of ['keyDown', 'keyUp']) await enviar('Input.dispatchKeyEvent', { type: t, key: k, code, windowsVirtualKeyCode: VK(code), text: t === 'keyDown' && k.length === 1 ? k : undefined });
 };
-const TECLAS = [['p', 'KeyP'], ['Escape', 'Escape'], ['Escape', 'Escape'], ['i', 'KeyI'], ['r', 'KeyR'], ['m', 'KeyM'], ['1', 'Digit1'], ['2', 'Digit2'], [' ', 'Space'], [' ', 'Space'], ['Tab', 'Tab'], ['q', 'KeyQ'], ['w', 'KeyW'], ['v', 'KeyV'], ['Escape', 'Escape'], ['h', 'KeyH'], ['c', 'KeyC'], ['t', 'KeyT'], ['Enter', 'Enter'], ['Backspace', 'Backspace'], ['F1', 'F1'], ['?', 'Slash'], ['f', 'KeyF']];
+const TECLAS = [['p', 'KeyP'], ['Escape', 'Escape'], ['Escape', 'Escape'], ['i', 'KeyI'], ['r', 'KeyR'], ['m', 'KeyM'], ['n', 'KeyN'], ['e', 'KeyE'], ['s', 'KeyS'], ['8', 'Digit8'], ['1', 'Digit1'], ['2', 'Digit2'], [' ', 'Space'], [' ', 'Space'], ['Tab', 'Tab'], ['q', 'KeyQ'], ['w', 'KeyW'], ['v', 'KeyV'], ['Escape', 'Escape'], ['h', 'KeyH'], ['c', 'KeyC'], ['t', 'KeyT'], ['Enter', 'Enter'], ['Backspace', 'Backspace'], ['F1', 'F1'], ['?', 'Slash'], ['f', 'KeyF']];
 const SIN_PAUSA = process.env.AZAR_SIN_PAUSA === '1';
 let semilla = 12345;
 const azar = () => ((semilla = (semilla * 1664525 + 1013904223) % 4294967296) / 4294967296);

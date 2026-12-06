@@ -310,3 +310,97 @@ La velocidad del recorrido se ajusta para que dure exactamente 4 s de simulació
   Posiciones: t1a, t1b y t1c apiladas junto a S1; t2a, t2b y t2c, junto a S2; tr_ir y tr_volver, encima del brazo.
 - **Tutorial Turno 0:** caja de mensaje arriba a la izquierda (410 × 70 px) con "TURNO 0 · PASO n DE 17", una flecha amarilla que rebota
   (tween) sobre el objetivo y, en el último paso, los botones "Reintentar el final" y "Empezar el turno 1".
+
+## 13. Fase 2: estados de la herramienta y panel de Markov
+
+Escrita con `director-arte-isometrico` (guía del Laboratorio 2, sección 5.4). Regla de siempre: un color y un ícono por estado,
+todo dibujado en código y legible a 960 × 540. Cadena y valores: `docs/modelo/markov.md`; mecánicas y zonas: GDD, sección 19.
+
+### 13.1 Paleta: dos colores nuevos
+
+La escala de la herramienta va de menor a mayor riesgo. Se reusan verde y amarillo de la sección 2 y se agregan dos colores
+(la tabla de la sección 2 queda con 16):
+
+| N.º | Uso | Color |
+|---|---|---|
+| 15 | Herramienta en Alerta_Vibracion | `#d9621a` (naranja quemado) |
+| 16 | Herramienta en Ruptura | `#c03ba0` (magenta) |
+
+- **Por qué no el rojo de fallo para Ruptura:** con `#d64545` junto al naranja la diferencia de color era muy baja (ΔE 7,6 en visión
+  normal y 5,5 con deuteranopía; el validador de paletas pide al menos 15 y 8). Con el magenta: ΔE 19,1 entre naranja y amarillo y
+  todas las parejas vecinas pasan la prueba de daltonismo y el contraste 3:1 contra el panel `#161b22`. Además separa el estado de la
+  **herramienta** (cadena) del estado **Falla de la CNC** (autómata, rojo): la Ruptura dispara la Falla, pero son dos cosas.
+- El naranja `#d9621a` es más oscuro y más rojo que el naranja del robot `#f08a24`; además nunca va solo: siempre con su ícono.
+- Aviso del validador que se acepta: el amarillo `#e0b21b` (de la Fase 1) queda fuera de la banda de luminosidad. Como cada estado
+  lleva siempre ícono y nombre, el color no es la única pista.
+
+### 13.2 Estados de la herramienta: color e ícono
+
+Ícono de 16 × 16 px dentro de un círculo de 20 px con borde blanco de 1,5 px, a la derecha de la CNC (12 px a la derecha y 8 px
+más arriba que el ícono de estado del autómata, para no taparlo). Siempre visible durante la partida.
+
+| Estado | Color | Ícono (dibujado con Graphics) | Efecto |
+|---|---|---|---|
+| Nueva | `#2e9e5b` | Fresa entera: barra vertical de 3 × 11 px con punta en triángulo y 2 rayas diagonales de filo | Ninguno |
+| Desgaste_Medio | `#e0b21b` | Misma fresa con la punta recortada (sin triángulo) y una sola raya de filo | Ninguno |
+| Alerta_Vibracion | `#d9621a` | Fresa entera con 2 ondas a cada lado (arcos de 4 px) | Ondas que oscilan ±1,5 px a 6 Hz y glow naranja breve al entrar (0,6 s) |
+| Ruptura | `#c03ba0` | Fresa partida en dos con un zigzag entre las mitades, desplazadas 2 px | Partículas de chispas (como las del fresado, en magenta) durante 1 s y temblor leve de cámara |
+
+**Al cambiar de estado:** tween de color de 300 ms y etiqueta flotante de 1,2 s sobre la CNC ("Herramienta: Alerta_Vibración"),
+texto 11 px blanco sobre fondo `#161b22` al 85 %.
+
+### 13.3 HUD de la Fase 2
+
+| Elemento | Posición | Aspecto |
+|---|---|---|
+| **k = n** | Panel del turno, línea del reloj, alineado a la derecha (x 76–116, y 23) | 11 px negrita, amarillo `#e0b21b`. Desde 5.6 |
+| **Indicador de Markov** (5.7.7) | Panel del turno, línea del turno, a la derecha: 2 cuadros de 12 × 12 px (CNC 1 y CNC 2) en x 94 y 109 | Color del estado de su herramienta con el ícono reducido; parpadea a 2 Hz en amarillo si P(Ruptura en 3 pasos) ≥ umbral del GDD. Al pasar el mouse: "CNC 1 · herramienta: Desgaste_Medio · riesgo en 3 pasos 0,20" |
+| **Botón x8** | Barra de arriba, x 390–434 (los demás botones de velocidad no se mueven) | Igual a x1, x2 y x4 |
+| **Puntaje** | x 438–630 (antes 394–630) | Puntaje a la izquierda (columna de 52 px) y "Piezas 2/8" con su barra a la derecha. "quedan N s" (o la racha) pasa a la línea de la barra |
+| **Botón «Markov» (M)** | x 364–420, y 450–494 | 56 × 44 px, fondo banda `#566170`; azul mantenimiento `#3b7dd8` con el panel abierto. Ícono: 4 cuadritos de mapa de calor de 6 px. Tecla M en la esquinita |
+| **Botón «Log» (E)** | x 364–420, y 496–540 | 56 × 44 px. Texto "Log" y debajo el número de casos cerrados (9 px). Al pasar el mouse: "Casos: abiertos / cerrados · Eventos: n" |
+| **Fichas por lugar** | x 8–360, y 450–532 (antes hasta 420) | 10 lugares de 34 px (antes 41). Las alertas no cambian (x 540–952): sus avisos más largos no caben en menos ancho |
+
+En la base (sección 5.6) los botones «Markov» y «Log» llevan solo su texto; el ícono de mapa de calor y el contador de casos llegan
+con las secciones 5.7.5 y 5.7.7.
+
+**Botón «Exportar Event Log»** (el botón Log y, en 5.7.6, el menú CSV / XES / Solo casos cerrados):
+
+| Estado | Aspecto |
+|---|---|
+| Reposo | Fondo banda `#566170`, texto `#e8edf2` |
+| Al pasar el mouse | Borde amarillo de 2 px (como todos los botones, `resaltable`) |
+| Al descargar | Fondo verde `#2e9e5b` 0,6 s con el texto "✓" y vuelve al reposo |
+
+### 13.4 Panel de Markov (escena superpuesta)
+
+- **Tamaño y lugar:** 640 × 400 px, x 160–800, y 70–470. Fondo `#161b22` opaco, borde de 2 px azul mantenimiento `#3b7dd8`.
+  No oscurece la planta (no pausa: la simulación se ve correr alrededor).
+- **Cabecera (30 px):** título "Cadena de Markov · Herramienta CNC" (16 px negrita), selector "CNC 1 | CNC 2" (botones de 44 px de
+  alto) y la X para cerrar.
+- **Pestañas (28 px):** Matriz · Transitorio · Chapman-Kolmogorov · Largo plazo · Datos de la partida. Activa en azul mantenimiento,
+  las demás en banda `#566170`. Contenido debajo: 620 × 320 px.
+
+| Pestaña | Dibujo |
+|---|---|
+| **Matriz** | Mapa de calor 4 × 4 de celdas de 64 × 40 px. Escala de una sola tinta, de `#1f2733` (0) a `#7fb2ff` (1), con el valor a **dos decimales** en cada celda (12 px; texto claro sobre celdas oscuras y `#161b22` sobre celdas claras, cuando p ≥ 0,5). Nombres de estado a la izquierda y arriba con su cuadrito de color. La fila del estado actual lleva un borde de 2 px del color de ese estado |
+| **Transitorio** | Barras verticales de π^(n), una por estado, del color del estado, con el valor (4 decimales) encima; escala fija 0 a 1 con líneas en 0,25, 0,5, 0,75 y 1. Deslizador de n = 0..10 (pista de 300 px, botón redondo de 20 px, área táctil de 44 px). Debajo, la cuenta escrita: "π^(3) = π^(0) · P^3". A la derecha, en grande (28 px negrita): riesgo de Ruptura en 1, 3 y 5 pasos, en amarillo si supera el umbral |
+| **Chapman-Kolmogorov** | Selectores de m y n; dos matrices 4 × 4 lado a lado (P^(m+n) y P^m · P^n, celdas de 52 × 30 px, 4 decimales) y entre ellas un "=" verde cuando coinciden |
+| **Largo plazo** | Tabla de clasificación (estado, clase, tipo, periodo) y barras agrupadas: π teórico (relleno) contra frecuencia observada (mismo color, 45 % de opacidad y rayado), con los valores encima; columna con el tiempo medio de retorno 1/π. Abajo, t = 14,5 y P(Ruptura en 10 y 20) de la versión absorbente |
+| **Datos de la partida** | Matriz P̂ con el número de transiciones de cada fila, la diferencia con P (verde si < 0,05) y la caja de la prueba χ²: estadístico, grados de libertad, valor p y la conclusión en una frase |
+
+Reglas de las barras: barras de 2 px de separación, extremos redondeados de 4 px apoyados en la base, ejes y rejilla tenues
+(`#566170` al 50 %), y el número siempre en el color de texto, no en el de la barra.
+
+### 13.5 Registro de recursos de la Fase 2
+
+| Recurso | Archivo o función | Tamaño (px) | Estados o variantes |
+|---|---|---|---|
+| Entidad estocástica: herramienta de la CNC 1 y de la CNC 2 | Pendiente (5.4, punto 3): `src/arte/herramienta.js` | 20 × 20 | Nueva, Desgaste_Medio, Alerta_Vibracion, Ruptura |
+| Mapa de calor de P | Pendiente: `src/arte/panelMarkov.js` | 256 × 160 (4 × 4 celdas) | Fila actual resaltada |
+| Barras de π^(n) y de π contra frecuencias | Pendiente: `src/arte/panelMarkov.js` | 620 × 320 | n = 0..10; teórico y observado |
+| Indicador de Markov y contador del log | Pendiente (5.7.7) | 12 × 12 por CNC; botón 56 × 44 | 4 estados más parpadeo amarillo |
+| Botón de exportación | `src/escenas/HUDGeneral.js` (desde 5.6) | 56 × 44 | Reposo, mouse encima, al descargar |
+
+La hoja `hoja-arte-fase2.html` con todo lo anterior dibujado (guía 5.4, punto 2) y sus capturas quedan pendientes para cuando se
+programen las entidades (5.7.2 y 5.7.3); en esta etapa solo se fijó el diseño.

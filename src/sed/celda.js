@@ -15,7 +15,7 @@ import { componer, supervisor, claveDe } from './composicion.js';
 import { RedPetri } from './redPetri.js';
 import { validarConRegExp, validarConDFA, EXPRESION_TEXTO } from './lenguaje.js';
 import { explorar } from './cobertura.js';
-import { TIEMPOS, TURNOS, PUNTOS, DURACION_AYUDA, ENFRIAMIENTO_RADAR } from '../config.js';
+import { TIEMPOS, TURNOS, PUNTOS, PUNTOS_FASE2, DURACION_AYUDA, ENFRIAMIENTO_RADAR } from '../config.js';
 
 export const CNCS = ['CNC1', 'CNC2'];
 const SEPARACION_PAREJA = 2; // s entre las dos entregas de una pareja
@@ -36,8 +36,11 @@ export class Celda {
    * @param {object} [opciones.turno] Parámetros del turno (por defecto el turno 1 del GDD).
    * @param {object} [opciones.tiempos] Duraciones en s de simulación (por defecto las del GDD).
    * @param {number} [opciones.puntajeInicial] Puntaje acumulado de los turnos anteriores.
+   * @param {import('./herramientas.js').Herramientas} [opciones.herramientas] Fase 2: cadenas de Markov de las herramientas.
+   *   Con ellas la falla del husillo la decide la cadena (Ruptura) y no turno.probFalla. Sin ellas, la Fase 1 tal cual.
    */
-  constructor({ modelos, reloj, aleatorio, turno = TURNOS[0], tiempos = TIEMPOS, puntajeInicial = 0 }) {
+  constructor({ modelos, reloj, aleatorio, turno = TURNOS[0], tiempos = TIEMPOS, puntajeInicial = 0, herramientas = null }) {
+    this.herramientas = herramientas;
     this.modelos = modelos;
     this.reloj = reloj;
     this.aleatorio = aleatorio;
@@ -180,6 +183,7 @@ export class Celda {
     const cnc = CNCS.find((id) => this.automatas[id].estado === 'Fresando');
     if (!cnc) return null;
     if (this._fresado[cnc] !== null) this.reloj.cancelar(this._fresado[cnc]);
+    if (this.herramientas) this._emitirMarkov(cnc, this.herramientas.forzarRuptura(cnc, this.reloj.ahora));
     this._interno([[cnc, 'falla_husillo']], undefined, () => { this.estadisticas.fallas++; });
     return cnc;
   }
@@ -298,6 +302,7 @@ export class Celda {
               this.estadisticas.reparaciones++;
               this.sumarPuntos(PUNTOS.reparacion, 'reparación válida', cnc);
               this._emitir({ tipo: 'reparacion', maquina: cnc, valida: true });
+              if (this.herramientas) this._cambiarTrasRuptura(cnc);
             },
           };
         }
@@ -424,6 +429,11 @@ export class Celda {
     if (this.terminado) return;
     this.terminado = true;
     this.resultado = resultado;
+    // Fase 2 (guía 5.7.7, «recursos bien dimensionados»): sin reparaciones de emergencia y sin sobrar más de 1 repuesto.
+    const h = this.herramientas;
+    if (h && !h.ilimitados && h.red && h.contadores.emergencias === 0 && h.repuestos <= 1) {
+      this.sumarPuntos(PUNTOS_FASE2.dimensionado, 'repuestos bien dimensionados');
+    }
     this.desactivarControlador();
     this.reloj.pausar();
     this._emitir({ tipo: 'finTurno', resultado, resumen: this.resumen() });
@@ -446,6 +456,7 @@ export class Celda {
       puntajeTurno: this.puntaje - this.puntajeInicial,
       puntaje: this.puntaje,
       tiempo: Math.min(this.reloj.ahora, this.turno.duracion),
+      ...(this.herramientas ? { markov: this.herramientas.resumen() } : {}),
     };
   }
 
@@ -488,6 +499,7 @@ export class Celda {
       pedidos: this.pedidos.map((p) => ({ ...p })),
       siguientePedido: this._siguientePedido,
       rng: this.aleatorio.obtenerEstado(),
+      ...(this.herramientas ? { herramientas: this.herramientas.capturar() } : {}),
     };
   }
 
@@ -517,6 +529,7 @@ export class Celda {
     this.reloj.ahora = snap.t;
     this._fresado = { CNC1: null, CNC2: null };
     this.aleatorio.restaurarEstado(snap.rng);
+    if (this.herramientas && snap.herramientas) this.herramientas.restaurar(snap.herramientas);
     for (const [id, estado] of Object.entries(snap.estados)) this.automatas[id].restaurar(estado);
     this.atendida = snap.atendida;
     this.pedidos = snap.pedidos.map((p) => ({ ...p }));
@@ -620,8 +633,28 @@ export class Celda {
     });
   }
 
-  /** Decide con el generador con semilla si el fresado falla, y programa fin_fresado o falla_husillo. */
+  /**
+   * Decide con el generador con semilla si el fresado falla, y programa fin_fresado o falla_husillo.
+   * Fase 2: lo decide la cadena de la herramienta (1 paso por fresado). Si el paso cae en Ruptura, falla_husillo ocurre
+   * por δ durante ese fresado (entre fallaMin y fallaMax s); el nuevo estado de la herramienta se aplica justo antes del δ.
+   */
   _programarFresado(cnc) {
+    if (this.herramientas) {
+      const paso = this.herramientas.alIniciarFresado(cnc);
+      if (paso.hacia === this.herramientas.peligroso) {
+        const dt = this.aleatorio.entre(this.tiempos.fallaMin, this.tiempos.fallaMax);
+        this._fresado[cnc] = this.reloj.programarEn(dt, () => {
+          this._emitirMarkov(cnc, this.herramientas.aplicar(cnc, this.reloj.ahora));
+          this._interno([[cnc, 'falla_husillo']], undefined, () => { this.estadisticas.fallas++; });
+        });
+      } else {
+        this._fresado[cnc] = this.reloj.programarEn(this.tiempos.fresado, () => {
+          this._emitirMarkov(cnc, this.herramientas.aplicar(cnc, this.reloj.ahora));
+          this._interno([[cnc, 'fin_fresado']]);
+        });
+      }
+      return;
+    }
     const falla = this.aleatorio.siguiente() < this.turno.probFalla;
     if (falla) {
       const dt = this.aleatorio.entre(this.tiempos.fallaMin, this.tiempos.fallaMax);
@@ -629,5 +662,59 @@ export class Celda {
     } else {
       this._fresado[cnc] = this.reloj.programarEn(this.tiempos.fresado, () => this._interno([[cnc, 'fin_fresado']]));
     }
+  }
+
+  // ---- Fase 2: herramientas (cadenas de Markov) y repuestos ----
+
+  _emitirMarkov(cnc, paso) {
+    if (paso) this._emitir({ tipo: 'markov', maquina: cnc, ...paso });
+  }
+
+  /** Reparación tras una Ruptura: cambia la herramienta con un repuesto (o de emergencia, −40, si no hay). */
+  _cambiarTrasRuptura(cnc) {
+    const conRepuesto = this.herramientas.cambioTrasRuptura(cnc);
+    if (!conRepuesto) this.sumarPuntos(PUNTOS_FASE2.emergencia, 'herramienta de emergencia (sin repuesto)', cnc);
+    this._emitir({ tipo: 'repuestos', maquina: cnc, motivo: conRepuesto ? 'cambio' : 'emergencia', quedan: this.herramientas.repuestos });
+  }
+
+  /**
+   * ¿Se puede hacer el cambio preventivo de la herramienta de una CNC? null = sí; si no, el motivo
+   * ('sin_cadena', 'turno_terminado', 'deadlock', 'fresando', 'estado', 'programado' o 'sin_repuesto').
+   */
+  motivoSinPreventivo(cnc) {
+    if (!this.herramientas) return 'sin_cadena';
+    if (this.terminado) return 'turno_terminado';
+    if (this.deadlock) return 'deadlock';
+    if (this.estado(cnc) === 'Fresando') return 'fresando';
+    return this.herramientas.motivoSinCambio(cnc);
+  }
+
+  /**
+   * Cambio preventivo (evento controlable de la Fase 2, un botón o tecla = un evento): solo en Alerta_Vibracion. La herramienta
+   * pasa a Nueva en el siguiente paso de su cadena y la pieza no se pierde. +30 puntos (GDD 19.4).
+   * @returns {{ok:boolean, motivo?:string}}
+   */
+  cambioPreventivo(cnc) {
+    const motivo = this.motivoSinPreventivo(cnc);
+    if (motivo) {
+      this._emitir({ tipo: 'rechazo', maquina: cnc, evento: 'cambio_preventivo', motivo });
+      return { ok: false, motivo };
+    }
+    const estado = this.herramientas.estado(cnc);
+    this.herramientas.programarCambio(cnc);
+    const puntos = estado === 'Alerta_Vibracion' ? PUNTOS_FASE2.preventivo : PUNTOS_FASE2.preventivoInnecesario;
+    this.sumarPuntos(puntos, 'cambio preventivo de herramienta', cnc);
+    this._emitir({ tipo: 'preventivo', maquina: cnc, estado, quedan: this.herramientas.repuestos });
+    return { ok: true };
+  }
+
+  /** Compra una herramienta de repuesto (transición tr_comprar de la red de repuestos), −20 puntos. */
+  comprarRepuesto() {
+    if (!this.herramientas) return { ok: false, motivo: 'sin_cadena' };
+    if (this.terminado) return { ok: false, motivo: 'turno_terminado' };
+    if (!this.herramientas.comprar()) return { ok: false, motivo: 'almacen_lleno' };
+    this.sumarPuntos(PUNTOS_FASE2.repuesto, 'compra de repuesto');
+    this._emitir({ tipo: 'repuestos', maquina: null, motivo: 'compra', quedan: this.herramientas.repuestos });
+    return { ok: true };
   }
 }

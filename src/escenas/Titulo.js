@@ -2,16 +2,25 @@
 // los botones Jugar, Tutorial, Controles y Logros, y la tabla «Mejores puntajes» (top 10) con «Borrar puntajes».
 // Al entrar por primera vez pide el nombre (máx. 16 caracteres, sin vacío) y recuerda el último.
 // La partida empieza solo con "Jugar" o con Enter; "Tutorial" abre el Turno 0 y "Controles" muestra la tabla de controles.
+// Fase 2 (guía 5.7.6): «Generar log» (G) corre solo el núcleo, sin dibujar, hasta 300 casos cerrados y descarga CSV y XES.
 
 import { COLORES, TEXTO_HEX, ANCHO, ALTO } from '../config.js';
 import { Partida } from '../sed/partida.js';
 import { resaltable } from './resaltar.js';
-import { LOGROS } from '../sed/logros.js';
+import { LOGROS_TODOS as LOGROS, LOGROS_FASE2 } from '../sed/logros.js';
 import { CONTROLES } from '../textos.js';
-import { jugadorActual, fijarJugador, datosJugador, mejoresPuntajes, borrarPuntajes, validarNombre, fechaCorta } from '../guardado.js';
+import { jugadorActual, fijarJugador, datosJugador, mejoresPuntajes, borrarPuntajes, validarNombre, fechaCorta, guardarLogros } from '../guardado.js';
 import { camaraLogica } from './camara.js';
 import { ZONAS_TITULO } from '../disposicion.js';
 import { fichaLogro, confirmar, pedirNombre } from './ventanas.js';
+import { MODELOS, MARKOV } from '../modelos.js';
+import { GeneradorLog } from '../telemetria/generarLog.js';
+import { exportarCSV } from '../telemetria/exportarCSV.js';
+import { exportarXES } from '../telemetria/exportarXES.js';
+import { descargar, nombreArchivo } from '../telemetria/descarga.js';
+
+/** Casos cerrados del modo rápido (guía 5.7.6: 300 por defecto). */
+export const CASOS_LOG = 300;
 
 export const INTEGRANTES = ['Brian Acevedo', 'Brayan Amado', 'Manuel Carvajal'];
 
@@ -71,10 +80,12 @@ export class Titulo extends Phaser.Scene {
       boton(cx - 110, 272, 'Jugar', COLORES.operacion, () => this._iniciar(false), 'Los 3 turnos de 180 s: cumple la meta de piezas sin bloquear la celda.'),
       boton(cx + 110, 272, 'Tutorial', COLORES.mantenimiento, () => this._iniciar(true), 'Turno 0 guiado paso a paso, sin tiempo ni fallas.'),
       boton(cx - 110, 334, 'Controles', COLORES.banda, () => this._controles(true), 'Tabla de teclas, clics y gestos táctiles.'),
-      boton(cx + 110, 334, 'Logros', 0x7a5c12, () => this._verLogros(true), 'Los 6 logros: toca uno para ver qué significa y cómo se gana.'),
+      boton(cx + 110, 334, 'Logros', 0x7a5c12, () => this._verLogros(true), 'Los 10 logros (6 de la Fase 1 y 4 de la Fase 2): toca uno para ver qué significa y cómo se gana.'),
     ];
-    t(cx, 384, 'Enter: jugar   ·   T: tutorial   ·   C: controles   ·   L: logros', { fontSize: '12px', color: GRIS });
-    this.explicacion = this.add.text(cx, 412, '', { fontFamily: 'Arial', fontSize: '13px', color: TEXTO_HEX.texto, align: 'center', wordWrap: { width: iz.ancho - 20 } }).setOrigin(0.5, 0);
+    // Fase 2: modo rápido (ancho de los dos botones de arriba, más bajo).
+    this.botones.push(this._botonGenerar(cx, 386, boton));
+    t(cx, 426, 'Enter: jugar  ·  T: tutorial  ·  C: controles  ·  L: logros  ·  G: generar log', { fontSize: '12px', color: GRIS });
+    this.explicacion = this.add.text(cx, 448, '', { fontFamily: 'Arial', fontSize: '13px', color: TEXTO_HEX.texto, align: 'center', wordWrap: { width: iz.ancho - 20 } }).setOrigin(0.5, 0);
 
     this._tablaPuntajes();
     this._panel();
@@ -83,6 +94,7 @@ export class Titulo extends Phaser.Scene {
     const libre = () => !this.panel.visible && !this.panelLogros.visible && !this._modal;
     this.input.keyboard?.on('keydown-ENTER', () => libre() && this._iniciar(false));
     this.input.keyboard?.on('keydown-T', () => libre() && this._iniciar(true));
+    this.input.keyboard?.on('keydown-G', () => libre() && this._generarLog());
     this.input.keyboard?.on('keydown-C', () => !this._modal && !this.panelLogros.visible && this._controles(!this.panel.visible));
     this.input.keyboard?.on('keydown-L', () => !this._modal && !this.panel.visible && this._verLogros(!this.panelLogros.visible));
     this.input.keyboard?.on('keydown-ESC', () => { if (!this._modal) { this._controles(false); this._verLogros(false); } });
@@ -190,17 +202,25 @@ export class Titulo extends Phaser.Scene {
     this.listaLogros.removeAll(true);
     const ganados = LOGROS.filter((l) => d.logros[l.id]).length;
     this.tituloLogros.setText(`Logros de ${this.jugador ?? '—'} (${ganados} de ${LOGROS.length})`);
-    LOGROS.forEach((l, i) => {
-      const ganado = l.id in d.logros;
-      const y = y0 + 70 + i * 54;
-      const rect = resaltable(this.add.rectangle(x0 + 20, y, ancho - 40, 48, ganado ? 0x3a2f10 : 0x0d1117).setOrigin(0).setInteractive({ useHandCursor: true }), [1, ganado ? 0xd4af37 : COLORES.banda, 1]);
-      rect.on('pointerup', () => this._abrirFicha(l));
-      const nombre = this.add.text(x0 + 36, y + 6, `${ganado ? '★' : '☆'}  ${l.nombre}`, { fontFamily: 'Arial', fontSize: '15px', fontStyle: 'bold', color: ganado ? '#d4af37' : TEXTO_HEX.texto });
-      const desc = this.add.text(x0 + 62, y + 27, l.comoSeGana, { fontFamily: 'Arial', fontSize: '11px', color: GRIS, wordWrap: { width: ancho - 220 } });
-      const estado = this.add.text(x0 + ancho - 36, y + 8, ganado ? `Ganado${d.logros[l.id] ? ` · ${fechaCorta(d.logros[l.id])}` : ''}` : 'Bloqueado', {
-        fontFamily: 'Arial', fontSize: '12px', fontStyle: 'bold', color: ganado ? TEXTO_HEX.operacion : '#566170',
-      }).setOrigin(1, 0);
-      this.listaLogros.add([rect, nombre, desc, estado]);
+    // Dos columnas: los 6 de la Fase 1 a la izquierda y los 4 de la Fase 2 (L7 a L10) a la derecha.
+    const fase2 = new Set(LOGROS_FASE2.map((l) => l.id));
+    const colAncho = (ancho - 52) / 2;
+    const columnas = [LOGROS.filter((l) => !fase2.has(l.id)), LOGROS.filter((l) => fase2.has(l.id))];
+    columnas.forEach((lista, c) => {
+      const cx = x0 + 20 + c * (colAncho + 12);
+      this.listaLogros.add(this.add.text(cx, y0 + 62, c === 0 ? 'Fase 1' : 'Fase 2 · Markov y Event Log', { fontFamily: 'Arial', fontSize: '11px', fontStyle: 'bold', color: GRIS }));
+      lista.forEach((l, i) => {
+        const ganado = l.id in d.logros;
+        const y = y0 + 78 + i * 53;
+        const rect = resaltable(this.add.rectangle(cx, y, colAncho, 48, ganado ? 0x3a2f10 : 0x0d1117).setOrigin(0).setInteractive({ useHandCursor: true }), [1, ganado ? 0xd4af37 : COLORES.banda, 1]);
+        rect.on('pointerup', () => this._abrirFicha(l));
+        const nombre = this.add.text(cx + 10, y + 5, `${ganado ? '★' : '☆'}  ${l.nombre}`, { fontFamily: 'Arial', fontSize: '13px', fontStyle: 'bold', color: ganado ? '#d4af37' : TEXTO_HEX.texto });
+        const desc = this.add.text(cx + 10, y + 24, l.descripcion, { fontFamily: 'Arial', fontSize: '10px', color: GRIS, wordWrap: { width: colAncho - 20 } });
+        const estado = this.add.text(cx + colAncho - 8, y + 6, ganado ? 'Ganado' : 'Bloqueado', {
+          fontFamily: 'Arial', fontSize: '10px', fontStyle: 'bold', color: ganado ? TEXTO_HEX.operacion : '#566170',
+        }).setOrigin(1, 0);
+        this.listaLogros.add([rect, nombre, desc, estado]);
+      });
     });
   }
 
@@ -239,6 +259,72 @@ export class Titulo extends Phaser.Scene {
 
   _controles(ver) {
     this.panel.setVisible(ver);
+  }
+
+  _botonGenerar(cx, y, boton) {
+    const r = boton(cx, y, `Generar log (${CASOS_LOG} casos)`, 0x2f5f8a, () => this._generarLog(),
+      `Corre solo el núcleo, sin dibujar, con el piloto automático hasta ${CASOS_LOG} casos cerrados y descarga el Event Log en CSV y XES (sección 5.7.6).`);
+    r.setSize(424, 40).setDisplaySize(424, 40);
+    r.input.hitArea.setSize(424, 40);
+    return r;
+  }
+
+  /**
+   * Modo rápido (guía 5.7.6): GeneradorLog por tramos de 120 s de simulación en cada cuadro, con barra de progreso; al terminar
+   * descarga los dos archivos. Misma semilla = mismo log que scripts/generar-logs.mjs (log base).
+   */
+  _generarLog() {
+    if (this._modal || this._ya) return;
+    const W = 520, H = 216, x0 = (ANCHO - W) / 2, y0 = (ALTO - H) / 2;
+    const c = this.add.container(0, 0).setDepth(100);
+    const velo = this.add.rectangle(0, 0, ANCHO, ALTO, 0x000000, 0.6).setOrigin(0).setInteractive();
+    const caja = this.add.rectangle(x0, y0, W, H, COLORES.panel).setOrigin(0).setStrokeStyle(2, COLORES.mantenimiento);
+    const titulo = this.add.text(x0 + W / 2, y0 + 22, 'Generando el Event Log (modo rápido)', { fontFamily: 'Arial', fontSize: '16px', fontStyle: 'bold', color: TEXTO_HEX.texto }).setOrigin(0.5);
+    const barraFondo = this.add.rectangle(x0 + 30, y0 + 60, W - 60, 20, COLORES.banda).setOrigin(0);
+    const barra = this.add.rectangle(x0 + 30, y0 + 60, 0, 20, COLORES.operacion).setOrigin(0);
+    const txt = this.add.text(x0 + W / 2, y0 + 118, '', { fontFamily: 'Arial', fontSize: '13px', color: TEXTO_HEX.texto, align: 'center' }).setOrigin(0.5);
+    const cerrar = this.add.rectangle(x0 + W / 2, y0 + H - 28, 140, 40, COLORES.banda).setStrokeStyle(2, COLORES.texto, 0.9).setInteractive({ useHandCursor: true }).setVisible(false);
+    const txtCerrar = this.add.text(x0 + W / 2, y0 + H - 28, 'Cerrar', { fontFamily: 'Arial', fontSize: '15px', fontStyle: 'bold', color: TEXTO_HEX.texto }).setOrigin(0.5).setVisible(false);
+    c.add([velo, caja, titulo, barraFondo, barra, txt, cerrar, txtCerrar]);
+    this._modal = c;
+    const g = new GeneradorLog({ modelos: MODELOS, cadena: MARKOV.herramienta, redRepuestos: MARKOV.redRepuestos, casos: CASOS_LOG });
+    this.generador = g;
+    const fin = () => {
+      const op = g.opcionesExportar;
+      const reg = g.registrador;
+      const nombres = [['csv', exportarCSV(reg, op), 'text/csv'], ['xes', exportarXES(reg, op), 'application/xml']].map(([ext, contenido, tipo]) => {
+        const nombre = nombreArchivo(reg, ext);
+        descargar(nombre, contenido, tipo);
+        return nombre;
+      });
+      const r = g.resumen();
+      titulo.setText('Event Log listo');
+      txt.setText([`${CASOS_LOG} casos cerrados · ${r.eventos} eventos · ${Math.round(r.segundos)} s simulados`, 'Descargados:', ...nombres].join('\n'));
+      this.ultimoLog = { nombres, ...r };
+      if (this.jugador) {
+        guardarLogros(this.jugador, ['analista']); // L10: un log de 300 casos cerrados
+        this._actualizarJugador();
+      }
+      cerrar.setVisible(true);
+      txtCerrar.setVisible(true);
+    };
+    const paso = () => {
+      const t0 = performance.now();
+      let f = 0;
+      while (!g.terminado && performance.now() - t0 < 12) f = g.avanzar(120); // ~12 ms por cuadro: la barra sigue animada
+      f = Math.min(1, g.cerrados / CASOS_LOG);
+      barra.width = (W - 60) * f;
+      txt.setText(`${g.cerrados} de ${CASOS_LOG} casos cerrados · ${g.registrador.resumen.eventos} eventos`);
+      if (g.terminado) {
+        this.events.off('update', paso);
+        fin();
+      }
+    };
+    this.events.on('update', paso);
+    cerrar.on('pointerup', () => {
+      c.destroy();
+      this._libre();
+    });
   }
 
   /** Fundido de salida y paso a la planta (con una Partida nueva: normal o tutorial). */

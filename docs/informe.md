@@ -465,3 +465,300 @@ Esto hay que confirmarlo con el playtest de otro equipo (literal h, todavía pen
   las entregas en pareja tientan al deadlock.
 - **Pendiente:** medir los fps con F1 en un equipo real y probar las teclas con otro equipo en el playtest (las letras del juego quitaron la
   pantalla completa a la tecla L y la demostración a F2).
+
+
+---
+
+# Fase 2 (Laboratorio 2): Cadenas de Markov y minería de procesos
+
+Guía *Laboratorio 2: SED con Phaser, Cadenas de Markov y Process Mining*, ficha **D.2** (RoboCell Tycoon). Rama `fase2`. Las
+tablas de esta parte salen de scripts que se pueden repetir:
+
+| Qué | Cómo se repite | Datos |
+|---|---|---|
+| Valores analíticos de la cadena | `python analisis/markov_validacion.py` | `analisis/resultados_python.json` |
+| Cadena del juego frente a Python | `node scripts/markov-vs-python.mjs` | `docs/datos/markov_js_vs_python.json` |
+| Logs base y mejorado | `node scripts/generar-logs.mjs` | `analisis/logs/entrega/` |
+| Minería de procesos | `python analisis/mineria.py` (o `analisis/mineria.ipynb`) | `analisis/salidas/` |
+| Pruebas de 5.10 sin navegador | `node scripts/validar-fase2.mjs` | `docs/datos/validacion_fase2.json` |
+| Pruebas en el navegador | `node scripts/markov-navegador.mjs <puerto>`, `movil-navegador.mjs`, `juego-navegador.mjs` | `docs/datos/`, `docs/capturas/fase2_*` |
+
+> Aviso: ProM y Disco no se pudieron abrir en el entorno de trabajo automático y Graphviz no se pudo instalar (pide permisos de
+> administrador). Todo el análisis se hizo con PM4Py y las figuras se dibujaron con matplotlib (decisión F2-A25). Las filas que
+> piden ProM o Disco quedan **por completar** por el equipo.
+
+# Parte 4. Modelo estocástico validado (sección 5.2 e)
+
+| Cadena | Estados | Paso k (tiempo de juego) | π^(0) | ¿Ergódica o absorbente? | Clases y periodo | Archivo |
+|---|---|---|---|---|---|---|
+| Herramienta_CNC (una por CNC) | Nueva, Desgaste_Medio, Alerta_Vibracion, Ruptura | 1 fresado = 10 s | (1; 0; 0; 0) | Ergódica (versión absorbente para la vida útil) | 1 clase, periodo 1 | `analisis/markov_validacion.py` |
+
+| Resultado | Valor en Python | Interpretación en el juego |
+|---|---|---|
+| π^(5) desde π^(0) | (0,4869; 0,3515; 0,1233; 0,0383) | Tras 5 fresados (50 s) una herramienta nueva tiene 3,8 % de estar rota en ese paso |
+| π (estado estacionario) | (0,4301; 0,3226; 0,1828; 0,0645) | 6,45 % de los fresados terminan en Ruptura a largo plazo |
+| t (pasos hasta la absorción) | 14,5 desde Nueva | Una herramienta nueva dura en promedio 145 s de fresado |
+| Tiempo medio de retorno | 15,5 pasos a Ruptura | Una ruptura cada 155 s de fresado por CNC |
+| Matriz B | (1; 1; 1) | Sin cambio preventivo toda herramienta termina rota |
+| Frecuencias empíricas en 10 000 pasos | (0,4405; 0,3206; 0,1734; 0,0655) | La simulación con semilla reproduce π |
+| Diferencia máxima entre frecuencias y π | 0,0104 | Menor que 0,02 |
+
+| Elemento del log | Definición en el proyecto |
+|---|---|
+| Case_ID | Pieza o chasis, `PZA-0001`: desde que llega su entrega de metal (o desde que se carga, si no hubo chasis) hasta que se despacha o se desecha |
+| Actividades (en orden normativo) | Recibir_chasis → Transportar_AGV → Cargar_CNC → Fresar → Descargar_CNC → Inspeccionar → Despachar. Desvíos: Fresar repetido, Desechar_pieza, sin chasis |
+| Resource_ID | CNC_1, CNC_2, Brazo, AGV_1, AGV_2, Inspector |
+| Markov_State que se registra | Estado de `Herramienta_CNC` de la CNC del caso al terminar el evento |
+| Modelo normativo (BPMN o Workflow Net) | Workflow Net secuencial de 7 transiciones (`analisis/modelo_normativo.pnml`, sólida según Woflan) |
+
+**Reloj de simulación en lugar de `Phaser.Time.TimerEvent` (decisión F2-7).** La guía sugiere un temporizador de Phaser para el paso
+k. El juego usa su propio reloj de simulación (`src/sed/reloj.js`), el mismo de la Fase 1, por tres razones: (1) el núcleo `src/sed/`
+no puede depender de Phaser ni del DOM, y así la cadena se prueba con `node --test`; (2) la velocidad x1 a x8 y la pausa se aplican a
+todo (autómatas, red y cadena) con un solo reloj, sin temporizadores que se desincronicen; (3) el modo rápido y
+`scripts/generar-logs.mjs` corren el mismo núcleo sin dibujar y dan el mismo log que el navegador, byte a byte. En la pantalla, k
+avanza con el reloj del juego igual que lo haría con un `TimerEvent`.
+
+# Parte 5. Minería de procesos (sección 5.9)
+
+## 5.a) Logs analizados
+
+| Log | Casos | Eventos (CSV / XES) | Tiempo simulado | Política |
+|---|---|---|---|---|
+| `analisis/logs/entrega/base.csv` | 300 | 1958 / 3916 | 4222 s | Piloto automático del GDD (semilla 2026) |
+| `analisis/logs/entrega/mejorado.csv` | 300 | 1902 / 3804 | 4022 s | La misma, con el cambio preventivo en Alerta_Vibracion |
+
+Variantes del log base: 194 casos siguen la secuencia normativa completa, 86 empiezan en Cargar_CNC (sin chasis), 15 repiten
+Cargar_CNC → Fresar y 5 tienen los dos desvíos.
+
+## 5.b) Descubrimiento (Discovery)
+
+| Algoritmo | Herramienta | N.º de actividades y de arcos | ¿Aparece el retrabajo o el desvío esperado? | Observación |
+|---|---|---|---|---|
+| DFG | PM4Py | 7 actividades, 10 arcos (con inicio y fin) | Sí: Fresar → Cargar_CNC (20) e inicio → Cargar_CNC (91) | `analisis/salidas/dfg.png` |
+| Alpha Miner | PM4Py | 7 transiciones, 7 lugares, 13 arcos | No: no es sólida y no representa el bucle corto | Falla con el ciclo de longitud 2 Cargar_CNC ↔ Fresar, como anticipa la guía (`alpha.png`) |
+| Heuristic Miner (red causal) | PM4Py | 7 actividades, 7 arcos con dependencia ≥ 0,9 | Sí: bucle de longitud 2 Fresar → Cargar_CNC (20) | Dependencias de 0,995 a 0,997 en la secuencia principal (`heuristic_causal_net.png`) |
+| Inductive Miner (Process Tree y BPMN) | PM4Py | 7 transiciones y 2 silenciosas, 8 lugares, 18 arcos | Sí: `×(τ, →(Recibir_chasis, Transportar_AGV))` y `↺(Fresar, τ)` | Workflow Net sólida (`process_tree.png`, `bpmn.png`, `inductive_petri.png`) |
+| Inductive Visual Miner o Heuristics Net | ProM o Disco | **Por completar** | **Por completar** | Repetir en ProM o Disco con el mismo CSV |
+
+Process Tree: `→( ×(τ, →(Recibir_chasis, Transportar_AGV)), Cargar_CNC, ↺(Fresar, τ), Descargar_CNC, Inspeccionar, Despachar )`.
+
+## 5.c) Verificación de conformidad (Conformance)
+
+| Métrica | Valor | Interpretación |
+|---|---|---|
+| Fitness por replay de tokens | 0,951 (64,7 % de las trazas ajustan) | El log casi siempre cabe en el modelo normativo |
+| Fitness por alineamientos | 0,945 | Cada caso desviado necesita entre 2 y 4 movimientos para alinearse |
+| Precisión | 1,000 | El modelo normativo es una secuencia: no permite nada que el log no haga |
+| Casos con desvío (n y %) | 106 (35,3 %) | 86 sin chasis, 15 con Fresar repetido, 5 con los dos |
+| Desvío más frecuente y su causa | Faltan Recibir_chasis y Transportar_AGV (86 casos) | El brazo cargó un bloque con la cola de chasis vacía: los AGV traen metal más despacio de lo que fresan las 2 CNC, o una entrega se atendió tarde (bloqueo AGV–robot de la Fase 1). Es una decisión del diseño del log (F2-1), no un error |
+
+| Case_ID | Traza en el log | Movimiento del diagnóstico | Causa en el juego |
+|---|---|---|---|
+| PZA-0001 | Cargar_CNC → Fresar → Descargar_CNC → Inspeccionar → Despachar | Solo en el modelo: Recibir_chasis y Transportar_AGV (fitness 0,833) | Sin chasis: es la primera pieza y todavía no había llegado ninguna entrega de metal (decisión del jugador y ritmo de los AGV) |
+| PZA-0023 | Recibir_chasis → Transportar_AGV → Cargar_CNC → Fresar → Cargar_CNC → Fresar → Descargar_CNC → Inspeccionar → Despachar | Solo en el log: Cargar_CNC y Fresar (fitness 0,875) | Estado de Markov: el primer fresado terminó en Ruptura (`falla_husillo` por δ a los 4,7 s); tras la reparación la pieza volvió a cargarse y fresarse (retrabajo, F2-3) |
+| PZA-0056 | Cargar_CNC → Fresar → Cargar_CNC → Fresar → Descargar_CNC → Inspeccionar → Despachar | Los dos anteriores (fitness 0,714) | Sin chasis y Ruptura en el mismo caso |
+
+Ningún desvío es un error del simulador: todos los permite el modelo formal de la Fase 1 (el brazo puede cargar sin entrega
+pendiente y la CNC pasa de Fresando a Falla por δ). No hubo casos con Desechar_pieza en los 300 casos (ninguna pieza sufrió dos
+Rupturas).
+
+## 5.d) Desempeño (Performance) y mejora (Enhancement)
+
+| Actividad | Casos | Servicio medio (min) | Espera media (min) | Espera total (min) |
+|---|---|---|---|---|
+| Descargar_CNC | 300 | 0,052 | 0,071 | **21,183** |
+| Cargar_CNC | 300 | 0,051 | 0,050 | 15,883 |
+| Fresar | 300 | 0,161 | 0,035 | 11,350 |
+| Transportar_AGV | 209 | 0,169 | 0,003 | 0,583 |
+| Inspeccionar | 300 | 0,050 | 0,001 | 0,367 |
+| Despachar | 300 | 0,033 | 0,000 | 0,000 |
+| Recibir_chasis | 209 | 0,000 | 0,000 | 0,000 |
+
+- **Cuello de botella:** Descargar_CNC (21,2 min de espera total): la CNC ya terminó y la pieza espera a que el brazo la saque.
+- **Recurso más cargado:** el Brazo (32,1 min de servicio), seguido de AGV_1 (30,3) y CNC_1 (28,8). El brazo atiende las dos CNC y es
+  el mismo recurso que causa el bloqueo AGV–robot de la Fase 1.
+- **Tiempo de ciclo:** media 0,64 min (38,7 s), máximo 1,33 min.
+- **Pregunta 9 (relación con la cadena):** las 20 Rupturas del log base hacen perder **4,58 min** (desde el Fresar roto hasta que la
+  pieza vuelve a fresarse: reparación con la consola y recarga), el **9,3 %** de toda la espera del log (49,4 min). En la práctica,
+  π_Ruptura = 0,0645 por fresado · 320 fresados ≈ 20,6 rupturas esperadas, y en los casos del log se observaron 20. La espera antes de Fresar (11,4 min)
+  la explica sobre todo el brazo, no la herramienta.
+- **Mejora propuesta e implementada (punto 10):** cambio preventivo en Alerta_Vibracion (la política del piloto lo hace en cuanto
+  la herramienta entra en Alerta). Log `analisis/logs/entrega/mejorado.csv`, misma semilla.
+
+| Indicador | Log base | Log mejorado | Cambio (%) |
+|---|---|---|---|
+| Tiempo de ciclo medio (min) | 0,644 | 0,626 | −2,8 |
+| Espera total en el cuello de botella, Descargar_CNC (min) | 21,183 | 24,533 | +15,8 |
+| Casos cerrados en el turno (por 180 s) | 12,78 | 13,41 | +5,0 |
+| Fitness contra el modelo normativo (alineamientos) | 0,945 | 0,949 | +0,3 |
+| Uso del recurso más cargado, Brazo (min) | 32,13 | 31,35 | −2,4 |
+| Piezas que repiten Fresar | 20 | 2 | −90,0 |
+
+La mejora cumple su objetivo con la herramienta (de 20 a 2 piezas con retrabajo) y sube la producción un 5 %, pero no ataca el
+cuello de botella: la espera en Descargar_CNC sube porque, sin rupturas, las CNC terminan más piezas y el brazo sigue siendo uno
+solo. La siguiente mejora sería de prioridad del brazo (descargar antes de cargar), no de mantenimiento. Figura:
+`analisis/salidas/comparacion_base_mejorado.png`.
+
+## 5.e) Preguntas guía de la ficha D.2
+
+- **¿Qué porcentaje de piezas repite Fresar y cuánto se acerca a la probabilidad de Ruptura durante un fresado?** 20 de 300
+  piezas (**6,67 %**) en el log base; 20 de 320 fresados (**6,25 %**) terminan en Ruptura. π_Ruptura = **6,45 %**: las dos cifras
+  quedan a 0,2 puntos de π. Con el cambio preventivo baja a 0,67 %.
+- **¿Qué desvíos causan los bloqueos AGV–robot de la Fase 1?** No rompen el orden de las trazas (no hubo reintentos por
+  interbloqueo en los 300 casos), pero se ven de dos formas: casos **sin chasis** (91 de 300 empiezan en Cargar_CNC: el brazo
+  estaba libre antes de que llegara metal) y **espera de Transportar_AGV** sobre los 9 s nominales (104 de 209 transportes, 4,0 min
+  en total), que es el tiempo que el AGV espera a que el robot lo atienda.
+
+# Parte 6. Pruebas y ajuste (sección 5.10)
+
+## 6.a) Criterios del GDD
+
+| Criterio de aceptación | Cómo se prueba | ¿Cumple? | Observación |
+|---|---|---|---|
+| La Fase 1 sigue funcionando: autómatas, red de Petri, radar y npm test | `npm test`, `npm run pruebas` y `node scripts/juego-navegador.mjs` | Sí | 213 de 213 pruebas; 68 comparaciones modelo–juego sin diferencias y 16 de 16 criterios del GDD; `juego-navegador.mjs`: 85 comprobaciones de la Fase 1 y del tutorial, 0 errores de página |
+| Cada entidad cambia de estado de Markov en cada paso k y se ve en el mapa | 300 pasos con el piloto a x8 (`markov-navegador.mjs`, 5.7.2) | Sí | Color e ícono por estado en cada CNC (`docs/capturas/fase2_572_300_pasos.png`) |
+| Los estados de Markov disparan los eventos no controlables de la Fase 1 por δ | Historial del autómata de cada CNC frente al log | Sí | Cada Ruptura de los 300 pasos disparó su `falla_husillo` (mismo número de rupturas y fallas); en `validar-fase2.mjs` los 710 y 553 eventos de las CNC coinciden en orden con el log |
+| El panel muestra P, π^(n), π o t iguales a Python | Comparar con `resultados_python.json` | Sí | π^(5) con diferencia 6,9e-18; π, t, N y B iguales (`fase2_573_*`, `fase2_574_largo_plazo.png`) |
+| La P estimada pasa la prueba chi-cuadrado | «Datos de la partida» tras 1000 pasos | Sí | En el navegador (1003 pasos de las 2 CNC): χ² = 7,28, gl = 4, p = 0,122 (`docs/datos/fase2_1000_pasos.json`, `fase2_574_datos_partida.png`) |
+| La misma semilla produce la misma partida y el mismo log | Generar dos logs y compararlos | Sí | CSV y XES idénticos byte a byte; el log del modo rápido del navegador es igual al de Node (1958 eventos) |
+| El CSV y el XES se descargan y cargan en PM4Py, ProM o Disco | Exportar y abrir | Sí en PM4Py; ProM y Disco **por completar** | `pm4py.read_xes` lee 300 trazas y 3916 eventos; el CSV abre con las 7 columnas |
+| El log tiene al menos 200 casos completos y 1000 eventos | Contar en PM4Py | Sí | 300 casos completos y 1958 eventos (3916 en el XES) |
+| HUD completo en las zonas del GDD y 4 logros nuevos con aviso | Comparar con GDD 19.6 y 19.10 | Sí | `fase2_577_hud.png` y `fase2_577_resultados.png`; logros probados en `test/logros_fase2.test.js` |
+| Cambio preventivo solo en Alerta_Vibracion, +30 y sin perder la pieza (GDD 19.9) | `test/herramientas.test.js` y tutorial | Sí | El botón y las teclas Y y U solo se habilitan en Alerta_Vibracion |
+| La compra de repuestos usa la red aparte y no cambia la red de la Fase 1 (GDD 19.3) | `markov-navegador.mjs` 5.7.4 | Sí | Repuestos 0 → 1, −20 puntos, marcado de la red de la Fase 1 igual |
+| Nada encimado en el HUD (guía 5.8) | `node scripts/solapes-navegador.mjs` | Sí | 72 comprobaciones sin textos encimados (se acortaron 2 textos de la Fase 2 en «Controles» y en la ayuda) |
+
+## 6.b) Validación estadística del motor estocástico
+
+1000 transiciones de las herramientas **dentro del juego** (las 2 CNC, piloto automático, semilla 2026; `validar-fase2.mjs`):
+
+| Estado | π teórico | Frecuencia observada en el juego | Diferencia | ¿Dentro de 0,02? |
+|---|---|---|---|---|
+| Nueva | 0,4301 | 0,3600 | −0,0701 | No |
+| Desgaste_Medio | 0,3226 | 0,3550 | +0,0324 | No |
+| Alerta_Vibracion | 0,1828 | 0,2180 | +0,0352 | No |
+| Ruptura | 0,0645 | 0,0670 | +0,0025 | Sí |
+
+| Prueba chi-cuadrado | Valor |
+|---|---|
+| Transiciones observadas | 1000 (sin contar los pasos forzados del cambio preventivo) |
+| Estadístico χ² y grados de libertad | 6,264 con 4 gl |
+| Valor p | 0,180 |
+| Conclusión (α = 0,05) | No se rechaza P: las transiciones del juego siguen la matriz |
+
+En la partida del navegador (`markov-navegador.mjs`, piloto a x8 hasta 1003 pasos de las 2 CNC) las cuatro frecuencias sí quedan a
+0,02 de π:
+
+| Estado | π teórico | Frecuencia en el navegador (1003 pasos) | Diferencia | ¿Dentro de 0,02? |
+|---|---|---|---|---|
+| Nueva | 0,4301 | 0,4227 | −0,0074 | Sí |
+| Desgaste_Medio | 0,3226 | 0,3190 | −0,0036 | Sí |
+| Alerta_Vibracion | 0,1828 | 0,1894 | +0,0066 | Sí |
+| Ruptura | 0,0645 | 0,0688 | +0,0043 | Sí |
+
+Con χ² = 7,28, gl = 4 y p = 0,122 tampoco se rechaza P. En la corrida de Node, con 1000 pasos las frecuencias de tres estados se
+alejan más de 0,02 de π: los pasos de una cadena no son independientes (una
+herramienta pasa varios pasos seguidos en Desgaste_Medio o Alerta) y las dos empiezan en Nueva, así que 1000 pasos son pocos para
+las frecuencias. La prueba sobre las **transiciones** no rechaza P, y con 10 000 pasos las cuatro frecuencias quedan a 0,02 de π
+(máximo 0,0113; χ² = 5,12, p = 0,275). No se cambió la matriz ni la semilla (`docs/modelo/markov.md` §12).
+
+## 6.c) Fidelidad del log
+
+Tres casos del CSV de entrega comparados con el historial del autómata de su CNC (lo que muestra la pestaña «Acciones» del HUD de
+máquina), con los tiempos del reloj de simulación:
+
+| Case_ID | Traza en el log | Lo que se observó en el juego (autómata de la CNC) | ¿Coincide? |
+|---|---|---|---|
+| PZA-0004 | Recibir_chasis → Transportar_AGV → Cargar_CNC → Fresar → Descargar_CNC → Inspeccionar → Despachar | CNC 2: cargar (37 s), iniciar_fresado (39 s), fin_fresado (49 s), descargar (56 s); herramienta en Nueva | Sí |
+| PZA-0001 | Cargar_CNC → Fresar → Descargar_CNC → Inspeccionar → Despachar | CNC 1: cargar (4 s), iniciar_fresado (6 s), fin_fresado (16 s), descargar (19 s) | Sí (sin chasis: no hubo entrega antes) |
+| PZA-0023 | Recibir_chasis → Transportar_AGV → Cargar_CNC → Fresar → Cargar_CNC → Fresar → Descargar_CNC → Inspeccionar → Despachar | CNC 1: cargar (302 s), iniciar_fresado (304 s), falla_husillo (308,7 s, Ruptura), cargar (313 s), iniciar_fresado (315 s), fin_fresado (325 s), descargar (332 s) | Sí (el Fresar repetido tiene causa: Ruptura) |
+
+Además, en el navegador las 10 filas de la lista del HUD (tecla L) aparecen en el CSV exportado en ese momento con el mismo caso,
+actividad, recurso y horas (`docs/datos/navegador_510.json`, `docs/capturas/fase2_510_lista_log.png`). Ninguna actividad falta ni
+aparece duplicada sin causa.
+
+## 6.d) Prueba de controles alternos
+
+Teclado y mouse con `markov-navegador.mjs`; táctil con eventos de toque emulados en Edge sin ventana a 844 × 390
+(`movil-navegador.mjs`, captura `fase2_510_movil_panel.png`). **Falta probarlo en un celular real.**
+
+| Acción | Mouse y teclado | Táctil | ¿Funciona? (sí/no) |
+|---|---|---|---|
+| Abrir el panel de Markov | M o clic derecho en una CNC | Botón «Markov» (y la X para cerrar) | Sí |
+| Cambiar de pestaña y mover n | Clic y deslizador | Tocar la pestaña y arrastrar (n 3 → 8) | Sí |
+| Ver los últimos eventos | L | Botón «Ver últimos 10 eventos» del menú Log (nuevo, F2-A28) | Sí |
+| Exportar el log | E | Botón «Log» → «CSV» | Sí (descarga `robocell_semilla2026_2026-01-01.csv`) |
+| Velocidad de simulación | 1, 2, 4, 8 | Botón x8 | Sí |
+
+## 6.e) Prueba de rendimiento
+
+Edge sin ventana usa SwiftShader (sin GPU) y no llega a 60 fps con ningún juego; por eso se mide además el tiempo de CPU por cuadro
+(update de cada escena y dibujo), que sí es comparable. El panel suma entre 0,1 y 0,2 ms por cuadro.
+
+| Momento | fps sin panel | fps con panel abierto | CPU por cuadro (sin / con panel) | Equipo y navegador |
+|---|---|---|---|---|
+| Inicio del turno (turno en curso a x1) | 19,2 | 20,2 | 2,16 / 1,95 ms | Edge 158 sin ventana, SwiftShader |
+| Velocidad x8 con 300 casos en el log | 25,9 | 21,2 | 2,02 / 2,17 ms | Edge 158 sin ventana, SwiftShader |
+| Exportación del log (CSV y XES) | 27,3 | 22,9 | 1,92 / 2,11 ms (exportar: 21 ms con 300 casos; 65 ms con 982) | Edge 158 sin ventana, SwiftShader |
+| Los tres momentos con F1 en un equipo normal | **Por completar** | **Por completar** | | Equipo del equipo |
+
+Ajuste hecho en esta prueba: al adelantar mucho la simulación de golpe, cada paso de la cadena creaba su etiqueta «Herramienta: …»
+y se apilaban miles; ahora cada CNC tiene una sola etiqueta viva (`src/entidades/EntidadCNC.js`).
+
+## 6.f) Prueba de juego con otro equipo (playtest)
+
+| Observación del otro equipo | Cambio realizado | Sección a la que se regresó |
+|---|---|---|
+| **Por completar** (no se ha hecho el playtest de la Fase 2) | | |
+
+# Parte 7. Despliegue y entrega (sección 5.11)
+
+| Dato | Valor |
+|---|---|
+| Nombre del archivo ZIP | `entrega/Grupo2_RoboCell_Fase2.zip` |
+| Tamaño del archivo ZIP (MB) | 0,085 (2 archivos: `index.html` y `assets/index-*.js`; límite de Moodle: 5 MB) |
+| Enlace de previsualización del aula virtual | **Por completar** (lo sube el equipo) |
+| Resultado de npm test (pruebas aprobadas / total) | 213 / 213 (y `npm run pruebas`: 68 comparaciones sin diferencias, 16 de 16 criterios) |
+| ¿El log se descarga desde la previsualización? | Sí, desde el ZIP descomprimido y servido como archivos estáticos (`node scripts/zip-navegador.mjs`): «Generar log» deja el CSV y el XES en la carpeta de descargas (el CSV es idéntico al log base de Node) y el botón CSV de una partida también descarga. En el aula virtual: **por completar** |
+| Lista de 5.5.1 | Phaser por CDN (4.2.1), `base: './'`, sin `import` de Phaser, `dist/` de 0,28 MB, sin 404 en `npm run preview` |
+
+# Parte 8. Postmortem de la Fase 2 (sección 5.14 b)
+
+Las respuestas con datos salen de este informe. Las opiniones del equipo quedan **por completar**: no se inventan.
+
+## 1. ¿Qué funcionó bien en la formulación de la cadena, el diseño del log, el código y el análisis?
+
+- La cadena se validó primero en Python y después el juego reprodujo los mismos números (π, t, B y P(Ruptura en n) con error menor
+  que 1e-6), lo que dejó la matriz fuera de discusión al programar.
+- Usar la pieza como caso y la cola de chasis (F2-1) permitió un log con la secuencia de la ficha D.2 sin cambiar la red de Petri ni
+  los autómatas de la Fase 1.
+- El mismo núcleo sin Phaser sirve para jugar, para el modo rápido del navegador y para los logs de Node, que salen idénticos.
+- Opinión del equipo: **por completar**.
+
+## 2. ¿Qué diferencias aparecieron entre los números de Python y los del juego, y cómo se resolvieron?
+
+- Los valores analíticos coinciden. Las frecuencias no: Python (NumPy) y el juego (mulberry32) usan generadores distintos, así que
+  las secuencias no son las mismas y se comparan con tolerancia.
+- Con 1000 pasos dentro del juego las frecuencias se alejan hasta 0,07 de π, aunque la chi-cuadrado no rechaza P. Se resolvió
+  midiendo también 10 000 pasos (diferencia máxima 0,011) y explicando la correlación entre pasos; no se tocó la matriz.
+- Opinión del equipo: **por completar**.
+
+## 3. ¿Qué mostró el log que no se veía jugando? ¿Qué desvío o cuello de botella fue una sorpresa?
+
+- El 30 % de las piezas (91 de 300) empieza sin chasis: los AGV traen metal más despacio de lo que fresan las dos CNC.
+- El cuello de botella es Descargar_CNC por culpa del brazo, no la herramienta: la mejora de mantenimiento redujo el retrabajo un
+  90 % pero aumentó la espera en Descargar_CNC.
+- Qué les sorprendió: **por completar**.
+
+## 4. ¿Qué prompts dieron mejores resultados y cuáles hubo que reescribir? ¿Qué decidió el agente que no estaba en el modelo ni en el GDD?
+
+- Prompts 33 y 34 de `PROMPTS.md`. Valoración del equipo: **por completar**.
+- Decisiones del agente que no estaban en el modelo ni en el GDD: F2-A1 a F2-A28 de `docs/decisiones_por_confirmar.md` (momento del
+  paso de la cadena, red de repuestos aparte, +25 por almacén justo, el botón táctil de la lista del log, figuras con matplotlib,
+  ruta de los logs de entrega, entre otras).
+
+## 5. ¿La mejora propuesta funcionó? ¿Qué cambiarían si tuvieran una semana más?
+
+- Sí en lo que buscaba: piezas que repiten Fresar de 20 a 2 (−90 %), casos por turno +5,0 % y ciclo medio −2,8 %. No mejoró el
+  cuello de botella (el brazo).
+- Qué cambiarían: **por completar**.

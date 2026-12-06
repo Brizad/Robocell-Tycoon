@@ -9,6 +9,8 @@ import { describir, ejecutar } from '../src/sed/controles.js';
 import { crearAleatorio } from '../src/sed/aleatorio.js';
 import { SEMILLA, TURNO_0 } from '../src/config.js';
 import { cargarModelo } from './ayudas.js';
+import { Herramientas } from '../src/sed/herramientas.js';
+import { ESTADOS_TUTORIAL } from '../src/sed/tutorial.js';
 
 const modelos = () => ({
   cnc: cargarModelo('cnc.json'), brazo: cargarModelo('brazo.json'), agv: cargarModelo('agv.json'),
@@ -18,7 +20,8 @@ const modelos = () => ({
 
 function nueva() {
   const reloj = new Reloj();
-  const celda = new Celda({ modelos: modelos(), reloj, aleatorio: crearAleatorio(SEMILLA), turno: new Partida({ tutorial: true }).parametros });
+  const herramientas = new Herramientas({ json: cargarModelo('markov/herramienta_cnc.json'), redRepuestos: cargarModelo('red_repuestos.json'), repuestos: 2, estados: ESTADOS_TUTORIAL });
+  const celda = new Celda({ modelos: modelos(), reloj, aleatorio: crearAleatorio(SEMILLA), turno: new Partida({ tutorial: true }).parametros, herramientas });
   celda.arrancar();
   return { reloj, celda };
 }
@@ -41,7 +44,7 @@ test('en el tutorial los pedidos llegan pero no vencen ni restan puntos', () => 
   assert.equal(celda.terminado, false); // no hay límite de tiempo
 });
 
-test('la guía recorre los 16 pasos con un botón por paso (un evento cada uno) y termina en el deadlock', () => {
+test('la guía recorre los 20 pasos (16 de la Fase 1 y 4 de la Fase 2) con un botón por paso (un evento cada uno) y termina en el deadlock', () => {
   const { reloj, celda } = nueva();
   const guia = new GuiaTutorial();
   const ctx = { hud: null };
@@ -72,6 +75,20 @@ test('la guía recorre los 16 pasos con un botón por paso (un evento cada uno) 
   en('abrir2'); pulsar();
   en('sacar'); pulsar();
   assert.equal(celda.estadisticas.piezas, 1);
+  // Fase 2: herramienta, cambio preventivo (un botón = un evento), panel M y exportar con E.
+  en('herramienta');
+  ms += 4000;
+  en('preventivo');
+  assert.equal(celda.herramientas.estado('CNC2'), 'Alerta_Vibracion');
+  pulsar();
+  assert.equal(celda.herramientas.cambio.CNC2, true);
+  en('markov');
+  assert.equal(avanzar(), false);
+  ctx.panelMarkov = true;
+  en('exportar');
+  ctx.panelMarkov = false;
+  assert.equal(avanzar(), false);
+  ctx.exportado = 1;
   en('agv'); assert.equal(pulsar(), 1);
   en('ciclo');
   assert.equal(celda.radar.nivel, 'amarillo');
@@ -83,7 +100,7 @@ test('la guía recorre los 16 pasos con un botón por paso (un evento cada uno) 
   assert.equal(celda.deadlock, true);
   assert.deepEqual(celda.red.marcado(), [0, 0, 0, 0, 1, 1, 0, 0, 0]);
   assert.equal(guia.terminado, true);
-  assert.equal(PASOS.length, 16);
+  assert.equal(PASOS.length, 20);
   // Reintentar el final: vuelve al último verde y la guía regresa al paso del deadlock.
   celda.reintentarDesdeVerde();
   guia.irA('deadlock1', celda, ms);
@@ -93,7 +110,7 @@ test('la guía recorre los 16 pasos con un botón por paso (un evento cada uno) 
 
 test('cada paso señala algo: un botón de la barra de control, una máquina o nada; frases cortas', () => {
   const tipos = new Set(PASOS.map((p) => p.objetivo.tipo));
-  assert.deepEqual([...tipos].sort(), ['barra', 'maquina', 'ninguno']);
+  assert.deepEqual([...tipos].sort(), ['barra', 'hud', 'maquina', 'ninguno']);
   for (const p of PASOS) assert.ok(p.mensaje.length > 10 && p.mensaje.length <= 100, `${p.id}: ${p.mensaje.length}`);
   // Un botón por paso: los pasos con botón nombran su tecla.
   for (const p of PASOS.filter((q) => q.objetivo.tipo === 'barra')) assert.match(p.mensaje, /\([A-Z]\)|tecla [A-Z]/, p.id);

@@ -1,26 +1,31 @@
 // HUD de partida (escena superpuesta, no la afecta el zoom de la planta). Zonas de docs/GDD.md, sección 14, y docs/arte.md, sección 8:
 //   Arriba izquierda  x 8–200,  y 8–48     Reloj del turno (s restantes), número de turno y velocidad actual
-//   Arriba centro     x 394–630, y 8–48    Puntaje y barra de objetivo: "Piezas 2/5", progreso y tiempo restante
+//   Arriba centro     x 438–630, y 8–48    Puntaje y barra de objetivo: "Piezas 2/5", progreso y tiempo restante
 //   Arriba derecha    x 760–952, y 8–48    Radar del Árbol de Cobertura (calculado por la Celda con explorar(red, M, 1))
-//   Abajo izquierda   x 8–420,  y 450–532  Fichas por lugar (p1..p9, y p10 con el Controlador)
+//   Abajo izquierda   x 8–360,  y 450–532  Fichas por lugar (p1..p9, y p10 con el Controlador)
+//   Fase 2 (guía 5.6): «k = n» en el panel del turno, botón x8 y, en x 364–420, los botones «Markov» (M) y «Log» (E)
 //   Abajo derecha     x 540–952, y 450–532 Alertas (las dibuja Alertas.js en la planta)
 // Además, los botones táctiles (velocidad, pausa e inspector) en los huecos de arriba y la BARRA DE CONTROL fija (sección 18.20):
 // los 7 botones del brazo (y 400–446, a la izquierda), «Fresar» de cada CNC (a la derecha) y, en el hueco de abajo entre las
 // fichas y las alertas, «Atender AGV 1», «Atender AGV 2» y «Controlador de celda». Cada botón (y su tecla) dispara UN evento.
 // No hay textos de ayuda fijos: las explicaciones salen solo al pasar el mouse o tocar un botón.
 
-import { COLORES, TEXTO_HEX, PUNTOS, VELOCIDADES } from '../config.js';
+import { COLORES, TEXTO_HEX, PUNTOS, VELOCIDADES, UMBRAL_AVISO, PASOS_AVISO } from '../config.js';
 import { nombreMarcado } from '../sed/cobertura.js';
 import { dibujarFicha } from '../arte/tokens.js';
 import { ACCIONES } from '../entrada/gestorEntrada.js';
 import { Alertas } from '../entidades/Alertas.js';
 import { camaraLogica } from './camara.js';
 import { avisoTurno, tarjetaTurno, TIP_RADAR, etiquetasEntregas, cuentaEntrega } from '../textos.js';
-import { VERBOS, describir, progresoFresado, textoTooltip } from '../sed/controles.js';
+import { VERBOS, PREVENTIVOS, describir, progresoFresado, textoTooltip } from '../sed/controles.js';
+import { dibujarHerramienta, colorHerramienta } from '../arte/herramienta.js';
 import { aspectoDe } from '../arte/estados.js';
 import { resaltable, fijarBorde } from './resaltar.js';
 import { alMantener } from './mantener.js';
-import { ZONAS, BOTONES, BOTON_TACTIL, BOTON_DE_VERBO } from '../disposicion.js';
+import { ZONAS, BOTONES, BOTON_TACTIL, BOTON_DE_VERBO, LISTA_LOG, MENU_EXPORTAR } from '../disposicion.js';
+import { exportarCSV } from '../telemetria/exportarCSV.js';
+import { exportarXES } from '../telemetria/exportarXES.js';
+import { descargar, nombreArchivo } from '../telemetria/descarga.js';
 
 const NIVELES = { verde: COLORES.operacion, amarillo: COLORES.espera, rojo: COLORES.fallo };
 const ESTILO = (extra = {}) => ({ fontFamily: 'Arial', fontSize: '11px', color: TEXTO_HEX.texto, ...extra });
@@ -50,6 +55,8 @@ export class HUDGeneral extends Phaser.Scene {
     this._panelFichas();
     this._botonesTactiles();
     this._barraControl();
+    this._contadorLog();
+    this._menuExportar();
     this._tooltip();
     this._avisoLogro();
     this._tarjetaInicio();
@@ -90,6 +97,145 @@ export class HUDGeneral extends Phaser.Scene {
     }
   }
 
+  // ---- Event Log (guía 5.7.5): contador bajo el radar y lista de los últimos 10 eventos (tecla L) ----
+
+  _contadorLog() {
+    // El contador va dentro del botón «Log» (docs/arte.md 13.3): «Log» y debajo los casos cerrados; el detalle, al pasar el mouse.
+    const b = BOTONES.log;
+    this.botonLog.texto.setY(b.y + 15);
+    this.txtLog = this.add.text(b.x + b.ancho / 2, b.y + 32, '0', ESTILO({ fontSize: '9px', color: '#8b949e' })).setOrigin(0.5);
+    // Lista (oculta hasta pulsar L).
+    const L = LISTA_LOG;
+    this.listaLog = this.add.container(0, 0).setDepth(60).setVisible(false);
+    const g = this.add.graphics();
+    g.fillStyle(COLORES.panel, 0.95).fillRect(L.x, L.y, L.ancho, L.alto);
+    g.lineStyle(1, COLORES.mantenimiento, 1).strokeRect(L.x, L.y, L.ancho, L.alto);
+    this.txtListaTitulo = this.add.text(L.x + 8, L.y + 5, 'Últimos 10 eventos del log', ESTILO({ fontStyle: 'bold' }));
+    const cerrar = this.add.text(L.x + L.ancho - 8, L.y + 6, 'L o Esc: cerrar', ESTILO({ fontSize: '9px', color: '#8b949e' })).setOrigin(1, 0);
+    this.txtLista = this.add.text(L.x + 8, L.y + 24, '', { fontFamily: 'Consolas, monospace', fontSize: '10px', color: TEXTO_HEX.texto, lineSpacing: 4 });
+    this.listaLog.add([g, this.txtListaTitulo, cerrar, this.txtLista]);
+    this._firmaLista = '';
+  }
+
+  /** Menú de la tecla E (guía 5.7.6): CSV, XES y «Solo casos cerrados». Botones de 44 px de alto para el dedo. */
+  _menuExportar() {
+    const M = MENU_EXPORTAR;
+    this.soloCerrados = false;
+    this.menuExportar = this.add.container(0, 0).setDepth(60).setVisible(false);
+    const g = this.add.graphics();
+    g.fillStyle(COLORES.panel, 0.97).fillRect(M.x, M.y, M.ancho, M.alto);
+    g.lineStyle(2, COLORES.mantenimiento, 1).strokeRect(M.x, M.y, M.ancho, M.alto);
+    const titulo = this.add.text(M.x + 8, M.y + 6, 'Exportar Event Log', ESTILO({ fontStyle: 'bold' }));
+    const ayuda = this.add.text(M.x + M.ancho - 8, M.y + 7, 'E o Esc: cerrar', ESTILO({ fontSize: '9px', color: '#8b949e' })).setOrigin(1, 0);
+    // Casilla «Solo casos cerrados».
+    const caja = this.add.rectangle(M.x + 8, M.y + 26, M.ancho - 16, 32, COLORES.banda).setOrigin(0).setInteractive({ useHandCursor: true });
+    this.marcaCerrados = this.add.graphics();
+    const txtCaja = this.add.text(M.x + 36, M.y + 42, 'Solo casos cerrados', ESTILO({ fontSize: '12px' })).setOrigin(0, 0.5);
+    caja.on('pointerup', () => { this.soloCerrados = !this.soloCerrados; this._dibujarMarcaCerrados(); this.planta.sonidos.clic(); });
+    const hijos = [g, titulo, ayuda, caja, this.marcaCerrados, txtCaja];
+    this.botonesExportar = {};
+    [['csv', 'CSV (Excel)'], ['xes', 'XES (PM4Py)']].forEach(([formato, etiqueta], i) => {
+      const x = M.x + 8 + i * 114;
+      const r = this.add.rectangle(x, M.y + 64, 106, 44, COLORES.operacion).setOrigin(0).setInteractive({ useHandCursor: true });
+      resaltable(r, [2, COLORES.texto, 0.5]);
+      const t = this.add.text(x + 53, M.y + 86, etiqueta, ESTILO({ fontSize: '12px', fontStyle: 'bold' })).setOrigin(0.5);
+      r.on('pointerup', () => this.exportarLog(formato));
+      hijos.push(r, t);
+      this.botonesExportar[formato] = r;
+    });
+    // Últimos eventos (lo mismo que la tecla L): cierra el menú y abre la lista.
+    const rl = this.add.rectangle(M.x + 8, M.y + 114, M.ancho - 16, 38, COLORES.banda).setOrigin(0).setInteractive({ useHandCursor: true });
+    resaltable(rl, [2, COLORES.texto, 0.5]);
+    const tl = this.add.text(M.x + M.ancho / 2, M.y + 133, 'Ver últimos 10 eventos (L)', ESTILO({ fontSize: '12px' })).setOrigin(0.5);
+    rl.on('pointerup', () => {
+      this.alternarMenuExportar();
+      if (!this.listaLogAbierta) this.alternarListaLog();
+    });
+    hijos.push(rl, tl);
+    this.botonesExportar.lista = rl;
+    this.menuExportar.add(hijos);
+    this._dibujarMarcaCerrados();
+  }
+
+  _dibujarMarcaCerrados() {
+    const M = MENU_EXPORTAR;
+    const g = this.marcaCerrados.clear();
+    g.lineStyle(2, COLORES.texto, 1).strokeRect(M.x + 14, M.y + 34, 16, 16);
+    if (this.soloCerrados) g.lineStyle(3, COLORES.operacion, 1).lineBetween(M.x + 17, M.y + 42, M.x + 21, M.y + 47).lineBetween(M.x + 21, M.y + 47, M.x + 28, M.y + 37);
+  }
+
+  get menuExportarAbierto() {
+    return this.menuExportar?.visible ?? false;
+  }
+
+  /** Tecla E, botón Log o Esc: abre o cierra el menú de exportación. */
+  alternarMenuExportar() {
+    const ver = !this.menuExportar.visible;
+    this.menuExportar.setVisible(ver);
+    if (ver) {
+      this._zonaMenu = { ...MENU_EXPORTAR };
+      this._zona(this._zonaMenu);
+    } else {
+      this.rects = this.rects.filter((r) => r !== this._zonaMenu);
+    }
+    this.planta.sonidos?.clic?.();
+  }
+
+  /** Descarga el log de la partida en CSV o XES (guía 5.7.6). */
+  exportarLog(formato) {
+    const reg = this.planta.registrador;
+    if (!reg) return null;
+    const op = { soloCerrados: this.soloCerrados };
+    const contenido = formato === 'csv' ? exportarCSV(reg, op) : exportarXES(reg, op);
+    const nombre = nombreArchivo(reg, formato, this.soloCerrados ? '_cerrados' : '');
+    descargar(nombre, contenido, formato === 'csv' ? 'text/csv' : 'application/xml');
+    this.planta.exportaciones = (this.planta.exportaciones ?? 0) + 1;
+    const casos = new Set(reg.filas(op).map((f) => f.Case_ID)).size;
+    this.planta.logros?.alExportar?.(reg.cerrados); // L10 «Analista»: 200 casos cerrados o más
+    this.alertas.avisar(`Log exportado: ${nombre} (${casos} casos)`, 'operacion');
+    this.planta.sonidos.clic();
+    return nombre;
+  }
+
+  /** Texto del contador: «Casos: abiertos / cerrados · Eventos: n» (guía 5.7.5). */
+  get textoContadorLog() {
+    const r = this.planta.registrador?.resumen ?? { abiertos: 0, cerrados: 0, eventos: 0 };
+    return `Casos: ${r.abiertos} / ${r.cerrados} · Eventos: ${r.eventos}`;
+  }
+
+  get listaLogAbierta() {
+    return this.listaLog?.visible ?? false;
+  }
+
+  /** Tecla L, clic en el contador o Esc: abre o cierra la lista de los últimos eventos. */
+  alternarListaLog() {
+    const ver = !this.listaLog.visible;
+    this.listaLog.setVisible(ver);
+    if (ver) {
+      this._zonaLista = { ...LISTA_LOG };
+      this._zona(this._zonaLista);
+      this._firmaLista = '';
+    } else {
+      this.rects = this.rects.filter((r) => r !== this._zonaLista);
+    }
+    this.planta.sonidos?.clic?.();
+  }
+
+  _dibujarLog() {
+    const reg = this.planta.registrador;
+    if (!reg) return;
+    const r = reg.resumen;
+    this.txtLog.setText(String(r.cerrados));
+    if (!this.listaLog.visible) return;
+    const firma = String(r.eventos);
+    if (firma === this._firmaLista) return;
+    this._firmaLista = firma;
+    const filas = reg.ultimos(10);
+    const hora = (iso) => iso.slice(11, 19);
+    this.txtLista.setText(filas.length === 0 ? 'Todavía no hay eventos: carga una CNC.' : filas.map((e) =>
+      `${e.caso} ${e.actividad.padEnd(15)} ${e.recurso.padEnd(9)} ${e.markov.slice(0, 8).padEnd(8)} ${hora(e.inicio)}→${hora(e.finMarca)}`).join('\n'));
+  }
+
   // ---- Arriba izquierda: reloj, turno y velocidad ----
 
   _relojTurno() {
@@ -97,6 +243,28 @@ export class HUDGeneral extends Phaser.Scene {
     this.txtTurno = this.add.text(z.x + 8, z.y + 3, '', ESTILO({ fontStyle: 'bold' }));
     this.txtTiempo = this.add.text(z.x + 8, z.y + 15, '', ESTILO({ fontSize: '12px', fontStyle: 'bold' }));
     this.txtVelocidad = this.add.text(z.x + 8, z.y + 28, '', ESTILO({ fontSize: '9px', color: '#8794a3' }));
+    // Fase 2: paso k de las cadenas de Markov, a la derecha del reloj (docs/arte.md, sección 13.3).
+    this.txtK = this.add.text(z.x + z.ancho - 6, z.y + 13, '', ESTILO({ fontStyle: 'bold', color: TEXTO_HEX.espera })).setOrigin(1, 0);
+    // Fase 2 (guía 5.7.3, punto 5): indicador de Markov, un cuadro de 12 px por CNC con el color de su herramienta. Parpadea en
+    // amarillo a 2 Hz si P(Ruptura en 3 pasos) ≥ umbral del GDD. Va en la línea de la velocidad (en la del turno no cabe
+    // con «Turno 0 · tutorial»). Clic: abre el panel de Markov en esa CNC.
+    this.indicadorMarkov = null;
+    if (this.celda.herramientas) {
+      const g = this.add.graphics().setDepth(5);
+      const cuadros = ['CNC1', 'CNC2'].map((cnc, i) => {
+        const r = { x: z.x + 86 + i * 15, y: z.y + 28, ancho: 11, alto: 11, cnc };
+        const zona = this.add.rectangle(r.x - 2, r.y - 2, 16, 16, 0, 0.001).setOrigin(0).setInteractive({ useHandCursor: true });
+        zona.on('pointerover', () => { this._sobre = { texto: this._tipMarkov(cnc) }; });
+        zona.on('pointerout', () => { this._sobre = null; });
+        zona.on('pointerup', () => {
+          const panel = this.scene.get('PanelMarkov');
+          if (panel.abierto) panel.elegirCNC(cnc);
+          else this.planta.abrirPanelMarkov?.(cnc);
+        });
+        return r;
+      });
+      this.indicadorMarkov = { g, cuadros };
+    }
     // F1: fps y tiempo de simulación, debajo del panel del turno y solo mientras está activo.
     this.txtFps = this.add
       .text(8, 104, '', ESTILO({ fontSize: '11px', color: TEXTO_HEX.espera, backgroundColor: 'rgba(22,27,34,0.8)', padding: { x: 5, y: 3 } }))
@@ -108,11 +276,12 @@ export class HUDGeneral extends Phaser.Scene {
 
   _puntaje() {
     const z = ZONAS.puntaje;
-    this.add.text(z.x + 35, z.y + 3, 'Puntaje', ESTILO({ fontSize: '9px', color: '#8794a3' })).setOrigin(0.5, 0);
-    this.txtPuntaje = this.add.text(z.x + 35, z.y + 15, '', ESTILO({ fontSize: '18px', fontStyle: 'bold' })).setOrigin(0.5, 0);
-    // Barra de objetivo: "Piezas 2/5", el tiempo que queda y el progreso hacia la meta.
-    this.txtPiezas = this.add.text(z.x + 78, z.y + 4, '', ESTILO({ fontSize: '13px', fontStyle: 'bold' }));
-    this.txtResta = this.add.text(z.x + z.ancho - 8, z.y + 6, '', ESTILO({ fontSize: '11px' })).setOrigin(1, 0);
+    // Fase 2: la zona se angostó (x 438–630) para el botón x8. Puntaje en una columna de 52 px; a la derecha "Piezas 2/5" y,
+    // en la línea de abajo, la barra de progreso y el tiempo que queda (o la racha).
+    this.add.text(z.x + 26, z.y + 3, 'Puntaje', ESTILO({ fontSize: '9px', color: '#8794a3' })).setOrigin(0.5, 0);
+    this.txtPuntaje = this.add.text(z.x + 26, z.y + 15, '', ESTILO({ fontSize: '18px', fontStyle: 'bold' })).setOrigin(0.5, 0);
+    this.txtPiezas = this.add.text(z.x + 58, z.y + 3, '', ESTILO({ fontSize: '13px', fontStyle: 'bold' }));
+    this.txtResta = this.add.text(z.x + z.ancho - 6, z.y + 22, '', ESTILO({ fontSize: '10px' })).setOrigin(1, 0);
     this.barraObjetivo = this.add.graphics();
     this._claveObjetivo = '';
   }
@@ -127,10 +296,10 @@ export class HUDGeneral extends Phaser.Scene {
     if (clave === this._claveObjetivo) return;
     this._claveObjetivo = clave;
     const g = this.barraObjetivo;
-    const [x, y, ancho, alto] = [z.x + 78, z.y + 24, z.ancho - 86, 10];
+    const [x, y, ancho, alto] = [z.x + 58, z.y + 23, 58, 10];
     g.clear();
     g.lineStyle(1, COLORES.banda, 1);
-    g.lineBetween(z.x + 70, z.y + 4, z.x + 70, z.y + z.alto - 4);
+    g.lineBetween(z.x + 52, z.y + 4, z.x + 52, z.y + z.alto - 4);
     g.fillStyle(COLORES.banda, 0.8);
     g.fillRect(x, y, ancho, alto);
     g.fillStyle(piezas >= meta ? COLORES.celda : COLORES.operacion, 1);
@@ -233,7 +402,7 @@ export class HUDGeneral extends Phaser.Scene {
     this.fichasTextos = [];
     this.celdasFichas = [];
     const lugares = this.celda.red.lugares;
-    const ancho = 41; // 10 lugares caben en 412 px
+    const ancho = Math.floor((z.ancho - 4) / 10); // 10 lugares (con el Controlador) caben en la zona: 34 px cada uno
     lugares.forEach((l, j) => {
       const x = z.x + 2 + j * ancho;
       this.fichasTextos.push(this.add.text(x + ancho / 2, z.y + 4, l.id, ESTILO({ fontSize: '9px', color: '#8794a3' })).setOrigin(0.5, 0));
@@ -283,16 +452,20 @@ export class HUDGeneral extends Phaser.Scene {
     const emitir = (accion, datos) => () => this.planta.entrada.emisor.emit(accion, datos);
     this.botonesVelocidad = {};
     VELOCIDADES.forEach((v, i) => {
-      this.botonesVelocidad[v] = this._boton(BOTONES[`vel${v}`].x, BOTONES[`vel${v}`].y, BOTON_TACTIL, BOTON_TACTIL, `x${v}`, emitir(ACCIONES.VELOCIDAD, { valor: v }), `Velocidad de la simulación x${v} (la tecla V cambia de velocidad)`);
+      this.botonesVelocidad[v] = this._boton(BOTONES[`vel${v}`].x, BOTONES[`vel${v}`].y, BOTON_TACTIL, BOTON_TACTIL, `x${v}`, emitir(ACCIONES.VELOCIDAD, { valor: v }), `Velocidad de la simulación x${v} (tecla ${v})`);
     });
     this.botonPausa = this._boton(BOTONES.pausa.x, BOTONES.pausa.y, BOTON_TACTIL, BOTON_TACTIL, '', emitir(ACCIONES.PAUSA), 'Pausa y menú (P): continuar, reiniciar el turno, ayuda, sonido y título');
     this.iconoPausa = this.add.graphics();
     this.botonInspector = this._boton(BOTONES.inspector.x, BOTONES.inspector.y, BOTON_TACTIL, BOTON_TACTIL, 'Insp.', emitir(ACCIONES.INSPECTOR), 'Inspector (I): ecuación de estado y árbol de cobertura; pausa la simulación', { fuente: '10px' });
     this.botonRed = this._boton(BOTONES.red.x, BOTONES.red.y, BOTON_TACTIL, BOTON_TACTIL, 'Red', emitir(ACCIONES.RED_PETRI), 'Red de Petri (R): muestra las fichas y las transiciones sobre la planta', { fuente: '11px' });
     this.botonAyuda = this._boton(BOTONES.ayuda.x, BOTONES.ayuda.y, BOTON_TACTIL, BOTON_TACTIL, '?', emitir(ACCIONES.AYUDA), 'Ayuda: cómo se juega, atajos, controles y colores (?)', { fuente: '22px' });
-    this.botonSilencio = this._boton(BOTONES.silencio.x, BOTONES.silencio.y, BOTON_TACTIL, BOTON_TACTIL, '', emitir(ACCIONES.SILENCIO), () => (this.planta.sonidos.silenciado ? 'Activar el sonido (M)' : 'Silenciar el sonido (M)'));
+    this.botonSilencio = this._boton(BOTONES.silencio.x, BOTONES.silencio.y, BOTON_TACTIL, BOTON_TACTIL, '', emitir(ACCIONES.SILENCIO), () => (this.planta.sonidos.silenciado ? 'Activar el sonido (N)' : 'Silenciar el sonido (N)'));
     this.iconoSilencio = this.add.graphics();
-    this.botonPantalla = this._boton(BOTONES.pantalla.x, BOTONES.pantalla.y, BOTON_TACTIL, BOTON_TACTIL, '⛶', emitir(ACCIONES.PANTALLA_COMPLETA), 'Pantalla completa (L)', { fuente: '22px' });
+    this.botonPantalla = this._boton(BOTONES.pantalla.x, BOTONES.pantalla.y, BOTON_TACTIL, BOTON_TACTIL, '⛶', emitir(ACCIONES.PANTALLA_COMPLETA), 'Pantalla completa (K)', { fuente: '22px' });
+    // Fase 2: panel de Markov (M, no pausa) y exportar el Event Log (E: menú CSV / XES, guía 5.7.6).
+    const { markov, log } = BOTONES;
+    this.botonMarkov = this._boton(markov.x, markov.y, markov.ancho, markov.alto, 'Markov', emitir(ACCIONES.PANEL_MARKOV), 'Panel de Markov (M): la cadena de desgaste de la herramienta. No pausa la simulación', { fuente: '10px' });
+    this.botonLog = this._boton(log.x, log.y, log.ancho, log.alto, 'Log', emitir(ACCIONES.EXPORTAR_LOG), () => `${this.textoContadorLog}. E: exportar CSV o XES · L: últimos 10 eventos`, { fuente: '11px' });
   }
 
   _dibujarTactiles() {
@@ -301,6 +474,7 @@ export class HUDGeneral extends Phaser.Scene {
       const activo = r.velocidad === Number(v);
       b.rect.setFillStyle(activo ? COLORES.operacion : COLORES.banda);
     }
+    this.botonMarkov.rect.setFillStyle(this.scene.get('PanelMarkov')?.abierto ? COLORES.mantenimiento : COLORES.banda);
     // Ícono de pausa (dos barras) o de reanudar (triángulo).
     const g = this.iconoPausa;
     g.clear();
@@ -354,19 +528,22 @@ export class HUDGeneral extends Phaser.Scene {
     };
     this.add.text(BOTONES.ir1.x, BOTONES.ir1.y - 11, 'BRAZO', ESTILO({ fontSize: '8px', fontStyle: 'bold', color: '#8794a3' }));
     this.controles = {};
-    for (const v of VERBOS) {
+    // Fase 2: junto a cada «Fresar», el cambio preventivo de la herramienta de esa CNC (Y y U).
+    const verbos = this.celda.herramientas ? [...VERBOS, ...PREVENTIVOS] : VERBOS;
+    for (const v of verbos) {
       const { x, y, ancho, alto } = BOTONES[BOTON_DE_VERBO[v.id]];
-      const cnc = v.grupo === 'CNC1' || v.grupo === 'CNC2';
+      const cnc = v.id.startsWith('fresar');
+      const herr = v.id.startsWith('herr');
       // Todo el botón va en un contenedor: al pulsarlo se hunde 2 px.
       const caja = this.add.container(x, y);
       const rect = this.add.rectangle(0, 0, ancho, alto, COLORES.banda).setOrigin(0).setInteractive({ useHandCursor: true });
       resaltable(rect, [2, COLORES.texto, 0.5]);
-      const texto = this.add.text(cnc ? 34 : ancho / 2, cnc ? 6 : alto / 2 + 4, ROTULO[v.id], ESTILO({ fontSize: cnc ? '13px' : '9px', fontStyle: 'bold', align: 'center' })).setOrigin(cnc ? 0 : 0.5, cnc ? 0 : 0.5);
+      const texto = this.add.text(cnc ? 30 : ancho / 2, cnc ? 7 : alto / 2 + 4, ROTULO[v.id] ?? '', ESTILO({ fontSize: cnc ? '11px' : '9px', fontStyle: 'bold', align: 'center' })).setOrigin(cnc ? 0 : 0.5, cnc ? 0 : 0.5);
       // La tecla, en una esquinita del botón.
       const tecla = this.add.text(3, 2, v.tecla, ESTILO({ fontSize: '9px', fontStyle: 'bold', backgroundColor: 'rgba(22,27,34,0.6)', padding: { x: 3, y: 1 } }));
       const extra = this.add.graphics(); // CNC: luz de estado y barra de progreso del fresado
       caja.add([rect, extra, texto, tecla]);
-      const b = { id: v.id, caja, rect, texto, tecla, extra, x, y, ancho, alto, cnc, firma: '' };
+      const b = { id: v.id, caja, rect, texto, tecla, extra, x, y, ancho, alto, cnc, herr, firma: '' };
       // Mouse: al pasar por encima sale el tooltip (en rojo o gris, la razón en 2 líneas: simple y formal).
       // Táctil: mantener presionado 0,5 s muestra el tooltip y al soltar no dispara el evento.
       rect.on('pointerdown', (p) => {
@@ -418,6 +595,46 @@ export class HUDGeneral extends Phaser.Scene {
     return r;
   }
 
+  /** Texto del indicador de Markov al pasar el mouse: "CNC 1 · herramienta: Desgaste_Medio · riesgo en 3 pasos 0,20". */
+  _tipMarkov(cnc) {
+    const h = this.celda.herramientas;
+    const r = h.riesgo(cnc, PASOS_AVISO);
+    const aviso = r >= UMBRAL_AVISO ? ' · ¡riesgo alto: cambia la herramienta!' : '';
+    return `${cnc === 'CNC1' ? 'CNC 1' : 'CNC 2'} · herramienta: ${h.estado(cnc)} · riesgo en ${PASOS_AVISO} pasos ${r.toFixed(2).replace('.', ',')}${aviso}`;
+  }
+
+  /** ¿Alguna herramienta llega al umbral del aviso? (lo leen las pruebas y el sonido). */
+  get avisoMarkov() {
+    const h = this.celda.herramientas;
+    return h ? ['CNC1', 'CNC2'].filter((c) => h.riesgo(c, PASOS_AVISO) >= UMBRAL_AVISO) : [];
+  }
+
+  _dibujarIndicadorMarkov() {
+    const ind = this.indicadorMarkov;
+    if (!ind) return;
+    const h = this.celda.herramientas;
+    const g = ind.g;
+    g.clear();
+    const encendido = Math.floor(this.time.now / 250) % 2 === 0; // 2 Hz: 250 ms encendido y 250 ms apagado
+    for (const r of ind.cuadros) {
+      const estado = h.estado(r.cnc);
+      const alerta = h.riesgo(r.cnc, PASOS_AVISO) >= UMBRAL_AVISO;
+      g.fillStyle(alerta && encendido ? COLORES.espera : colorHerramienta(estado), 1);
+      g.fillRect(r.x, r.y, r.ancho, r.alto);
+      g.lineStyle(1, COLORES.texto, 0.9).strokeRect(r.x, r.y, r.ancho, r.alto);
+      // Ícono reducido: la fresa (rota en Ruptura).
+      g.fillStyle(COLORES.panel, 1);
+      if (estado === 'Ruptura') { g.fillRect(r.x + 4, r.y + 2, 2, 3); g.fillRect(r.x + 6, r.y + 7, 2, 3); }
+      else g.fillRect(r.x + 5, r.y + 2, 2, estado === 'Desgaste_Medio' ? 6 : 8);
+    }
+  }
+
+  /** Fase 2: posición (centro de arriba) del botón «Markov» o «Log». Lo usa la flecha del tutorial. */
+  posicionBoton(clave) {
+    const b = BOTONES[clave];
+    return b ? { x: b.x + b.ancho / 2, y: b.y } : null;
+  }
+
   /** Posición en pantalla (centro de arriba) del botón de un verbo. Lo usa la flecha del tutorial. */
   posicionControl(id) {
     const b = this.controles?.[id];
@@ -439,6 +656,13 @@ export class HUDGeneral extends Phaser.Scene {
         b.texto.setColor(activo || d.fresando ? TEXTO_HEX.texto : '#8794a3');
         b.tecla.setAlpha(activo ? 1 : 0.6);
         if (b.cnc) b.texto.setText(`CNC ${b.id.slice(6)} · ${d.fresando ? 'Fresando' : d.verbo}`);
+      }
+      if (b.herr) {
+        // Ícono de la herramienta de esa CNC (mismo dibujo que en la planta), un poco más chico para dejar ver la tecla.
+        const estado = c.herramientas.estado(`CNC${b.id.slice(4)}`);
+        b.extra.clear();
+        dibujarHerramienta(b.extra, estado, b.ancho / 2 + 2, b.alto / 2 + 4, this.time.now / 1000, colorHerramienta(estado), 1.1);
+        continue;
       }
       if (!b.cnc) continue;
       // Luz con el color del estado de la CNC y barra de progreso del fresado.
@@ -644,6 +868,8 @@ export class HUDGeneral extends Phaser.Scene {
       this.planta.sonidos.tic();
     }
     this.txtVelocidad.setText(`Vel. x${r.velocidad}${r.enPausa ? ' · pausa' : ''}`);
+    this.txtK.setText(`k = ${this.planta.markov?.k ?? 0}`);
+    this._dibujarIndicadorMarkov();
     this.txtPuntaje.setText(String(c.puntaje)).setColor(c.puntaje < 0 ? TEXTO_HEX.fallo : TEXTO_HEX.texto);
     this.txtPiezas.setText(tutorial ? `Piezas ${c.estadisticas.piezas}` : `Piezas ${c.estadisticas.piezas}/${c.turno.meta}`);
     this._dibujarObjetivo();
@@ -662,6 +888,7 @@ export class HUDGeneral extends Phaser.Scene {
     this._dibujarControles();
     this._dibujarDespacho();
     this._dibujarRadar();
+    this._dibujarLog();
 
     // Explicación solo mientras el puntero está sobre algo (o unos segundos tras un rechazo).
     let sobre = this._sobre && (!this._sobre.hasta || this._sobre.hasta > this.time.now) ? this._sobre.texto : '';

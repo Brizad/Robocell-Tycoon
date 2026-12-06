@@ -1,9 +1,9 @@
 # GDD: RoboCell Tycoon 2.5D
 
-Documento de diseño del juego. Versión 1.0.
+Documento de diseño del juego. Versión 2.0 (Fase 2: sección 19).
 
 - **Plataforma:** navegador. Phaser 4.2.1 por CDN, Vite y JavaScript. Mouse, teclado y táctil.
-- **Modelo formal:** `docs/modelo/automatas.md` y `docs/modelo/petri.md`. Mandan sobre este documento.
+- **Modelo formal:** `docs/modelo/automatas.md` y `docs/modelo/petri.md`; en la Fase 2, también `docs/modelo/markov.md` y `docs/log.md`. Mandan sobre este documento.
   Este GDD no cambia ningún estado, evento, peso, capacidad ni M0.
 - **Arte:** `docs/arte.md`.
 - **Tiempo:** todos los tiempos son segundos de simulación (s), no segundos de reloj de pared.
@@ -120,7 +120,7 @@ Cada fila cita lo que la produce. El juego no añade reglas fuera de esta tabla.
 | Pedido vencido | **30 s** sin ser atendido | Reloj externo |
 | Duración del turno | **180 s** | Reloj |
 
-- **Velocidades:** x1, x2 y x4. Cambian cuántos segundos de simulación pasan por cada segundo real.
+- **Velocidades:** x1, x2 y x4 (y x8 desde la Fase 2, sección 19). Cambian cuántos segundos de simulación pasan por cada segundo real.
   El resultado no cambia con la velocidad.
 - **Semilla:** **2026**. Un solo generador pseudoaleatorio decide si cada fresado falla y cuándo.
   Con la misma semilla y las mismas acciones, el turno es idéntico.
@@ -253,20 +253,22 @@ El inspector (tecla I) muestra el progreso de cada logro.
 | Abrir el HUD de una máquina | Clic en la máquina | — | Toque en la máquina |
 | Disparar un evento controlable | Clic en su botón (pestaña «Autómata» o «Acciones») | — | Toque en su botón |
 | Brazo: ir a CNC 1 / CNC 2 (m, tr_ir) | Botón de la barra de control | **Z** / **X** | Botón de la barra |
-| Brazo: abrir pinza (a) / meter bloque (c) / sacar pieza (d) / cerrar pinza (e) | Botón de la barra | **A** / **C** / **D** / **E** | Botón de la barra |
+| Brazo: abrir pinza (a) / meter bloque (c) / sacar pieza (d) / cerrar pinza (e) | Botón de la barra | **A** / **C** / **D** / **S** (era E; Fase 2) | Botón de la barra |
 | Brazo: volver (m, tr_volver) | Botón de la barra | **V** | Botón de la barra |
 | Fresar en CNC 1 / CNC 2 (i); en Falla, «Reparar» | Botón de la barra | **F** / **G** | Botón de la barra |
 | Atender AGV 1 / AGV 2 (v, t1a o t2a) | Botón de la barra | **Q** / **W** | Botón de la barra |
 | Pausa | Botón de pausa | **P** | Botón de pausa |
 | Inspector | Botón del inspector | **I** | Botón del inspector |
-| Velocidad x1, x2, x4 | Botones de velocidad | **1**, **2**, **4** | Botones de velocidad |
+| Velocidad x1, x2, x4 y x8 (x8: Fase 2) | Botones de velocidad | **1**, **2**, **4**, **8** | Botones de velocidad |
 | Cambiar entre «Autómata» y «Acciones» en el panel | Pestañas del panel | **Tab** | Pestañas del panel |
 | Cerrar el HUD o un panel | Botón X | **Esc** | Botón X |
 | Consola de reparación: símbolos | Botones H, C, T, R | **H**, **C**, **T**, **R** | Botones H, C, T, R |
 | Consola de reparación: enviar | Botón Enviar | **Enter** | Botón Enviar |
 | Contador de fps | — | **F1** | — |
 | Pantalla completa | Botón ⛶ | **L** | Botón ⛶ |
-| Silenciar o activar los sonidos | Botón del altavoz | **M** | Botón del altavoz |
+| Silenciar o activar los sonidos | Botón del altavoz | **N** (era M; Fase 2) | Botón del altavoz |
+| Panel de Markov, no pausa (Fase 2) | Botón «Markov» | **M** | Botón «Markov» |
+| Exportar el Event Log (Fase 2) | Botón «Log» | **E** | Botón «Log» |
 | Vista de la red de Petri | Botón "Red" | **R** | Botón "Red" |
 | Modo demostración (el piloto juega solo) | — | **F2** | — |
 | Mover la cámara | Arrastrar con el botón izquierdo | — | Arrastrar con un dedo |
@@ -335,7 +337,7 @@ Pausa la simulación mientras está abierto y la reanuda al cerrar (si no estaba
 
 ### 14.4 Botones táctiles, despacho y textos
 
-- **Botones en pantalla** (táctiles, de 44 × 44 px): velocidad x1, x2 y x4 junto al reloj; pausa e inspector junto al radar.
+- **Botones en pantalla** (táctiles, de 44 × 44 px): velocidad x1, x2, x4 y x8 junto al reloj; pausa e inspector junto al radar.
   Tocar equivale a hacer clic.
 - **Despacho de AGV:** entre las fichas y las alertas (abajo, en el centro): "Despachar AGV1" (t1a), "Despachar AGV2" (t2a) y
   "Controlador de celda (−150)". Verdes si se pueden usar y grises si no.
@@ -356,7 +358,7 @@ Pausa la simulación mientras está abierto y la reanuda al cerrar (si no estaba
   0 intentos bloqueados), Ojo de radar (3 cambios de amarillo a verde en un turno), Sin red de seguridad (ganar el turno 3 sin
   Controlador y sin deadlock) y Doble husillo (las 2 CNC fresando a la vez, 30 s acumulados en un turno).
 - **Sonidos** (Web Audio, generados con osciladores): disparo de transición, falla del husillo, reparación válida, botón bloqueado
-  por el supervisor, logro y deadlock. La tecla **M** los activa o los silencia.
+  por el supervisor, logro y deadlock. La tecla **N** los activa o los silencia (era M hasta la Fase 2: M es ahora el panel de Markov).
 
 ### 14.2 Consola de reparación
 
@@ -733,7 +735,7 @@ fichas y las alertas):
 | Abrir pinza | A | `a` abrir_mandril |
 | Meter bloque | C | `c` cargar (compartido CNC y brazo) |
 | Sacar pieza | D | `d` descargar (compartido) |
-| Cerrar pinza | E | `e` cerrar_mandril (el brazo vuelve solo) |
+| Cerrar pinza | S (era E; Fase 2) | `e` cerrar_mandril (el brazo vuelve solo) |
 | Volver | V | `m` mover (tr_volver, a mano) |
 | CNC 1 · Fresar | F | `i` iniciar_fresado |
 | CNC 2 · Fresar | G | `i` iniciar_fresado |
@@ -743,7 +745,8 @@ fichas y las alertas):
 Cada botón de CNC tiene una luz con el color del estado y la barra de progreso del fresado; en Falla dice **«Reparar»** y abre su panel con la
 consola (no dispara ningún evento). Colores: verde = se puede; gris = ahora no o no controlable (el tooltip da la razón formal); rojo = lo
 bloquea el supervisor (tooltip con la razón; intentarlo resta 15 como siempre). La tecla va en una esquinita del botón y todos miden 46 px de
-alto o más. **Teclas:** 1, 2 y 4 quedan solo para la velocidad; P pausa, I inspector, Esc cierra, M silencia. Para dejar libres las letras
+alto o más. **Teclas:** 1, 2 y 4 (y 8 en la Fase 2) quedan solo para la velocidad; P pausa, I inspector, Esc cierra, N silencia (era M). En la
+Fase 2 la guía fija M = panel de Markov y E = exportar el log, así que «Cerrar pinza» pasó de E a **S** y silenciar de M a **N** (sección 19.5). Para dejar libres las letras
 del juego, la pantalla completa pasó a **L**, el modo demostración a **F2** y forzar una falla (solo en desarrollo) a **F3**. Con la
 consola abierta, C, T, H, R y Enter son de la consola (la C no es «Meter bloque»). Mantener una tecla pulsada no repite el evento.
 
@@ -858,3 +861,167 @@ Capturas en `docs/capturas/final_*.png` y el resultado en `docs/capturas/final_r
 | `test/modelos.test.js` fallaba en Windows porque Git deja los JSON con CRLF | La prueba compara el contenido sin importar el tipo de salto de línea (los JSON no se tocaron) |
 
 En 360 × 640 (vertical) se muestra el aviso «Gira el teléfono» (18.15); en 844 × 390 todo se ve igual que a 960 × 540, escalado.
+
+
+## 19. Fase 2: Cadenas de Markov y minería de procesos
+
+Escrita con `disenador-simuladores-sed` a partir de `docs/modelo/markov.md` (habilidad `ingeniero-estocastico`) y `docs/log.md`
+(habilidad `analista-procesos`), según la sección 5.3 de la guía del Laboratorio 2 y la ficha **D.2**. **Mandan sobre esta sección**
+`docs/modelo/markov.md`, `docs/log.md` y `analisis/resultados_python.json`. La Fase 1 no cambia: autómatas, red de Petri, supervisor,
+consola, puntajes de la sección 8, radar, tutorial y `npm test`. Lo marcado **(propuesta)** es un valor que la ficha no fija y que el
+equipo debe confirmar (lista en `docs/decisiones_por_confirmar.md`, «Fase 2»).
+
+### 19.1 Qué cambia en el juego: incertidumbre controlada
+
+En la Fase 1 una falla del husillo era una moneda al aire en cada fresado (10, 15 o 20 % según el turno). En la Fase 2 cada CNC tiene
+una **herramienta que se desgasta** según una Cadena de Markov: Nueva → Desgaste_Medio → Alerta_Vibracion → Ruptura → Nueva. La falla
+ya no llega de sorpresa: la herramienta avisa (color, ícono, vibración) y el **panel de Markov** dice la probabilidad de romperse en los
+próximos 1, 3 y 5 pasos. El jugador decide si sigue fresando o hace un **cambio preventivo** en Alerta_Vibracion.
+
+- **Ciclo corto (5 a 25 s):** igual que en la Fase 1, más mirar el color de la herramienta antes de fresar.
+- **Ciclo medio (20 a 60 s):** planificar los fresados con el panel: con la herramienta en Alerta_Vibracion la probabilidad de Ruptura
+  en 3 pasos es 0,657; en Desgaste_Medio es 0,2007; en Nueva, 0,0196 (`markov.md`, sección 6).
+- **Ciclo largo (turno):** a largo plazo el 6,45 % de los fresados terminan en Ruptura (una cada 15,5 fresados por CNC; unas 2,3
+  rupturas por turno con las 2 CNC fresando todo el tiempo). Con eso se decide cuánto mantenimiento hacer.
+- **Después de la partida:** el juego entrega su **Event Log** (CSV y XES) para analizarlo con PM4Py, ProM o Disco.
+
+### 19.2 Cadena (resumen; el detalle está en `docs/modelo/markov.md`)
+
+| Elemento | Valor |
+|---|---|
+| Cadena | `Herramienta_CNC`, una instancia por CNC |
+| Estados | Nueva, Desgaste_Medio, Alerta_Vibracion, Ruptura |
+| P | Nueva (0,85; 0,15; 0; 0) · Desgaste_Medio (0; 0,80; 0,17; 0,03) · Alerta_Vibracion (0; 0; 0,70; 0,30) · Ruptura (1; 0; 0; 0) |
+| Paso k | 1 paso = 1 ciclo de fresado de 10 s de simulación (`PASO_K_MS = 10000`) |
+| π^(0) | (1; 0; 0; 0) |
+| Clasificación | Irreducible y aperiódica (Nueva tiene bucle): ergódica |
+| Referencia | π = (0,4301; 0,3226; 0,1828; 0,0645); retorno a Ruptura cada 15,5 pasos. Con Ruptura absorbente: t = 14,5 pasos desde Nueva; P(Ruptura en 10) = 0,3648 y en 20 = 0,8052 |
+| Semilla | `SEMILLA_MARKOV = 2026` |
+
+### 19.3 Vínculo con la Fase 1
+
+| Estado de Markov | Evento no controlable del autómata | Qué pasa |
+|---|---|---|
+| Ruptura | `falla_husillo` (x, uc) de la CNC dueña de la herramienta | Pasa por δ: Fresando → Falla. La cadena solo avanza mientras la CNC fresa: el paso se sortea al iniciar el fresado y se aplica al terminar (`f`) o al romperse (`x`, en un instante del ciclo), así que la Ruptura siempre cae con la CNC fresando. La consola H C T C R sigue siendo obligatoria y la reparación (`r`) cambia la herramienta |
+| Nueva, Desgaste_Medio, Alerta_Vibracion | Ninguno | Solo cambian el color, el ícono y el riesgo que muestra el panel |
+
+La cadena no toca la red de Petri de la Fase 1 ni cambia estados por fuera de δ. **Decidido (F2-4, F2-5 y F2-A11):** k avanza 1 paso
+por fresado (1 paso = 1 ciclo de 10 s de fresado) y la cadena **reemplaza** la probabilidad de falla por turno de la sección 7: el
+juego usa `TURNOS_FASE2` (igual que `TURNOS`, con `probFalla` 0 y meta 9 en el turno 3, medido con `scripts/balance.mjs`). `TURNOS`
+no cambia, así que las pruebas de la Fase 1 siguen pasando. Las herramientas de repuesto viven en una red aparte
+(`red_repuestos.json`, lugar Repuestos) que se compone con la de la Fase 1 por eventos compartidos (F2-A7).
+
+### 19.4 Mecánica y elemento matemático
+
+| Mecánica de la Fase 2 | Elemento matemático | Fuente |
+|---|---|---|
+| La herramienta cambia de color e ícono en cada paso k | Paso de la cadena: fila del estado actual de P y u ~ U(0, 1) con semilla (transformada inversa) | `markov.md` §1, guía 5.7.1 |
+| La herramienta se rompe y la CNC entra en Falla | Entrar a Ruptura dispara `falla_husillo` por δ | `markov.md` §8, ficha D.2 |
+| Contador «k = n» junto al reloj | Pasos de las cadenas (fresados de 10 s) | Guía 5.6, F2-4 |
+| Pestaña «Matriz» del panel | P como mapa de calor con la fila del estado actual resaltada | `markov.md` §1.2 |
+| Pestaña «Transitorio»: barras de π^(n) y riesgo a 1, 3 y 5 pasos | π^(n) = π^(0)·P^n desde el estado actual o desde Nueva | `markov.md` §3 y §6 |
+| Pestaña «Chapman-Kolmogorov» | P^(m+n) y P^m · P^n como mapas de calor con números, m y n elegibles | `markov.md` §2 |
+| Pestaña «Largo plazo» | π frente a lo observado, retorno 1/π_j, clasificación; t, N y B de la versión absorbente; calculadora de repuestos | `markov.md` §4 a §6 y §11 |
+| Pestaña «Datos de la partida» | p̂_ij = n_ij / n_i (de una CNC o de las dos) y prueba chi-cuadrado (α = 0,05) | `markov.md` §7 y §12 |
+| Aviso amarillo del indicador de Markov | P(Ruptura en 3 pasos) ≥ **0,50** (`UMBRAL_AVISO`): solo lo supera Alerta_Vibracion (0,657) | `markov.md` §6, F2-8 |
+| Cambio preventivo (controlable) | La herramienta vuelve a Nueva en el paso siguiente sin sortear; no se pierde la pieza | Ficha D.2, F2-A3 |
+| Comprar un repuesto | Disparo de `tr_comprar` en la red de repuestos (un token más en Repuestos) | Guía 5.7.4, F2-A7 |
+| Exportar el Event Log | Registro de casos `PZA-0001` con actividades, recursos y Markov_State (CSV y XES IEEE 1849) | `docs/log.md` |
+| Mapa de calor de las esperas (H) | Espera acumulada por lugar calculada desde el log | Guía 5.8, F2-A23 |
+
+### 19.5 Controles nuevos (se conservan los de la Fase 1 salvo las teclas que se mueven)
+
+| Acción | Teclado | Mouse y táctil |
+|---|---|---|
+| Abrir o cerrar el panel de Markov (no pausa) | **M** (clic derecho en una CNC: su cadena) | Botón «Markov» (abajo, junto a las alertas); X del panel |
+| Cambiar de pestaña y mover n | Clic en la pestaña; deslizador o botones − y + | Tocar la pestaña y arrastrar el deslizador |
+| Cambio preventivo de la herramienta | **Y** (CNC 1) y **U** (CNC 2), solo en Alerta_Vibracion | Botón de la herramienta en la barra, junto a «Fresar», y en la pestaña «Acciones» de la CNC |
+| Exportar el Event Log | **E** abre el menú CSV / XES con la casilla «Solo casos cerrados» | Botón «Log» (muestra los casos cerrados) |
+| Ver los últimos 10 eventos del log | **L** | Botón «Ver últimos 10 eventos» del menú del botón Log (F2-A28) |
+| Mapa de calor de las esperas | **H** (con la consola abierta, H es parte de la palabra) | — |
+| Pantalla completa | **K** (antes L) | Botón de pantalla completa |
+| Velocidad x8 | **8** | Botón x8 |
+| Generar un log de 300 casos (modo rápido) | **G** en el título | Botón «Generar log (300 casos)» del título |
+
+**Teclas que se mueven por el choque con la guía:** silenciar pasa de **M a N**, cerrar la pinza de **E a S** y pantalla completa de
+**L a K** (F2-6). Están en la barra de control, el tutorial, la ayuda y la tabla de controles del título.
+
+### 19.6 HUD nuevo
+
+| Zona | Contenido nuevo |
+|---|---|
+| Arriba izquierda (panel del turno) | **k = n** junto al reloj del turno y, en la línea de la velocidad, el indicador de Markov: un cuadro de 12 px por CNC con el color de su herramienta que parpadea en amarillo a 2 Hz si P(Ruptura en 3 pasos) ≥ 0,50 (en la línea del turno no cabe con «Turno 0 · tutorial»; F2-A14). Clic: abre el panel en esa CNC |
+| Arriba centro | El puntaje se compacta (x 438–630) para dejar sitio al botón x8 |
+| Abajo, entre las fichas y el despacho | Botones **Markov (M)** y **Log (E)**, de 56 × 44 px en x 364–420. El botón Log muestra los casos cerrados; al pasar el mouse, «Casos: abiertos / cerrados · Eventos: n» |
+| Barra de control | Botón de la herramienta de cada CNC (46 × 46 px, teclas Y y U) a la derecha de «Fresar» (F2-A13) |
+| Abajo derecha | Alertas (x 540–952), con avisos de Alerta_Vibracion y Ruptura |
+| Derecha, bajo el aviso de logro | Lista de los últimos 10 eventos (L), 392 × 196 px |
+
+Medidas y colores en `docs/arte.md`, sección 13.
+
+### 19.7 Panel de Markov (escena superpuesta, 640 × 400)
+
+Se abre con M, con el botón o con clic derecho sobre una CNC y **no pausa** la simulación. Pestañas: «Matriz» (P como mapa de calor), «Transitorio» (barras animadas de π^(n) con deslizador n = 0..10, desde el estado actual o desde Nueva, y el riesgo a 1, 3 y 5
+pasos en grande), «Chapman-Kolmogorov» (P^(m+n) y P^m · P^n como mapas de calor, m y n elegibles), «Largo plazo» (π frente a lo observado, 1/π, clasificación, N, t, B,
+P(Ruptura en 10 y 20) y la calculadora de repuestos con «Comprar −20») y «Datos de la partida» (p̂_ij frente a p_ij, n_i, una CNC o
+las dos, y la prueba chi-cuadrado con su conclusión). Selector de CNC arriba a la derecha.
+
+### 19.8 Event Log
+
+Caso = pieza `PZA-0001` (decisión F2-1). Normativo: Recibir_chasis → Transportar_AGV → Cargar_CNC → Fresar → Descargar_CNC →
+Inspeccionar → Despachar. Desvíos: sin chasis (la traza empieza en Cargar_CNC), Fresar repetido tras una Ruptura (retrabajo) y
+Desechar_pieza (segunda Ruptura de la misma pieza). Recursos: CNC_1, CNC_2, Brazo, AGV_1, AGV_2 e Inspector. Inspeccionar (3 s) y
+Despachar (2 s) son pasos automáticos con una mesa de inspección animada (F2-2). Exportación en CSV (7 columnas, UTF-8 con BOM) y
+XES IEEE 1849 (inicio y fin de cada actividad). Detalle en `docs/log.md`.
+
+### 19.9 Puntaje de la Fase 2
+
+Los puntajes de la sección 8 no cambian. Se agregan (F2-8, F2-A4 y F2-A21):
+
+| Acción | Puntos |
+|---|---|
+| Cambio preventivo en Alerta_Vibracion (fallo anticipado) | **+30** |
+| Cambio preventivo en Nueva o Desgaste_Medio (herramienta desperdiciada) | **−10** (no se alcanza: el botón solo se habilita en Alerta_Vibracion) |
+| Comprar un repuesto | **−20** |
+| Reparación sin repuesto (de emergencia) | **−40** |
+| Fin del turno sin emergencias y con 1 repuesto o menos sin usar (almacén justo) | **+25** |
+| Ruptura con el panel en amarillo y sin cambio preventivo | 0 (la falla ya cuesta tiempo y la reparación) |
+
+### 19.10 Logros nuevos
+
+| N.º | Logro | Condición verificable |
+|---|---|---|
+| L7 | **Mantenimiento a tiempo** | 3 cambios preventivos en Alerta_Vibracion en un mismo turno |
+| L8 | **Cero rupturas** | Ganar un turno sin que ninguna herramienta entre en Ruptura |
+| L9 | **Fiel a P** | Con 100 pasos o más en la partida, «Datos de la partida» no rechaza P (chi-cuadrado, α = 0,05) |
+| L10 | **Analista** | Exportar un Event Log con 200 casos cerrados o más (también con «Generar log» en el título) |
+
+Se muestran con el mismo aviso animado de la Fase 1; el título los lista en dos columnas (Fase 1 y Fase 2) y la pantalla de
+resultados en una grilla de 2 × 5 (F2-A22).
+
+### 19.11 Criterios de aceptación de la Fase 2
+
+| N.º | Criterio | Cómo se comprueba | Resultado |
+|---|---|---|---|
+| CA-F2-01 | La Fase 1 sigue igual: autómatas, red de Petri, supervisor, consola, radar, tutorial y sus pruebas | `npm test` y `node scripts/juego-navegador.mjs` | Cumple (ver informe, Parte 6) |
+| CA-F2-02 | `analisis/markov_validacion.py` reproduce la ficha D.2: π, t = 14,5, P(Ruptura en 10) = 0,3648 y en 20 = 0,8052 | Ejecutarlo: falla si un valor no coincide | Cumple |
+| CA-F2-03 | El contador k avanza un paso por fresado de 10 s, se detiene en pausa y cambia de ritmo con 1, 2, 4 y 8 | Mirar «k = n» a cada velocidad y con P | Cumple |
+| CA-F2-04 | M abre y cierra el panel sin pausar la simulación; E abre el menú de exportación | Pulsar M y E | Cumple |
+| CA-F2-05 | El panel muestra π^(5) desde Nueva = (0,4869; 0,3515; 0,1233; 0,0383) | Pestaña «Transitorio» frente a `resultados_python.json` | Cumple (diferencia < 1e-15) |
+| CA-F2-06 | El panel muestra π = (0,4301; 0,3226; 0,1828; 0,0645) y t = 14,5 | Pestaña «Largo plazo» | Cumple |
+| CA-F2-07 | Entrar a Ruptura dispara `falla_husillo` por δ, siempre con la CNC fresando | Historial del HUD de máquina; prueba automática | Cumple (22 rupturas, 22 fallas en 300 pasos) |
+| CA-F2-08 | Tras 1000 pasos la P estimada no se rechaza (χ², α = 0,05); con 10 000 pasos las frecuencias quedan a menos de 0,02 de π | `node scripts/validar-fase2.mjs` y «Datos de la partida» | Cumple. Con 1000 pasos solo Ruptura queda a 0,02 de π (`markov.md` §12) |
+| CA-F2-09 | La misma semilla produce la misma partida y el mismo log | Generar dos logs y compararlos | Cumple (CSV y XES idénticos byte a byte) |
+| CA-F2-10 | El CSV abre en Excel con 7 columnas y el XES carga en PM4Py; el log tiene 200 casos completos y 1000 eventos o más | `pm4py.read_xes` | Cumple (300 casos, 1958 eventos; 3916 en el XES) |
+| CA-F2-11 | Cada caso termina en Despachar o Desechar_pieza, o queda marcado como incompleto; ninguna marca Fin es anterior a su Inicio | `test/registrador.test.js` | Cumple |
+| CA-F2-12 | No queda ningún `Math.random()` en `src/` | Búsqueda en el código | Cumple |
+| CA-F2-13 | HUD en las zonas de 19.6 y los 4 logros nuevos con aviso animado | Captura del HUD (`docs/capturas/fase2_577_hud.png`) | Cumple |
+| CA-F2-14 | Los controles de la tabla 19.5 funcionan con mouse, teclado y toques | `node scripts/movil-navegador.mjs` | Cumple |
+
+### 19.12 Minería de procesos (guía 5.9)
+
+Con los logs de entrega (`analisis/logs/entrega/`, 300 casos, semilla 2026) `analisis/mineria.py` da: fitness 0,951 por tokens y
+0,945 por alineamientos, precisión 1,000; 106 casos con desvío (86 sin chasis, 15 con Fresar repetido y 5 con los dos). Cuello de
+botella: Descargar_CNC (la CNC terminó y espera al brazo); recurso más cargado: el Brazo. 20 de 300 piezas (6,67 %) repiten Fresar,
+frente a π_Ruptura = 6,45 %. La mejora (cambio preventivo en Alerta_Vibracion) baja las piezas que repiten Fresar a 2 (−90 %) y
+sube los casos por turno de 180 s un 5 %. Detalle en `docs/log.md` §10 y en el informe (Parte 5).

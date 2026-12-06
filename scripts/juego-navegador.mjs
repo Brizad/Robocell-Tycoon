@@ -19,8 +19,8 @@ const ajenos = new Set(); const ctxs = {};
 ws.onmessage = (e) => { const m = JSON.parse(e.data); if (m.method === 'Runtime.executionContextCreated') { const c = m.params.context; ctxs[c.id] = `${c.origin}|${c.name}|${c.auxData?.type}`; if (String(c.origin).startsWith('chrome-extension') || c.auxData?.type === 'isolated') ajenos.add(c.id); } if (m.id && pend[m.id]) pend[m.id](m.result ?? m.error); if (m.method === 'Runtime.exceptionThrown' && !ajenos.has(m.params.exceptionDetails.executionContextId) && !JSON.stringify(m.params).includes('extension')) errs.push((ajenos.has(m.params.exceptionDetails.executionContextId) ? 'AJENO ' : 'PROPIO ') + ctxs[m.params.exceptionDetails.executionContextId] + ' ' + '[tras: ' + ultima.slice(0, 160) + '] ' + (m.params.exceptionDetails.exception?.description ?? '') + ' | ' + JSON.stringify(m.params.exceptionDetails.stackTrace ?? {}).slice(0, 900)); if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') errs.push('consola: ' + JSON.stringify(m.params.args).slice(0, 300)); };
 const send = (method, params = {}) => Promise.race([new Promise((r) => { pend[++n] = r; ws.send(JSON.stringify({ id: n, method, params })); }), sl(20000).then(() => ({}))]);
 let ultima = ''; const ev = async (x) => { ultima = x; const r = await send('Runtime.evaluate', { expression: x, returnByValue: true, awaitPromise: true }); if (r.exceptionDetails) console.log('  excepción al evaluar:', x.slice(0, 80), r.exceptionDetails.exception?.description ?? r.exceptionDetails.text); return r.result?.value; };
-await send('Runtime.enable'); await send('Page.enable'); await send('Page.addScriptToEvaluateOnNewDocument', { source: `addEventListener('unhandledrejection', function (e) { try { sessionStorage.setItem('rej', (sessionStorage.getItem('rej') || '') + ' ## ' + String(e.reason && e.reason.stack || e.reason)); } catch (_) {} });` }); await send('Emulation.setFocusEmulationEnabled', { enabled: true });
-const VK = { KeyN: 78, KeyI: 73, Backspace: 8, Digit1: 49, Digit2: 50, Digit4: 52, Space: 32, KeyQ: 81, KeyW: 87, KeyZ: 90, KeyX: 88, KeyA: 65, KeyD: 68, KeyE: 69, KeyF: 70, KeyG: 71, KeyV: 86, KeyL: 76, Tab: 9, KeyM: 77, Escape: 27, KeyH: 72, KeyC: 67, KeyT: 84, KeyR: 82, Enter: 13, F1: 112, Slash: 191 };
+await send('Runtime.enable'); await send('Page.enable'); await send('Page.setDownloadBehavior', { behavior: 'deny' }); await send('Page.addScriptToEvaluateOnNewDocument', { source: `addEventListener('unhandledrejection', function (e) { try { sessionStorage.setItem('rej', (sessionStorage.getItem('rej') || '') + ' ## ' + String(e.reason && e.reason.stack || e.reason)); } catch (_) {} });` }); await send('Emulation.setFocusEmulationEnabled', { enabled: true });
+const VK = { KeyN: 78, KeyY: 89, KeyU: 85, KeyK: 75, KeyI: 73, Backspace: 8, Digit1: 49, Digit2: 50, Digit4: 52, Digit8: 56, KeyS: 83, Space: 32, KeyQ: 81, KeyW: 87, KeyZ: 90, KeyX: 88, KeyA: 65, KeyD: 68, KeyE: 69, KeyF: 70, KeyG: 71, KeyV: 86, KeyL: 76, Tab: 9, KeyM: 77, Escape: 27, KeyH: 72, KeyC: 67, KeyT: 84, KeyR: 82, Enter: 13, F1: 112, Slash: 191 };
 // Edge sin GPU dibuja a pocos cuadros por segundo: en vez de esperar un tiempo fijo, se esperan cuadros del juego.
 const cuadros = async (k = 3) => { const f0 = (await ev('window.juego ? window.juego.loop.frame : -1')) ?? -1; for (let i = 0; i < 100; i++) { await sl(100); if (((await ev('window.juego ? window.juego.loop.frame : -1')) ?? -1) >= f0 + k) return; } };
 const tecla = async (key, code) => { for (const tp of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type: tp, key, code, windowsVirtualKeyCode: VK[code], text: tp === 'keyDown' && key.length === 1 ? key : undefined }); await cuadros(3); };
@@ -70,7 +70,7 @@ await foto('04_planta');
 
 // ---- 2. Barra de control: colores y rótulos ----
 ok('en el reposo: «Ir a CNC» y «Atender AGV» en verde; el resto en gris', (await Promise.all(['ir1', 'ir2', 'agv1', 'agv2'].map(color))).every((c) => c === VERDE) && (await Promise.all(['abrir', 'meter', 'sacar', 'cerrar', 'volver', 'fresar1', 'fresar2'].map(color))).every((c) => c === GRIS));
-ok('cada botón muestra su tecla en una esquinita', (await ev(`Object.values(${J}('HUDGeneral').controles).map(b=>b.tecla.text).join('')`)) === 'ZXACDEVFGQW');
+ok('cada botón muestra su tecla en una esquinita', (await ev(`Object.values(${J}('HUDGeneral').controles).map(b=>b.tecla.text).join('')`)) === 'ZXACDSVFGQWYU'); // Y y U: cambio preventivo (Fase 2)
 
 // ---- 3. Un botón = un evento ----
 await tecla('z', 'KeyZ'); await cuadros(3);
@@ -102,13 +102,15 @@ await ev(`${J}('HUDGeneral').controles.fresar1.rect.emit('pointerout')`);
 // Táctil: mantener 0,5 s muestra el tooltip y al soltar no dispara el evento.
 await ev(`${J}('HUDGeneral').controles.fresar1.rect.emit('pointerdown', {wasTouch:true})`);
 for (let i = 0; i < 40 && !(await ev(`${J}('HUDGeneral').controles.fresar1.tipLargo`)); i++) await sl(250);
-ok('táctil: mantener presionado 0,5 s muestra el tooltip', (await ev(`${J}('HUDGeneral').tip.text`)).startsWith('No puedes fresar'));
+await cuadros(3); // el tooltip se escribe en el update del cuadro siguiente
+{ const r = JSON.parse(await ev(`JSON.stringify({largo:${J}('HUDGeneral').controles.fresar1.tipLargo,texto:${J}('HUDGeneral').tip.text})`));
+  ok('táctil: mantener presionado 0,5 s muestra el tooltip', r.largo && r.texto.startsWith('No puedes fresar'), r.largo ? '' : 'no llegó a 0,5 s presionado'); }
 await ev(`${J}('HUDGeneral').controles.fresar1.rect.emit('pointerup', {wasTouch:true})`); await cuadros(2);
 ok('táctil: al soltar después de mantener no se pulsa (no resta otros 15)', (await ev(`${J}('Planta').celda.puntaje`)) === p0 - 30);
 await ev(`${J}('HUDGeneral').controles.fresar1.rect.emit('pointerout')`);
-await tecla('e', 'KeyE'); await cuadros(2);
+await tecla('s', 'KeyS'); await cuadros(2);
 await tecla('f', 'KeyF'); await cuadros(3);
-ok('E cierra (y el brazo vuelve solo) y F fresa', (await estado('CNC1')) === 'Fresando' && (await estado('BRAZO')) === 'Reposo');
+ok('S cierra (y el brazo vuelve solo) y F fresa', (await estado('CNC1')) === 'Fresando' && (await estado('BRAZO')) === 'Reposo');
 await correr(3); await cuadros(2);
 await foto('07_fresando');
 ok('«Fresar» de la CNC 1 queda gris con «Fresando»', (await color('fresar1')) === GRIS && (await ev(`${J}('HUDGeneral').controles.fresar1.texto.text`)).includes('Fresando'));
@@ -119,7 +121,7 @@ ok('el panel abre en la pestaña «Autómata» con el grafo y sus botones', awai
 ok('el panel de la CNC no tiene botones del brazo', await ev(`${J}('HUDMaquina').botones.every(b=>!/mover|abrir|cerrar|volver/.test(b.d.etiqueta))`), await ev(`JSON.stringify(${J}('HUDMaquina').botones.map(b=>b.d.etiqueta))`));
 await foto('08_panel_automata');
 await tecla('Tab', 'Tab'); await cuadros(3);
-ok('Tab pasa a «Acciones» con 3 botones: Meter bloque, Fresar y Sacar pieza', (await ev(`(()=>{const h=${J}('HUDMaquina');return h._pestana==='acciones'&&h.botonesAcc.map(b=>b.d.verbo).join()})()`)) === 'Meter bloque,Fresar,Sacar pieza');
+ok('Tab pasa a «Acciones» con 4 botones: Meter bloque, Fresar, Sacar pieza y Herramienta (Fase 2)', (await ev(`(()=>{const h=${J}('HUDMaquina');return h._pestana==='acciones'&&h.botonesAcc.map(b=>b.d.verbo).join()})()`)) === 'Meter bloque,Fresar,Sacar pieza,Herramienta');
 await foto('09_panel_acciones');
 await tecla('Tab', 'Tab'); await cuadros(2);
 ok('Tab otra vez vuelve a «Autómata»', (await ev(`${J}('HUDMaquina')._pestana`)) === 'automata');
@@ -144,7 +146,7 @@ ok('la CNC 1 terminó de fresar', (await estado('CNC1')) === 'Terminado');
 for (const [k, c] of [['z', 'KeyZ'], ['a', 'KeyA'], ['d', 'KeyD']]) { await tecla(k, c); if (k === 'z') await correr(2); await cuadros(2); }
 ok('Z, A, D: sacar la pieza (d compartido) suma una pieza', (await estado('CNC1')) === 'Libre' && (await ev(`${J}('Planta').celda.estadisticas.piezas`)) === 1, await bit());
 await foto('10_pieza');
-await tecla('x', 'KeyX'); await correr(2); await tecla('a', 'KeyA'); await tecla('c', 'KeyC'); await tecla('e', 'KeyE'); await tecla('g', 'KeyG'); await cuadros(3);
+await tecla('x', 'KeyX'); await correr(2); await tecla('a', 'KeyA'); await tecla('c', 'KeyC'); await tecla('s', 'KeyS'); await tecla('g', 'KeyG'); await cuadros(3);
 ok('X A C E G: la CNC 2 fresa', (await estado('CNC2')) === 'Fresando');
 await ev(`${J}('Planta').celda.forzarFalla()`); await cuadros(4);
 ok('en Falla el botón dice «Reparar»', (await ev(`${J}('HUDGeneral').controles.fresar2.texto.text`)).includes('Reparar'));
@@ -177,10 +179,34 @@ await correr(6); await cuadros(2);
 // ---- 7. Velocidad, silencio y fin del turno ----
 await tecla('4', 'Digit4'); await cuadros(2);
 ok('las teclas 1, 2 y 4 son solo velocidad (4 = x4)', (await ev(`${J}('Planta').reloj.velocidad`)) === 4);
+await tecla('8', 'Digit8'); await cuadros(2);
+ok('Fase 2: la tecla 8 pone x8 y el botón x8 se pinta de verde', (await ev(`${J}('Planta').reloj.velocidad`)) === 8 && (await ev(`${J}('HUDGeneral').botonesVelocidad[8].rect.fillColor`)) === VERDE);
 await tecla('1', 'Digit1');
-await tecla('m', 'KeyM'); await cuadros(2);
-ok('M silencia', await ev(`${J}('Planta').sonidos.silenciado`));
-await tecla('m', 'KeyM');
+await tecla('n', 'KeyN'); await cuadros(2);
+ok('N silencia (Fase 2: antes era M)', await ev(`${J}('Planta').sonidos.silenciado`));
+await tecla('n', 'KeyN');
+// ---- 7b. Fase 2 (guía 5.6): contador k, panel de Markov (M) y exportar el log (E) ----
+{
+  const k0 = await ev(`${J}('Planta').markov.k`);
+  const t0 = await ev(`${J}('Planta').reloj.ahora`);
+  ok('k = floor(t / 10) y el HUD lo muestra junto al reloj', k0 === Math.floor(t0 / 10) && (await ev(`${J}('HUDGeneral').txtK.text`)) === `k = ${k0}`, `(k = ${k0}, t = ${t0.toFixed(1)})`);
+  await ev(`${J}('Planta').reloj.pausar()`); await ev(`${J}('Planta').reloj.avanzar(30)`);
+  ok('en pausa k no avanza', (await ev(`${J}('Planta').markov.k`)) === k0);
+  await correr(10);
+  ok('10 s de simulación después k sube 1', (await ev(`${J}('Planta').markov.k`)) === k0 + 1);
+  await ev(`${J}('Planta').reloj.reanudar()`);
+  await tecla('m', 'KeyM'); await cuadros(3);
+  ok('M abre el panel de Markov (640 x 400) sin pausar la simulación ni silenciar', (await ev(`${J}('PanelMarkov').abierto`)) && !(await ev(`${J}('Planta').reloj.enPausa`)) && !(await ev(`${J}('Planta').sonidos.silenciado`)));
+  await ev(`${J}('Planta').reloj.pausar()`);
+  await foto('16a_panel_markov');
+  await tecla('m', 'KeyM'); await cuadros(3);
+  ok('M lo cierra', !(await ev(`${J}('PanelMarkov').abierto`)));
+  const brazo = await estado('BRAZO');
+  await tecla('e', 'KeyE'); await cuadros(2);
+  ok('E abre el menú «Exportar Event Log» (CSV, XES, Solo casos cerrados) y no cierra la pinza', (await ev(`${J}('HUDGeneral').menuExportarAbierto`)) && (await estado('BRAZO')) === brazo);
+  await tecla('e', 'KeyE'); await cuadros(2);
+  ok('E otra vez cierra el menú', !(await ev(`${J}('HUDGeneral').menuExportarAbierto`)));
+}
 await correr(85); await cuadros(3);
 await foto('16_ultimos_30s');
 await correr(60); await cuadros(4);
@@ -189,7 +215,7 @@ ok('al acabarse el tiempo salen los resultados con estrellas y la frase del jefe
 await sl(1800);
 await foto('17_resultados');
 // Punto 3: cada logro de los resultados es clicable y abre su ficha («Primera pieza» se ganó en la sección 5).
-await ev(`(()=>{const r=${J}('Resultados');r.children.list.find(o=>o.type==='Rectangle'&&o.input&&o.width===286).emit('pointerup');})()`); await cuadros(3);
+await ev(`(()=>{const r=${J}('Resultados');r.children.list.find(o=>o.type==='Rectangle'&&o.input&&o.width===278).emit('pointerup');})()`); await cuadros(3);
 const ficha = await ev(`JSON.stringify(${J}('Resultados')._ficha.caja.list.filter(o=>o.type==='Text').map(o=>o.text))`);
 ok('resultados: el logro abre su ficha (nombre, qué significa, cómo se gana y «Ganado el …» con fecha)', /Primera pieza/.test(ficha) && /Qué significa/.test(ficha) && /Cómo se gana/.test(ficha) && /Ganado el \d\d\/\d\d\/\d{4}/.test(ficha), ficha);
 await foto('17b_ficha_logro');
@@ -235,7 +261,7 @@ ok('tutorial: Z → llegar', await llegar('llegar', pulsa('z', 'KeyZ')));
 await correr(2);
 ok('tutorial: A → meter', await llegar('meter', pulsa('a', 'KeyA')));
 ok('tutorial: C → cerrar', await llegar('cerrar', pulsa('c', 'KeyC')));
-ok('tutorial: E → fresar', await llegar('fresar', pulsa('e', 'KeyE')));
+ok('tutorial: S → fresar', await llegar('fresar', pulsa('s', 'KeyS')));
 ok('tutorial: F → panel', await llegar('panel', pulsa('f', 'KeyF')));
 await foto('19_tutorial_panel');
 ok('tutorial: abrir el panel → esperar', await llegar('esperar', async () => { await ev(`${J}('HUDMaquina').abrir('CNC1','CNC 1')`); await cuadros(2); }));
@@ -249,7 +275,15 @@ ok('al cerrar el Inspector vuelve la caja del tutorial', await ev(`${J}('Tutoria
 ok('tutorial: tras fresar, «ir» otra vez', await llegar('ir2', async () => { await correr(10.5); }));
 ok('tutorial: Z → abrir2', await llegar('abrir2', pulsa('z', 'KeyZ', 2)));
 ok('tutorial: A → sacar', await llegar('sacar', pulsa('a', 'KeyA')));
-ok('tutorial: D → agv', await llegar('agv', pulsa('d', 'KeyD')));
+ok('tutorial: D → herramienta (Fase 2)', await llegar('herramienta', pulsa('d', 'KeyD')));
+ok('tutorial: la herramienta de la CNC 2 empieza en Alerta_Vibracion', (await ev(`${J}('Planta').celda.herramientas.estado('CNC2')`)) === 'Alerta_Vibracion');
+await foto('19c_tutorial_herramienta');
+ok('tutorial: tras mirarla → preventivo', await llegar('preventivo', async () => { await sl(1500); await cuadros(3); }));
+ok('tutorial: U (cambio preventivo, +30) → markov', await llegar('markov', pulsa('u', 'KeyU')) && (await ev(`${J}('Planta').celda.herramientas.cambio.CNC2`)) === true);
+ok('tutorial: M abre el panel → exportar', await llegar('exportar', pulsa('m', 'KeyM')));
+ok('tutorial: E y «CSV» descargan el log → agv', await llegar('agv', async () => { if (!(await ev(`${J}('HUDGeneral').menuExportarAbierto`))) await tecla('e', 'KeyE'); await ev(`${J}('HUDGeneral').botonesExportar.csv.emit('pointerup')`); await cuadros(2); }));
+await tecla('e', 'KeyE'); await cuadros(2);
+await tecla('m', 'KeyM'); await cuadros(2);
 ok('tutorial: Q → ciclo', await llegar('ciclo', pulsa('q', 'KeyQ')));
 ok('tutorial: tras el ciclo → deadlock1', await llegar('deadlock1', async () => { await correr(9.5); }));
 ok('tutorial: Q → deadlock2', await llegar('deadlock2', pulsa('q', 'KeyQ')));

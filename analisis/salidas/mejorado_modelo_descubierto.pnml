@@ -1,0 +1,125 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<pnml>
+  <net id="imdf_net_1796549161.0319293" type="http://www.pnml.org/version-2009/grammar/pnmlcoremodel">
+    <name>
+      <text>imdf_net_1796549161.0319293</text>
+    </name>
+    <page id="n0">
+      <place id="sink">
+        <name>
+          <text>sink</text>
+        </name>
+      </place>
+      <place id="p_3">
+        <name>
+          <text>p_3</text>
+        </name>
+      </place>
+      <place id="source">
+        <name>
+          <text>source</text>
+        </name>
+        <initialMarking>
+          <text>1</text>
+        </initialMarking>
+      </place>
+      <place id="p_4">
+        <name>
+          <text>p_4</text>
+        </name>
+      </place>
+      <place id="p_7">
+        <name>
+          <text>p_7</text>
+        </name>
+      </place>
+      <place id="p_8">
+        <name>
+          <text>p_8</text>
+        </name>
+      </place>
+      <place id="p_10">
+        <name>
+          <text>p_10</text>
+        </name>
+      </place>
+      <place id="p_11">
+        <name>
+          <text>p_11</text>
+        </name>
+      </place>
+      <transition id="skip_1">
+        <name>
+          <text>skip_1</text>
+        </name>
+        <toolspecific tool="ProM" version="6.4" activity="$invisible$" localNodeID="c84dbffc-d5c2-4d1a-a4f3-ab3e30a4de91"/>
+      </transition>
+      <transition id="9bfb9501-30ad-4a17-8579-fd4bd39e25c7">
+        <name>
+          <text>Recibir_chasis</text>
+        </name>
+      </transition>
+      <transition id="97b216b3-a828-4732-a436-e7880c1c4434">
+        <name>
+          <text>Cargar_CNC</text>
+        </name>
+      </transition>
+      <transition id="dec943ac-8151-409b-994d-c974c06c24af">
+        <name>
+          <text>Transportar_AGV</text>
+        </name>
+      </transition>
+      <transition id="a2809db1-188c-48e2-aa1f-e24dbb476176">
+        <name>
+          <text>Fresar</text>
+        </name>
+      </transition>
+      <transition id="a9bd5c2a-b5a9-4b11-874b-8b2cf633bf3f">
+        <name>
+          <text>Descargar_CNC</text>
+        </name>
+      </transition>
+      <transition id="skip_4">
+        <name>
+          <text>skip_4</text>
+        </name>
+        <toolspecific tool="ProM" version="6.4" activity="$invisible$" localNodeID="51d7d4a8-2122-44a3-8950-9c9a7ce2b9ba"/>
+      </transition>
+      <transition id="ebeda1dd-b869-46b9-b64e-de6e5220b518">
+        <name>
+          <text>Inspeccionar</text>
+        </name>
+      </transition>
+      <transition id="b3df66d5-4d0e-4a01-b3d6-cd92ca97d7eb">
+        <name>
+          <text>Despachar</text>
+        </name>
+      </transition>
+      <arc id="1945950486656" source="ebeda1dd-b869-46b9-b64e-de6e5220b518" target="p_11"/>
+      <arc id="1945909534096" source="p_8" target="a9bd5c2a-b5a9-4b11-874b-8b2cf633bf3f"/>
+      <arc id="1945950490400" source="dec943ac-8151-409b-994d-c974c06c24af" target="p_3"/>
+      <arc id="1945950497312" source="a2809db1-188c-48e2-aa1f-e24dbb476176" target="p_8"/>
+      <arc id="1945950497696" source="p_10" target="ebeda1dd-b869-46b9-b64e-de6e5220b518"/>
+      <arc id="1945909780000" source="b3df66d5-4d0e-4a01-b3d6-cd92ca97d7eb" target="sink"/>
+      <arc id="1945950497456" source="9bfb9501-30ad-4a17-8579-fd4bd39e25c7" target="p_4"/>
+      <arc id="1945950495152" source="p_7" target="a2809db1-188c-48e2-aa1f-e24dbb476176"/>
+      <arc id="1945909528912" source="skip_4" target="p_7"/>
+      <arc id="1945909530448" source="97b216b3-a828-4732-a436-e7880c1c4434" target="p_7"/>
+      <arc id="1945950499424" source="skip_1" target="p_3"/>
+      <arc id="1945950487904" source="a9bd5c2a-b5a9-4b11-874b-8b2cf633bf3f" target="p_10"/>
+      <arc id="1945950497264" source="source" target="skip_1"/>
+      <arc id="1945950489584" source="p_4" target="dec943ac-8151-409b-994d-c974c06c24af"/>
+      <arc id="1945950497648" source="source" target="9bfb9501-30ad-4a17-8579-fd4bd39e25c7"/>
+      <arc id="1945950496112" source="p_3" target="97b216b3-a828-4732-a436-e7880c1c4434"/>
+      <arc id="1945950499952" source="p_8" target="skip_4"/>
+      <arc id="1945908879984" source="p_11" target="b3df66d5-4d0e-4a01-b3d6-cd92ca97d7eb"/>
+    </page>
+    <finalmarkings>
+      <marking>
+        <place idref="sink">
+          <text>1</text>
+        </place>
+      </marking>
+    </finalmarkings>
+  </net>
+</pnml>

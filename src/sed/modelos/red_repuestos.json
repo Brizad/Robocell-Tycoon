@@ -1,0 +1,14 @@
+{
+  "nombre": "RoboCell_Repuestos",
+  "nota": "Fase 2 (guía 5.7.4, dimensionamiento): red de mantenimiento aparte de la red de la Fase 1, que no cambia. Se compone con ella por los eventos compartidos reset (r) y cambio preventivo. Cada ficha de Repuestos es una herramienta de repuesto.",
+  "lugares": [
+    { "id": "r1", "nombre": "Repuestos", "m0": 2, "k": 9, "capacidad": "estricta" }
+  ],
+  "transiciones": [
+    { "id": "tr_comprar", "nombre": "comprar_repuesto", "disparo": "jugador", "evento": "comprar" },
+    { "id": "tr_cambio1", "nombre": "cambiar_herramienta_CNC1", "disparo": "automatica", "evento": "cambio_herramienta" },
+    { "id": "tr_cambio2", "nombre": "cambiar_herramienta_CNC2", "disparo": "automatica", "evento": "cambio_herramienta" }
+  ],
+  "pre": [[0], [1], [1]],
+  "post": [[1], [0], [0]]
+}

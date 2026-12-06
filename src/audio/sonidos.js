@@ -69,6 +69,23 @@ export class Sonidos {
     this._tono({ frecuencia: 420, fin: 90, duracion: 0.45, tipo: 'sawtooth', volumen: 0.9 });
   }
 
+  /** Fase 2: la herramienta entra en Alerta_Vibracion (estado peligroso): tres pitidos cortos y agudos, como una vibración. */
+  alerta() {
+    if (!this._libre('alerta', 400)) return;
+    for (let i = 0; i < 3; i++) this._tono({ frecuencia: 1180, fin: 1040, duracion: 0.06, tipo: 'square', volumen: 0.45, retraso: i * 0.09 });
+  }
+
+  /** Fase 2: la herramienta se rompe (Ruptura): golpe metálico que baja, antes del sonido de la falla. */
+  ruptura() {
+    this._tono({ frecuencia: 2400, fin: 300, duracion: 0.18, tipo: 'triangle', volumen: 0.8 });
+  }
+
+  /** Fase 2: cambio de herramienta (preventivo o con repuesto): dos chasquidos de llave. */
+  cambioHerramienta() {
+    this._tono({ frecuencia: 900, fin: 600, duracion: 0.05, tipo: 'square', volumen: 0.5 });
+    this._tono({ frecuencia: 1100, fin: 700, duracion: 0.05, tipo: 'square', volumen: 0.5, retraso: 0.12 });
+  }
+
   /** Reparación válida: dos tonos ascendentes. */
   reparacion() {
     this._tono({ frecuencia: 523, duracion: 0.1, tipo: 'sine' });

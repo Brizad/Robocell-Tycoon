@@ -4,22 +4,22 @@
 // Tabla de controles (docs/GDD.md, sección 13): acción, mouse y teclado, táctil.
 export const CONTROLES = [
   ['Brazo: ir a CNC 1 o CNC 2', 'Z y X', 'Botones de la barra'],
-  ['Brazo: abrir y cerrar la pinza', 'A y E', 'Botones de la barra'],
+  ['Brazo: abrir y cerrar la pinza', 'A y S', 'Botones de la barra'],
   ['Brazo: meter bloque y sacar pieza', 'C y D', 'Botones de la barra'],
   ['Brazo: volver a reposo', 'V', 'Botón de la barra'],
+  ['Cambiar la herramienta de CNC 1 o CNC 2 (Fase 2)', 'Y y U', 'Botones de la barra'],
   ['Fresar en CNC 1 o CNC 2 (en Falla: reparar)', 'F y G', 'Botones de la barra'],
   ['Atender AGV 1 o AGV 2', 'Q y W', 'Botones de la barra'],
   ['Abrir el panel de una máquina (autómata)', 'Clic en la máquina', 'Toque en la máquina'],
   ['Cambiar entre «Autómata» y «Acciones»', 'Tab', 'Pestañas del panel'],
   ['Consola de reparación', 'H, C, T, R, Retroceso y Enter', 'Botones de comandos'],
-  ['Velocidad x1, x2 y x4', '1, 2 y 4', 'Botones x1, x2, x4'],
-  ['Pausa y menú', 'P', 'Botón de pausa'],
-  ['Ayuda', '?', 'Botón "?"'],
+  ['Velocidad x1, x2, x4 y x8', '1, 2, 4 y 8', 'Botones x1, x2, x4, x8'],
+  ['Pausa y menú, y ayuda', 'P y ?', 'Botones de pausa y "?"'],
+  ['Markov, exportar, lista y calor (Fase 2)', 'M, E, L y H', 'Botones «Markov» y «Log»'],
   ['Inspector (ecuación de estado y árbol)', 'I', 'Botón "Insp."'],
   ['Vista de la red de Petri', 'R', 'Botón "Red"'],
-  ['Cerrar un panel', 'Esc', 'Botón X'],
   ['Mover y acercar la cámara', 'Arrastrar y rueda', 'Arrastrar y pellizco'],
-  ['Silenciar, pantalla completa y fps', 'M, L y F1', 'Botones del altavoz y ⛶'],
+  ['Silenciar, pantalla completa, fps y cerrar panel', 'N, K, F1 y Esc', 'Altavoz, ⛶ y botón X'],
 ];
 
 // Leyenda de colores: [color, significado]. El color se pinta con la paleta de config.js (clave de COLORES).
@@ -51,7 +51,7 @@ export const DESCRIPCION_MAQUINA = {
 export function introLineas(meta = 6) {
   return [
     `Eres el jefe de turno: fabrica ${meta} piezas antes de 180 s.`,
-    'Mueve el brazo a una CNC (Z, X), abre la pinza (A), mete el bloque (C), cierra (E), vuelve y fresa (F, G).',
+    'Mueve el brazo a una CNC (Z, X), abre la pinza (A), mete el bloque (C), cierra (S), vuelve y fresa (F, G).',
     'Si una CNC falla, repárala con H C T C R.',
     'Los AGV traen metal: necesitan la mesa y el robot. Atiéndelos a tiempo (Q, W).',
     'Si atiendes los 2 AGV a la vez, cada uno toma un recurso y la celda se traba.',
@@ -62,13 +62,15 @@ export function introLineas(meta = 6) {
 /** Atajos de teclado que se muestran en el botón «?». */
 export const ATAJOS = [
   ['Z · X', 'brazo: ir a CNC 1 · ir a CNC 2'],
-  ['A · E', 'abrir · cerrar la pinza'],
+  ['A · S', 'abrir · cerrar la pinza'],
   ['C · D', 'meter bloque · sacar pieza'],
   ['V', 'brazo: volver a reposo'],
   ['F · G', 'fresar (o reparar) CNC 1 · CNC 2'],
   ['Q · W', 'atender AGV 1 · AGV 2'],
-  ['1 · 2 · 4', 'velocidad x1 · x2 · x4'],
-  ['P · I · M', 'pausa · inspector · silencio'],
+  ['1 · 2 · 4 · 8', 'velocidad x1 · x2 · x4 · x8'],
+  ['P · I · N', 'pausa · inspector · silencio'],
+  ['M · E · L · H', 'Markov · exportar · lista · calor'],
+  ['Y · U', 'cambiar herramienta CNC 1 · CNC 2'],
 ];
 
 /** Texto del radar al pasar el mouse. */
@@ -125,7 +127,15 @@ const ETIQUETA_PUNTOS = {
   'radar de amarillo a verde': 'radar en verde',
   'Controlador de celda': 'controlador',
   deadlock: 'celda trabada',
+  // Fase 2
+  'cambio preventivo de herramienta': 'cambio preventivo',
+  'herramienta de emergencia (sin repuesto)': 'sin repuesto',
+  'compra de repuesto': 'repuesto',
+  'repuestos bien dimensionados': 'almacén justo',
 };
+
+/** Nombre legible de un estado de la herramienta (con tilde, como en la ficha D.2). */
+export const NOMBRE_ESTADO_HERRAMIENTA = { Nueva: 'Nueva', Desgaste_Medio: 'Desgaste medio', Alerta_Vibracion: 'Alerta de vibración', Ruptura: 'Ruptura' };
 
 /** "+100 pieza", "+40 metal", "−15 bloqueado", "−20 entrega perdida"... */
 export function etiquetaPuntos(puntos, motivo) {
@@ -164,10 +174,11 @@ export function tarjetaTurno(parametros, indice) {
 /** Segunda línea de la tarjeta de inicio: la dificultad del turno. */
 export function avisoTurno(parametros, indice, tutorial = false) {
   if (tutorial) return 'Turno 0 (tutorial): sin límite de tiempo, sin meta y sin fallas. Sigue las pistas.';
-  const falla = Math.round(parametros.probFalla * 100);
   const plazo = parametros.plazoEntrega ?? 30;
   const pareja = parametros.parejas ? ', a veces 2 juntas' : '';
-  return `Fallas ${falla} % · metal cada ${parametros.intervaloPedidos} s${pareja} · plazo ${plazo} s`;
+  // Fase 2: la falla la decide la cadena de Markov de la herramienta (probFalla = 0 en TURNOS_FASE2).
+  const fallas = parametros.markov ? 'Fallas: desgaste de la herramienta (Markov)' : `Fallas ${Math.round(parametros.probFalla * 100)} %`;
+  return `${fallas} · metal cada ${parametros.intervaloPedidos} s${pareja} · plazo ${plazo} s`;
 }
 
 /**

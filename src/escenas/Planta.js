@@ -1,15 +1,21 @@
 // Escena principal: la planta isométrica de 12 x 10 celdas (docs/arte.md).
 // El update solo avanza el reloj y dibuja. No hay reglas de juego aquí.
 
-import { COLORES, TEXTO_HEX, ANCHO, RES, PLANTA, ALTOS, SEMILLA, TURNOS, VELOCIDADES } from '../config.js';
+import { COLORES, TEXTO_HEX, ANCHO, RES, PLANTA, ALTOS, SEMILLA, TURNOS, VELOCIDADES, REPUESTOS_INICIALES } from '../config.js';
 import { aPantalla } from '../iso/proyeccion.js';
 import { oscurecer, aclarar, puntoEnPoligono } from '../iso/formas.js';
 import { GestorEntrada, ACCIONES } from '../entrada/gestorEntrada.js';
-import { MODELOS } from '../modelos.js';
+import { MODELOS, MARKOV } from '../modelos.js';
+import { Herramientas } from '../sed/herramientas.js';
+import { Registrador } from '../telemetria/registrador.js';
+import { MapaCalor } from '../entidades/MapaCalor.js';
+import { ESTADOS_TUTORIAL } from '../sed/tutorial.js';
 import { Celda } from '../sed/celda.js';
 import { Piloto } from '../sed/piloto.js';
 import { ejecutar } from '../sed/controles.js';
 import { Racha } from '../sed/racha.js';
+import { crearAleatorio } from '../sed/aleatorio.js';
+import { MotorEstocastico } from '../sed/estocastico.js';
 import { Rotulos } from '../entidades/Rotulos.js';
 import { Escenario } from '../entidades/Escenario.js';
 import { EntidadCNC } from '../entidades/EntidadCNC.js';
@@ -85,6 +91,7 @@ export class Planta extends Phaser.Scene {
 
     this.events.once('shutdown', () => {
       this.piloto.desactivar();
+      this.markov.detener();
       this.entidades.forEach((e) => e.destruir());
       this.fichas.destruir();
       this.estaciones.destruir();
@@ -108,6 +115,7 @@ export class Planta extends Phaser.Scene {
       this.scene.stop('Inspector');
       this.scene.stop('HUDGeneral');
       this.scene.stop('Tutorial');
+      this.scene.stop('PanelMarkov');
     });
   }
 
@@ -118,6 +126,7 @@ export class Planta extends Phaser.Scene {
     this._vigilarFps(dt);
     this.reloj.avanzar(dt * this.reloj.velocidad);
     this._dibujar();
+    this.mapaCalor?.actualizar();
   }
 
   // ---- Dibujo estático ----
@@ -165,14 +174,33 @@ export class Planta extends Phaser.Scene {
   // ---- Celda: núcleo formal y entidades ----
 
   /** Crea el núcleo (2 CNC, 1 brazo, 2 AGV y la red de Petri) y la parte visible de cada máquina. */
+  /**
+   * Fase 2 (guía 5.7.2): las cadenas de Markov de las herramientas. Conservan su estado de un turno al siguiente (decisión F2-A5);
+   * al reintentar un turno vuelven a como estaban al empezarlo. El tutorial usa las suyas (CNC 2 en Alerta_Vibracion para practicar).
+   */
+  _crearHerramientas() {
+    const p = this.partida;
+    if (!p.markov && !p.tutorial) return null;
+    const base = { json: MARKOV.herramienta, redRepuestos: MARKOV.redRepuestos, repuestos: REPUESTOS_INICIALES };
+    if (p.tutorial) return new Herramientas({ ...base, estados: ESTADOS_TUTORIAL });
+    if (p.herramientasInicio === undefined) p.herramientasInicio = p.herramientas; // null en el turno 1: herramientas nuevas
+    return new Herramientas({ ...base, ...(p.herramientasInicio ?? {}) });
+  }
+
   _crearCelda() {
+    this.herramientas = this._crearHerramientas();
     this.celda = new Celda({
+      herramientas: this.herramientas,
       modelos: MODELOS,
       reloj: this.reloj,
       aleatorio: this.aleatorio,
       turno: this.partida.parametros, // meta, probabilidad de falla y pedidos del turno
       puntajeInicial: this.partida.puntaje,
     });
+    // Fase 2 (guía 5.7.5): el Event Log sigue toda la partida (turnos, reintentos y repeticiones); el tutorial lleva el suyo.
+    this.partida.registrador ??= new Registrador({ semilla: SEMILLA });
+    this.registrador = this.partida.registrador;
+    this.registrador.vigilar(this.celda, { turno: this.partida.tutorial ? 0 : this.partida.turno + 1 });
     // Logros del GDD: se vigilan con los eventos de la Celda y avisan con un tween en el HUD.
     this.logrosDelTurno = [];
     this.logros = new Logros(this.partida.logros, this.partida.turno, (logro) => {
@@ -185,6 +213,9 @@ export class Planta extends Phaser.Scene {
     });
     this.logros.vigilar(this.celda);
     this.celda.arrancar(); // programa los pedidos de AGV y el fin del turno en el reloj
+    // Fase 2: reloj discreto del paso k (cada PASO_K_MS de simulación). En la sección 5.6 solo cuenta k (src/sed/estocastico.js).
+    this.markov = new MotorEstocastico({ reloj: this.reloj });
+    this.markov.arrancar();
     this.piloto = new Piloto(this.celda);
     this.racha = new Racha(this.celda); // piezas seguidas sin errores: solo visual, no cambia el puntaje (sección 18.20)
     this.escenario = new Escenario(this);
@@ -199,6 +230,7 @@ export class Planta extends Phaser.Scene {
     this.estaciones = new Estaciones(this, this.celda);
     this.etiquetas = new Etiquetas(this, this.celda, () => this.fichas);
     this.vistaRed = new VistaRed(this, this.celda, () => this.fichas);
+    this.mapaCalor = new MapaCalor(this, () => this.registrador); // tecla H (guía 5.8)
     this.piezas = new Piezas(this, this.celda, () => this.entidades);
     this.efectos = new Efectos(this, this.celda, () => this.entidades);
     this.piezas.efectos = this.efectos;
@@ -232,13 +264,23 @@ export class Planta extends Phaser.Scene {
         this.fichas.destruir();
         this.fichas = new FichasPlanta(this, this.celda);
       }
-      if (e.tipo === 'restaurado') this.piloto.reprogramar();
+      // Fase 2 (guía 5.8): bloom breve al entrar en un estado peligroso de la herramienta y temblor leve en la Ruptura.
+      if (e.tipo === 'markov' && e.hacia !== e.desde && (e.hacia === 'Alerta_Vibracion' || e.hacia === 'Ruptura')) {
+        this.efectos.pulsoBloom(e.hacia === 'Ruptura' ? 700 : 450);
+        if (e.hacia === 'Ruptura') this.cameras.main.shake(250, 0.004);
+      }
+      if (e.tipo === 'restaurado') {
+        this.piloto.reprogramar();
+        this.markov.restaurar(); // el reloj volvió atrás: k se recalcula y se programa el siguiente paso
+      }
       // Fin del turno (meta cumplida o se acabó el tiempo): resultados.
       if (e.tipo === 'finTurno') {
         this.scene.get('HUDMaquina').cerrar?.();
+        this.scene.stop('PanelMarkov');
         this.scene.get('Inspector').cerrar?.();
         this.scene.stop('GameOver');
         this.partida.terminarTurno(e.resumen);
+        if (this.herramientas && !this.partida.tutorial) this.partida.herramientas = this.herramientas.continuacion();
         this._guardarPuntaje(e.resumen.puntaje); // victoria o derrota: "Mejores puntajes"
         this.scene.launch('Resultados');
       }
@@ -249,7 +291,8 @@ export class Planta extends Phaser.Scene {
   /** Guarda el resultado de la partida en "Mejores puntajes" (una fila por partida: reintentar la actualiza). Nunca en el tutorial. */
   _guardarPuntaje(puntaje) {
     if (this.partida.tutorial) return;
-    this.partida.idGuardado ??= `${Date.now().toString(36)}-${Math.floor(Math.random() * 1e6).toString(36)}`;
+    // Identificador de la fila de «Mejores puntajes» (no afecta a la partida). Sin Math.random(): generador con semilla (guía 5.7.1).
+    this.partida.idGuardado ??= `${Date.now().toString(36)}-${crearAleatorio(Date.now() >>> 0).enteroEntre(0, 1e6).toString(36)}`;
     registrarPuntaje({ id: this.partida.idGuardado, nombre: this.jugador, puntaje, turno: this.partida.turno + 1 });
   }
 
@@ -308,6 +351,10 @@ export class Planta extends Phaser.Scene {
     else if (e.tipo === 'rechazo' && e.motivo === 'supervisor') s.bloqueado();
     else if (e.tipo === 'deadlock') s.deadlock();
     else if (e.tipo === 'automata' && e.evento === 'fin_fresado') s.ding();
+    // Fase 2 (guía 5.7.7): cambios de estado peligrosos de la herramienta y cambio de herramienta.
+    else if (e.tipo === 'markov' && e.hacia === 'Alerta_Vibracion' && e.desde !== 'Alerta_Vibracion') s.alerta();
+    else if (e.tipo === 'markov' && e.hacia === 'Ruptura') s.ruptura();
+    else if (e.tipo === 'preventivo') s.cambioHerramienta();
     else if (e.tipo === 'finTurno' && !this.partida.tutorial) (e.resultado === 'victoria' ? s.fanfarria() : s.derrota());
   }
 
@@ -337,7 +384,7 @@ export class Planta extends Phaser.Scene {
     e.on(ACCIONES.AYUDA, alternarAyuda);
     this.events.on('ayuda', alternarAyuda);
     e.on(ACCIONES.VELOCIDAD, ({ valor }) => this.reloj.cambiarVelocidad(valor));
-    // Barra de control: cada tecla (Z, X, A, C, D, E, V, F, G, Q, W) dispara UN evento del autómata, igual que su botón.
+    // Barra de control: cada tecla (Z, X, A, C, D, S, V, F, G, Q, W) dispara UN evento del autómata, igual que su botón.
     e.on(ACCIONES.CONTROL, ({ id }) => {
       // Con la consola de reparación abierta, la C es un símbolo de la palabra (no «Meter bloque»).
       if (id === 'meter' && hud().consolaAbierta) return;
@@ -362,8 +409,22 @@ export class Planta extends Phaser.Scene {
       if (!this.celda.terminado && !this.scene.get('HUDGeneral')?.enCuenta) inspector().alternar?.();
     });
     e.on(ACCIONES.PANTALLA_COMPLETA, () => alternarPantallaCompleta());
+    // Fase 2 (guía 5.6): M abre o cierra el panel de Markov (no pausa) y E exporta el Event Log.
+    e.on(ACCIONES.PANEL_MARKOV, () => {
+      const panel = this.scene.get('PanelMarkov');
+      if (panel.abierto) return panel.cerrar();
+      this.abrirPanelMarkov();
+    });
+    e.on(ACCIONES.LISTA_LOG, () => {
+      // Sección 5.7.5: lista de los últimos eventos del log (decisión F2-6).
+      this.scene.get('HUDGeneral')?.alternarListaLog?.();
+    });
+    e.on(ACCIONES.EXPORTAR_LOG, () => {
+      // Sección 5.7.6: menú CSV / XES / «Solo casos cerrados» (la descarga la cuenta HUDGeneral.exportarLog).
+      this.scene.get('HUDGeneral')?.alternarMenuExportar?.();
+    });
     e.on(ACCIONES.SILENCIO, () => {
-      // M o el botón del altavoz. Al volver a activar el sonido suena un clic para confirmarlo.
+      // N o el botón del altavoz. Al volver a activar el sonido suena un clic para confirmarlo.
       if (!this.sonidos.alternarSilencio()) this.sonidos.clic();
     });
     e.on(ACCIONES.RED_PETRI, () => {
@@ -372,12 +433,20 @@ export class Planta extends Phaser.Scene {
       if (h.consolaAbierta) return;
       this.vistaRed.alternar();
     });
+    e.on(ACCIONES.MAPA_CALOR, () => {
+      // Con la consola de reparación abierta, H es una letra de la palabra (H C T C R): no abre el mapa.
+      if (hud().consolaAbierta) return;
+      this.mapaCalor.alternar();
+    });
     e.on(ACCIONES.CERRAR, () => {
       // Esc cierra primero la ayuda, luego el menú de pausa y por último los paneles.
       const ayuda = this.scene.get('Ayuda');
       const menu = this.scene.get('MenuPausa');
       if (ayuda.scene.isActive()) return ayuda.cerrar();
       if (menu.scene.isActive()) return menu.cerrar();
+      if (this.scene.get('PanelMarkov').abierto) return this.scene.get('PanelMarkov').cerrar();
+      if (this.scene.get('HUDGeneral')?.menuExportarAbierto) return this.scene.get('HUDGeneral').alternarMenuExportar();
+      if (this.scene.get('HUDGeneral')?.listaLogAbierta) return this.scene.get('HUDGeneral').alternarListaLog();
       if (inspector().cerrarFicha?.()) return; // Esc con la ficha de un logro abierta: cierra solo la ficha
       hud().cerrar?.();
       inspector().cerrar?.();
@@ -407,10 +476,16 @@ export class Planta extends Phaser.Scene {
     });
 
     // Clic o toque: abre el HUD de la máquina bajo el puntero.
-    e.on(ACCIONES.SELECCIONAR, ({ x, y }) => {
+    e.on(ACCIONES.SELECCIONAR, ({ x, y, derecho }) => {
       if (this._bajoPanel(x, y)) return;
       const mundo = this.cameras.main.getWorldPoint(x * RES, y * RES);
       const m = this._entidadEn(mundo.x, mundo.y);
+      // Fase 2: clic derecho sobre una CNC abre el panel de Markov con la cadena de su herramienta.
+      if (derecho) {
+        if (m?.id.startsWith('CNC')) this.abrirPanelMarkov(m.id);
+        return;
+      }
+      if (m) this.scene.get('PanelMarkov').cerrar?.(); // el panel de la máquina ocuparía el mismo sitio
       if (!m) this.etiquetas.tocar(mundo.x, mundo.y); // toque sobre un lugar: muestra su etiqueta unos segundos
       else this.scene.get('HUDGeneral')?.explicar?.(DESCRIPCION_MAQUINA[m.id]); // toque sobre una máquina: su frase unos segundos
       if (m) this.sonidos.clic();
@@ -443,6 +518,16 @@ export class Planta extends Phaser.Scene {
    * abre el panel de la CNC con la consola H C T C R.
    * @returns {object|null} resultado de ejecutar el verbo, o null si ahora no se aceptan controles.
    */
+  /** Abre el panel de Markov (Fase 2), opcionalmente en la cadena de una CNC. No pausa la simulación. */
+  abrirPanelMarkov(cnc) {
+    const panel = this.scene.get('PanelMarkov');
+    if (!this.celda.herramientas) return;
+    if (panel.abierto) return cnc ? panel.elegirCNC(cnc) : undefined;
+    if (this.celda.terminado || this.scene.get('HUDGeneral')?.enCuenta || this.scene.get('Inspector').abierto) return;
+    this.scene.get('HUDMaquina').cerrar?.();
+    this.scene.launch('PanelMarkov', cnc ? { cnc } : {});
+  }
+
   pulsarControl(id, contexto = {}) {
     if (!this.juegoActivo()) return null;
     const r = ejecutar(this.celda, id, contexto);
@@ -477,6 +562,6 @@ export class Planta extends Phaser.Scene {
 
   /** Verdadero si el punto cae sobre un panel superpuesto abierto (el clic no llega a la planta). */
   _bajoPanel(x, y) {
-    return ['Ayuda', 'MenuPausa', 'HUDMaquina', 'Inspector', 'HUDGeneral', 'Tutorial', 'GameOver', 'Resultados'].some((c) => this.scene.get(c)?.contiene?.(x, y));
+    return ['Ayuda', 'MenuPausa', 'HUDMaquina', 'Inspector', 'HUDGeneral', 'PanelMarkov', 'Tutorial', 'GameOver', 'Resultados'].some((c) => this.scene.get(c)?.contiene?.(x, y));
   }
 }

@@ -85,13 +85,14 @@ export class Tutorial extends Phaser.Scene {
       return { x: q.x, y: q.y - 4 };
     }
     if (o.tipo === 'barra') return this.scene.get('HUDGeneral').posicionControl?.(o.clave) ?? null; // botón de la barra de control
+    if (o.tipo === 'hud') return this.scene.get('HUDGeneral').posicionBoton?.(o.clave) ?? null; // Fase 2: «Markov» o «Log»
     return null;
   }
 
   update(tiempo) {
     if (!this.activo) return;
     const hud = this.scene.get('HUDMaquina');
-    const ctx = { hud: hud.abierto ? hud.maquinaId : null };
+    const ctx = { hud: hud.abierto ? hud.maquinaId : null, panelMarkov: !!this.scene.get('PanelMarkov')?.abierto, exportado: this.planta.exportaciones ?? 0 };
     this.guia.avanzar(this.celda, ctx, tiempo);
     const paso = this.guia.paso;
     const n = PASOS.indexOf(paso) + 1;

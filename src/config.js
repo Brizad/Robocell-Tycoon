@@ -19,11 +19,41 @@ export const PLANTA = { columnas: 12, filas: 10 };
 // Vértice superior de la celda (0, 0) en pantalla. La planta queda centrada en x = 480.
 export const ORIGEN = { x: 448, y: 90 };
 
-// Velocidades de simulación permitidas (teclas 1, 2 y 4 y botones x1, x2 y x4).
-export const VELOCIDADES = [1, 2, 4];
+// Velocidades de simulación permitidas (teclas 1, 2, 4 y 8 y botones x1, x2, x4 y x8). La x8 es de la Fase 2 (guía 5.6).
+export const VELOCIDADES = [1, 2, 4, 8];
 
 // Semilla del generador pseudoaleatorio (docs/GDD.md, sección 6).
 export const SEMILLA = 2026;
+
+// ---- Fase 2: Cadenas de Markov y Event Log (docs/modelo/markov.md, docs/log.md y GDD, sección 19) ----
+// Paso k de la cadena: 1 paso = 1 ciclo de fresado de 10 s de simulación (ficha D.2). En ms, como pide la guía (5.6).
+export const PASO_K_MS = 10000;
+// Semilla de las cadenas de Markov (la misma del juego, GDD sección 6).
+export const SEMILLA_MARKOV = 2026;
+// Fecha base de las marcas de tiempo del Event Log: marca = FECHA_BASE_LOG + tiempo de simulación (nunca la hora del computador).
+export const FECHA_BASE_LOG = '2026-01-01T06:00:00Z';
+// Aviso amarillo del indicador de Markov: P(Ruptura en PASOS_AVISO pasos) ≥ UMBRAL_AVISO (decisión F2-8).
+export const UMBRAL_AVISO = 0.5;
+export const PASOS_AVISO = 3;
+// Repuestos de herramienta al empezar cada turno (lugar Repuestos de red_repuestos.json, decisión F2-A7).
+export const REPUESTOS_INICIALES = 2;
+// Puntaje de la Fase 2 (GDD 19.4). El −10 no puede ocurrir mientras el cambio solo se habilite en Alerta_Vibracion (F2-A4).
+export const PUNTOS_FASE2 = {
+  preventivo: 30,
+  preventivoInnecesario: -10,
+  repuesto: -20,
+  emergencia: -40,
+  dimensionado: 25, // fin del turno sin reparaciones de emergencia y con 1 repuesto o menos sin usar (decisión F2-A21)
+};
+// Colores de la herramienta (docs/arte.md 13.1): verde y amarillo de la paleta y los dos colores nuevos 15 y 16.
+export const COLORES_HERRAMIENTA = {
+  Nueva: 0x2e9e5b,
+  Desgaste_Medio: 0xe0b21b,
+  Alerta_Vibracion: 0xd9621a,
+  Ruptura: 0xc03ba0,
+};
+// Tiempos de la telemetría (decisión F2-2): inspección y despacho, en s de simulación.
+export const TIEMPOS_LOG = { inspeccionar: 3, despachar: 2 };
 
 // Paleta de 14 colores (docs/arte.md, sección 2). No se añaden colores fuera de esta tabla.
 export const COLORES = {
@@ -92,6 +122,13 @@ export const TURNOS = [
   { duracion: 180, meta: 8, probFalla: 0.15, intervaloPedidos: 20 },
   { duracion: 180, meta: 8, probFalla: 0.2, intervaloPedidos: 18, plazoEntrega: 20, parejas: 4 },
 ];
+
+// Fase 2 (decisión F2-5): la cadena de la herramienta REEMPLAZA a probFalla. TURNOS no cambia (lo fija una prueba de la Fase 1);
+// estos son los turnos que usa el juego con la cadena, rebalanceados con `node scripts/balance.mjs 20 --markov`
+// (docs/datos/balance_fase2.json). La cadena rompe el 6,45 % de los fresados a largo plazo (pi_Ruptura), menos que el 10–20 %
+// de la Fase 1, y el turno 3 quedaba fácil (jugador «bueno» 19/20). Con meta 9 en el turno 3 vuelve al 13/20 de la Fase 1;
+// los turnos 1 y 2 quedan como estaban (20/20 y 20/20 frente a 20/20 y 19/20).
+export const TURNOS_FASE2 = TURNOS.map((t, i) => ({ ...t, probFalla: 0, markov: true, ...(i === 2 ? { meta: 9 } : {}) }));
 
 // Turno 0 (tutorial, docs/GDD.md sección 18.5): sin límite de tiempo, sin meta, sin fallas y con pedidos que no vencen.
 export const TURNO_0 = { duracion: 1e9, meta: 1e9, probFalla: 0, intervaloPedidos: 25, pedidosVencen: false };

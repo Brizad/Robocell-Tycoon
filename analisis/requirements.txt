@@ -1,0 +1,8 @@
+# Entorno de análisis de la Fase 2 (Python 3.12). Crear con:
+#   python -m venv analisis/.venv
+#   analisis/.venv/Scripts/python -m pip install -r analisis/requirements.txt
+numpy==2.5.5
+scipy==1.18.1
+pandas==3.1.2
+matplotlib==3.11.2
+pm4py==2.7.23.16

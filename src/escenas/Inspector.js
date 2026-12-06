@@ -78,6 +78,7 @@ export class Inspector extends Phaser.Scene {
 
   abrir() {
     const planta = this.scene.get('Planta');
+    this.scene.get('PanelMarkov')?.cerrar?.(); // Fase 2: el Inspector ocupa toda la pantalla; el panel de Markov no queda encima
     this.celda = planta.celda;
     this.reloj = this.celda.reloj;
     this._pausaPrevia = this.reloj.enPausa;

@@ -1,0 +1,19 @@
+{
+ "lista": [
+  "PZA-0001 Fresar          CNC_1     Nueva    06:00:06→06:00:16",
+  "PZA-0002 Cargar_CNC      Brazo     Nueva    06:00:07→06:00:10",
+  "PZA-0002 Fresar          CNC_2     Nueva    06:00:12→06:00:22",
+  "PZA-0001 Descargar_CNC   Brazo     Nueva    06:00:16→06:00:19",
+  "PZA-0001 Inspeccionar    Inspector Nueva    06:00:19→06:00:22",
+  "PZA-0003 Cargar_CNC      Brazo     Nueva    06:00:20→06:00:23",
+  "PZA-0001 Despachar       Inspector Nueva    06:00:22→06:00:24",
+  "PZA-0002 Descargar_CNC   Brazo     Nueva    06:00:27→06:00:30",
+  "PZA-0002 Inspeccionar    Inspector Nueva    06:00:30→06:00:33",
+  "PZA-0002 Despachar       Inspector Nueva    06:00:33→06:00:35"
+ ],
+ "trazasCSV": [
+  "PZA-0001: Cargar_CNC → Fresar → Descargar_CNC → Inspeccionar → Despachar",
+  "PZA-0002: Cargar_CNC → Fresar → Descargar_CNC → Inspeccionar → Despachar",
+  "PZA-0003: Cargar_CNC"
+ ]
+}

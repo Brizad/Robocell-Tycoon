@@ -7,9 +7,9 @@ export const BOTON_TACTIL = 44; // mínimo táctil
 
 export const ZONAS = {
   reloj: { x: 8, y: 8, ancho: 116, alto: 40 },
-  puntaje: { x: 394, y: 8, ancho: 236, alto: 40 }, // puntaje y barra de objetivo (piezas, progreso y tiempo)
+  puntaje: { x: 438, y: 8, ancho: 192, alto: 40 }, // puntaje y barra de objetivo (piezas, progreso y tiempo); Fase 2: deja sitio a x8
   radar: { x: 770, y: 8, ancho: 182, alto: 40 },
-  fichas: { x: 8, y: 450, ancho: 412, alto: 82 },
+  fichas: { x: 8, y: 450, ancho: 352, alto: 82 }, // Fase 2: 10 lugares de 34 px; a su derecha, los botones Markov y Log
   alertas: { x: 540, y: 450, ancho: 412, alto: 82 },
   tarjetas: { x: 300, y: 52, ancho: 366, alto: 34 }, // 3 tarjetas de 118 px
 };
@@ -23,12 +23,16 @@ export const BOTONES = {
   vel1: boton(258, 4),
   vel2: boton(302, 4),
   vel4: boton(346, 4),
+  vel8: boton(390, 4), // Fase 2 (guía 5.6)
   pausa: boton(634, 4),
   inspector: boton(678, 4),
   red: boton(722, 4),
   despachoAGV1: boton(424, 450, 54, 44),
   despachoAGV2: boton(482, 450, 54, 44),
   controlador: boton(424, 496, 112, 44),
+  // Fase 2 (guía 5.6, docs/arte.md 13.3): panel de Markov (M) y exportar el Event Log (E), entre las fichas y los AGV.
+  markov: boton(364, 450, 56, 44),
+  log: boton(364, 496, 56, 44),
   // Barra de control fija (docs/GDD.md, sección 18.20), en y 400–446, justo encima de las fichas y las alertas:
   // el brazo a la izquierda (7 botones), las dos CNC a la derecha y los AGV en el centro de abajo (los 3 de arriba).
   // En el hueco del medio (x 428–596) se sigue viendo la punta de la planta con la base del AGV 2.
@@ -39,17 +43,26 @@ export const BOTONES = {
   sacar: boton(248, 400, 56, 46),
   cerrar: boton(308, 400, 56, 46),
   volver: boton(368, 400, 56, 46),
-  fresar1: boton(600, 400, 174, 46),
-  fresar2: boton(778, 400, 174, 46),
+  // Fase 2 (guía 5.7.2): cada «Fresar» cede 50 px al botón del cambio preventivo de su herramienta (teclas Y y U).
+  fresar1: boton(600, 400, 124, 46),
+  herr1: boton(728, 400, 46, 46),
+  fresar2: boton(778, 400, 124, 46),
+  herr2: boton(906, 400, 46, 46),
 };
 
 // Botón de la barra de control de cada verbo (ids de src/sed/controles.js).
 export const BOTON_DE_VERBO = {
   ir1: 'ir1', ir2: 'ir2', abrir: 'abrir', meter: 'meter', sacar: 'sacar', cerrar: 'cerrar', volver: 'volver',
-  fresar1: 'fresar1', fresar2: 'fresar2', agv1: 'despachoAGV1', agv2: 'despachoAGV2',
+  fresar1: 'fresar1', fresar2: 'fresar2', agv1: 'despachoAGV1', agv2: 'despachoAGV2', herr1: 'herr1', herr2: 'herr2',
 };
 
 // Panel de la máquina seleccionada (HUDMaquina): a la izquierda o a la derecha, de y = 56 a y = 396. No tapa la barra de control.
+// Lista de los últimos 10 eventos del log (tecla L, decisión F2-6), a la derecha, bajo el aviso de logro.
+export const LISTA_LOG = { x: 560, y: 112, ancho: 392, alto: 196 }; // bajo el aviso de logro (y 50–107)
+// Menú «Exportar Event Log» (tecla E, guía 5.7.6): encima del botón Log, sin tapar la barra de control (y 400). La fila de abajo
+// abre la lista de los últimos eventos, que en un celular no tiene tecla L (guía 5.10 d; decisión F2-A28).
+export const MENU_EXPORTAR = { x: 364, y: 236, ancho: 236, alto: 160 };
+
 export const PANEL_MAQUINA = { y: 56, alto: 340, ancho: 460, xIzquierda: 8, xDerecha: 492 };
 
 // Inspector a pantalla completa (docs/GDD.md, sección 18.21): pestaña «Matrices» en 2 zonas sin solapes.
