@@ -2,6 +2,17 @@
 // El navegador solo deja sonar tras un gesto del jugador: el contexto se crea (o se reanuda) al primer sonido.
 // Sin Phaser. Si el navegador no tiene Web Audio, todos los métodos no hacen nada.
 
+// Música (sección 19.15): tempo normal y de los últimos 30 s, y los 4 acordes del loop (bajo y notas del arpegio, en Hz).
+export const TEMPO = 116;
+export const TEMPO_RAPIDO = 150;
+const ACORDES = [
+  { bajo: 110.0, notas: [440.0, 523.25, 659.25] }, // La menor
+  { bajo: 87.31, notas: [349.23, 440.0, 523.25] }, // Fa
+  { bajo: 130.81, notas: [392.0, 523.25, 659.25] }, // Do
+  { bajo: 98.0, notas: [392.0, 493.88, 587.33] }, // Sol
+];
+const ARPEGIO = [0, null, 1, 2, null, 1, 2, 1]; // índice de la nota del acorde en cada corchea (null: silencio)
+
 export class Sonidos {
   constructor() {
     this.ctx = null;
@@ -54,6 +65,7 @@ export class Sonidos {
     if (this.silenciado) {
       this.zumbido(false);
       this.ambiente(false);
+      this.musica(false);
     }
     return this.silenciado;
   }
@@ -200,6 +212,52 @@ export class Sonidos {
     osc.start();
     osc2.start();
     this._zumbido = { osc, osc2, ganancia, ctx };
+  }
+
+  /** Voz de Rocío: un «blip» suave por cada letra que aparece en el cuadro de diálogo. */
+  voz() {
+    if (!this._libre('voz', 55)) return;
+    this._tono({ frecuencia: 560, fin: 640, duracion: 0.04, tipo: 'sine', volumen: 0.3 });
+  }
+
+  /** Estrella del resultado (i = 0, 1, 2): cada una un poco más aguda. */
+  estrella(i = 0) {
+    const f = [784, 988, 1175][Math.max(0, Math.min(2, i))];
+    this._tono({ frecuencia: f, duracion: 0.2, tipo: 'triangle', volumen: 0.8 });
+    this._tono({ frecuencia: f * 2, duracion: 0.12, tipo: 'sine', volumen: 0.3, retraso: 0.04 });
+  }
+
+  /**
+   * Música de fondo (docs/GDD.md, sección 19.15): un loop retro sencillo de 4 compases (La m, Fa, Do, Sol) con bajo y arpegio,
+   * sintetizado con osciladores. Se llama en cada cuadro: programa las notas de los próximos 0,15 s (si la pestaña se oculta,
+   * los cuadros paran y la música también). `rapida` = últimos 30 s (más tempo). Se calla con activo = false o en silencio (N).
+   */
+  musica(activo, rapida = false) {
+    if (!activo || this.silenciado) {
+      this._musica = null;
+      return;
+    }
+    const ctx = this._contexto();
+    if (!ctx) return;
+    const ahora = ctx.currentTime;
+    if (!this._musica || this._musica.siguiente < ahora - 0.1) this._musica = { siguiente: ahora + 0.05, paso: this._musica?.paso ?? 0 };
+    const m = this._musica;
+    m.rapida = rapida;
+    const corchea = 60 / (rapida ? TEMPO_RAPIDO : TEMPO) / 2;
+    while (m.siguiente < ahora + 0.15) {
+      this._notaMusica(m.paso, m.siguiente - ahora, corchea);
+      m.paso = (m.paso + 1) % (ACORDES.length * 8);
+      m.siguiente += corchea;
+    }
+  }
+
+  /** Una corchea del loop: bajo en los tiempos fuertes y arpegio suave en algunas corcheas. */
+  _notaMusica(paso, retraso, corchea) {
+    const acorde = ACORDES[Math.floor(paso / 8)];
+    const k = paso % 8;
+    if (k % 2 === 0) this._tono({ frecuencia: acorde.bajo, duracion: corchea * 1.6, tipo: 'triangle', volumen: 0.32, retraso });
+    const nota = ARPEGIO[k];
+    if (nota !== null) this._tono({ frecuencia: acorde.notas[nota], duracion: corchea * 0.8, tipo: 'square', volumen: 0.07, retraso });
   }
 
   /** Deadlock: caída grave y larga. */

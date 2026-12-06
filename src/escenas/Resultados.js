@@ -3,12 +3,16 @@
 // turno 3, la pantalla de victoria de la partida. Es una escena superpuesta: la simulación ya está detenida.
 // Fase 2 (guía 5.7.7): columna derecha con los casos cerrados, el tiempo medio de ciclo, las frecuencias de cada estado de la
 // herramienta frente a π y botones para exportar el log; los 10 logros (L7 a L10 incluidos).
+// Vida de videojuego (sección 19.15): las estrellas entran una por una con sonido; al ganar, confeti y la Ing. Rocío feliz
+// felicita; al perder, Rocío preocupada da un consejo según lo que más falló. Tras ganar el turno 3, «Ver el final» abre la
+// pantalla final. Esc salta las animaciones.
 
 import { COLORES, TEXTO_HEX, ANCHO, TURNOS, COLORES_HERRAMIENTA } from '../config.js';
 import { LOGROS_TODOS as LOGROS } from '../sed/logros.js';
 import { Partida } from '../sed/partida.js';
 import { camaraLogica } from './camara.js';
-import { fraseJefe, estrellas } from '../textos.js';
+import { estrellas, felicitacion, consejoDerrota } from '../textos.js';
+import { retrato, globo, confeti } from './personaje.js';
 import { resaltable } from './resaltar.js';
 import { fichaLogro } from './ventanas.js';
 import { datosJugador } from '../guardado.js';
@@ -26,7 +30,9 @@ export class Resultados extends Phaser.Scene {
     camaraLogica(this);
     // Guía 5.8: transición de barrido (wipe) de izquierda a derecha al abrir Resultados.
     const cortina = this.add.rectangle(0, 0, ANCHO, 540, COLORES.panel).setOrigin(0).setDepth(1000);
+    this.cortina = cortina;
     this.tweens.add({ targets: cortina, x: ANCHO, duration: 450, ease: 'Cubic.easeInOut', onComplete: () => cortina.destroy() });
+    this.sonidos = this.registry.get('sonidos');
     const planta = this.scene.get('Planta');
     this.planta = planta;
     this.abierto = true;
@@ -57,8 +63,9 @@ export class Resultados extends Phaser.Scene {
           ? `Turno ${partida.turno + 1} perdido`
           : `Turno ${partida.turno + 1} perdido: se acabó el tiempo`;
     texto(20, 14, titulo, { fontSize: '24px', fontStyle: 'bold', color: victoria ? TEXTO_HEX.operacion : TEXTO_HEX.fallo });
-    // Estrellas del turno (1 a 3 según las piezas sobre la meta): entran una por una con un rebote.
+    // Estrellas del turno (1 a 3 según las piezas sobre la meta): entran una por una con un rebote y un sonido.
     const n = estrellas(r);
+    this.estrellasG = [];
     for (let i = 0; i < 3; i++) {
       const g = this.add.graphics({ x: x0 + IZQ - 130 + i * 44, y: y0 + 34 });
       const puntos = [];
@@ -73,12 +80,15 @@ export class Resultados extends Phaser.Scene {
       g.strokePoints(puntos, true);
       if (i < n) {
         g.setScale(0);
-        this.tweens.add({ targets: g, scale: 1, delay: 350 + i * 260, duration: 380, ease: 'Back.easeOut' });
+        this.estrellasG.push(g);
+        this.tweens.add({ targets: g, scale: 1, delay: 450 + i * 380, duration: 380, ease: 'Back.easeOut', onStart: () => this.sonidos?.estrella(i) });
       }
     }
-    // Frase corta del jefe de planta y, debajo, el resumen de la meta.
-    texto(20, 44, `«${fraseJefe(r)}»`, { fontSize: '15px', fontStyle: 'bold', color: TEXTO_HEX.espera });
-    texto(20, 66, victoria ? `Meta cumplida: ${r.piezas} de ${r.meta} piezas en ${Math.round(r.tiempo)} s.` : `Meta: ${r.piezas} de ${r.meta} piezas en ${Math.round(r.tiempo)} s.`, { fontSize: '11px', color: '#8794a3' });
+    // Resumen de la meta; la frase la dice la Ing. Rocío (arriba a la derecha).
+    texto(20, 50, victoria ? `Meta cumplida: ${r.piezas} de ${r.meta} piezas en ${Math.round(r.tiempo)} s.` : `Meta: ${r.piezas} de ${r.meta} piezas en ${Math.round(r.tiempo)} s.`, { fontSize: '13px', color: '#8794a3' });
+    this._rocio(r, victoria, final, x0, y0);
+    if (victoria) this.time.delayedCall(350, () => { this.confeti = confeti(this, { cantidad: final ? 90 : 60 }); });
+    this.input.keyboard?.on('keydown-ESC', () => this._saltarAnimaciones());
 
     const filas = [
       ['Piezas descargadas', `${r.piezas} / ${r.meta}`],
@@ -127,7 +137,7 @@ export class Resultados extends Phaser.Scene {
       this.add.text(x0 + x + ancho / 2, y0 + 463, etiqueta, { fontFamily: 'Arial', fontSize: '14px', fontStyle: 'bold', color: TEXTO_HEX.texto }).setOrigin(0.5);
       rect.on('pointerup', accion);
     };
-    if (final) boton(20, 270, 'Jugar de nuevo', COLORES.operacion, () => this._reiniciar(true));
+    if (final) boton(20, 270, '¡Ver el final!', COLORES.operacion, () => this._final(r));
     else if (victoria) boton(20, 270, `Siguiente turno (${partida.turno + 2} de ${TURNOS.length})`, COLORES.operacion, () => {
       partida.siguienteTurno();
       this._reiniciar(false);
@@ -189,6 +199,39 @@ export class Resultados extends Phaser.Scene {
       this.add.text(bx + 69, y0 + 406, etiqueta, { fontFamily: 'Arial', fontSize: '13px', fontStyle: 'bold', color: TEXTO_HEX.texto }).setOrigin(0.5);
       rect.on('pointerup', () => { this.ultimaExportacion = hud?.exportarLog(formato); });
     });
+  }
+
+  /** Rocío arriba a la derecha (sobre la columna de la Fase 2): feliz si se ganó, preocupada con un consejo si se perdió. */
+  _rocio(r, victoria, final, x0, y0) {
+    const rupturas = this.planta.celda.herramientas?.contadores?.rupturas ?? 0;
+    const frase = victoria ? felicitacion(r, this.planta.jugador, final) : consejoDerrota(r, rupturas).texto;
+    this.fraseRocio = frase;
+    const X = x0 + IZQ + 14;
+    const foto = retrato(this, X, y0 + 10, 64, victoria ? 'feliz' : 'preocupada');
+    const g = globo(this, X + foto.ancho + 12, y0 + 10, PANEL.ancho - IZQ - 14 - foto.ancho - 12 - 12, 64, { borde: victoria ? COLORES.operacion : COLORES.espera, tamano: 12 });
+    g.texto.setText(frase);
+    this.rocio = this.add.container(0, 0, [foto, g]);
+    this.rocio.setAlpha(0).setY(-12);
+    this.tweens.add({ targets: this.rocio, alpha: 1, y: 0, delay: 500, duration: 350, ease: 'Back.easeOut' });
+  }
+
+  /** Esc: todo queda en su sitio de inmediato (cortina, estrellas, Rocío y confeti). */
+  _saltarAnimaciones() {
+    for (const o of [this.cortina, ...(this.estrellasG ?? []), this.rocio]) if (o) this.tweens.killTweensOf(o);
+    this.cortina?.destroy();
+    for (const g of this.estrellasG ?? []) g.setScale(1);
+    this.rocio?.setAlpha(1).setY(0);
+    this.confeti?.destroy();
+    this.confeti = null;
+  }
+
+  /** Tras ganar el turno 3: pantalla final «¡Turno completo!» con los créditos (la planta se cierra). */
+  _final(r) {
+    if (!this.abierto) return;
+    this.abierto = false;
+    const datos = { puntaje: r.puntaje, jugador: this.planta.jugador };
+    this.cameras.main.fadeOut(300, 22, 27, 34);
+    this.cameras.main.once('camerafadeoutcomplete', () => this.planta.scene.start('Final', datos));
   }
 
   /** Bloquea todos los clics de abajo mientras la pantalla está abierta. */

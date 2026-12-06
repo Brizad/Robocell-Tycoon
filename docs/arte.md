@@ -308,7 +308,7 @@ La velocidad del recorrido se ajusta para que dure exactamente 4 s de simulació
   34 × 9 px con borde claro y su nombre a la derecha. Arcos con flecha de 1,5 px. Colores de las barras (y de sus arcos): negra
   (no habilitada), verde `#2e9e5b` (habilitada), naranja `#f08a24` (conflicto) y roja `#d64545` (bloqueada en deadlock).
   Posiciones: t1a, t1b y t1c apiladas junto a S1; t2a, t2b y t2c, junto a S2; tr_ir y tr_volver, encima del brazo.
-- **Tutorial Turno 0:** caja de mensaje arriba a la izquierda (410 × 70 px) con "TURNO 0 · PASO n DE 17", una flecha amarilla que rebota
+- **Tutorial Turno 0:** caja de mensaje arriba a la izquierda (410 × 70 px) con "ING. ROCÍO TE GUÍA · TURNO 0 · PASO n DE N", una flecha amarilla que rebota
   (tween) sobre el objetivo y, en el último paso, los botones "Reintentar el final" y "Empezar el turno 1".
 
 ## 13. Fase 2: estados de la herramienta y panel de Markov
@@ -404,3 +404,32 @@ Reglas de las barras: barras de 2 px de separación, extremos redondeados de 4 p
 
 La hoja `hoja-arte-fase2.html` con todo lo anterior dibujado (guía 5.4, punto 2) y sus capturas quedan pendientes para cuando se
 programen las entidades (5.7.2 y 5.7.3); en esta etapa solo se fijó el diseño.
+
+## 14. Vida de videojuego: imágenes, Ing. Rocío y pantallas (GDD, sección 19.15)
+
+**Imágenes de título y personaje generadas con IA** por el equipo, en estilo caricatura retro (contorno oscuro grueso, colores
+planos, fondo azul noche `#10141e`). Son las únicas imágenes del juego y **no** siguen la paleta de 14 colores: son ilustraciones de
+las pantallas fuera de la partida. La partida sigue dibujada en código con la paleta de la sección 2.
+
+| Recurso | Archivo | Tamaño | Dónde se usa |
+|---|---|---|---|
+| Fábrica isométrica | `public/img/fondo_inicio.webp` (158 KB) | 1920 × 1081 (se muestra a 960 × 540) | Portada y menú del título, historia y pantalla final |
+| Ing. Rocío feliz | `public/img/rocio_feliz.webp` (52 KB) | 768 × 702 | Historia, misiones, Rocío en la partida, resultados, créditos y final |
+| Ing. Rocío preocupada | `public/img/rocio_preocupada.webp` (51 KB) | 768 × 702 | Ídem, cuando la frase es de alerta |
+
+- **Retrato de Rocío** (`retrato` en `src/escenas/personaje.js`): la imagen con su proporción (ancho = 1,094 × alto) sobre un
+  rectángulo redondeado de 8 px del mismo azul noche, con un borde dorado `#d4af37`. Las dos caras están una encima de otra y
+  cambian con un fundido de 180 ms. Tamaños: 330 px (historia), 230 px (final), 170 px (créditos), 116 px (misión), 72 px (partida) y
+  64 px (resultados). Sin imagen: casco amarillo, cara clara, ojos y una boca que sonríe o se preocupa, y el overol azul.
+- **Logo** (`textoCaricatura`): «ROBOCELL» a 66 px y «TYCOON» a 40 px, Arial Black; contorno `#1a1006` de tamaño/5, relleno en
+  degradado vertical (`#ffe14d` a `#ff8a1f`; TYCOON `#ffc04d` a `#ff6a00`), sombra negra corrida y detrás una copia borrosa naranja
+  (`#ff9800`) cuya opacidad late de 0,45 a 0,9 (brillo). Entra cayendo con rebote y flota ±6 px. En el menú queda a la mitad.
+- **Portada**: zoom lento de la imagen (1 → 1,06 en 16 s), 24 chispas (amarillo y naranja, mezcla aditiva) en la punta de los
+  husillos y 12 luces que parpadean (naranja de las balizas, rojo de los botones y amarillo de los faros). «Presiona cualquier
+  tecla» en blanco y amarillo, sobre una franja negra al 55 %, parpadeando cada 650 ms.
+- **Menú del título**: la imagen al 38 % (velo negro al 62 %) y paneles `#0d1117` al 82–86 % detrás de cada columna.
+- **Cuadro de diálogo** (historia): 530 × 168 px, `#161b22` al 95 %, borde dorado de 3 px y una pestaña dorada con «Ing. Rocío»; texto
+  de 21 px en negrita y un ▼ que late cuando la frase está completa.
+- **Globo** (partida y resultados): caja redondeada `#161b22` con borde amarillo (o verde al ganar) y una punta hacia Rocío.
+- **Confeti**: rectángulos de 5–9 × 8–14 px con los colores de la paleta, que caen girando (siempre con la misma semilla).
+- **Estrellas de los resultados**: entran una por una (cada 380 ms) con rebote y un tono más agudo cada una.

@@ -14,7 +14,7 @@ const EDGE = ['C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C
 const edge = spawn(EDGE, ['--headless=new', `--remote-debugging-port=${P}`, '--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--window-size=960,540', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', `--user-data-dir=${fs.mkdtempSync(path.join(os.tmpdir(), 'sol-'))}`, 'about:blank'], { stdio: 'ignore' });
 const sl = (ms) => new Promise((r) => setTimeout(r, ms));
 await sl(3000);
-setTimeout(() => { console.log('TIEMPO AGOTADO'); edge.kill(); process.exit(2); }, 600000);
+setTimeout(() => { console.log('TIEMPO AGOTADO'); edge.kill(); process.exit(2); }, 1500000);
 const t = (await (await fetch(`http://127.0.0.1:${P}/json`)).json()).find((x) => x.type === 'page');
 const ws = new WebSocket(t.webSocketDebuggerUrl);
 await new Promise((r) => (ws.onopen = r));
@@ -40,7 +40,7 @@ const tamano = async (ancho, alto, movil = false) => {
   await send('Emulation.setTouchEmulationEnabled', { enabled: movil, maxTouchPoints: movil ? 5 : 0 });
   await sl(600); await cuadros(4);
 };
-const abrir = async (url) => { await send('Page.navigate', { url: `http://localhost:${web}/${url}` }); for (let i = 0; i < 40; i++) { await sl(800); if (await ev(`!!(window.juego&&${J}('Titulo')?.scene.isActive())`)) break; } await sl(800); };
+const abrir = async (url) => { await ev('window.__vieja = true'); await send('Page.navigate', { url: `http://localhost:${web}/${url}` }); for (let i = 0; i < 40; i++) { await sl(800); if (await ev(`!window.__vieja && !!(window.juego&&${J}('Titulo')?.scene.isActive())`)) break; } await sl(800); }; // __vieja: no confundir el título de la página anterior
 const correr = async (s) => { await ev(`(()=>{const P=${J}('Planta');const c=P.celda;if(c.deadlock||c.terminado)return;P.reloj.reanudar();for(let i=0;i<${Math.round(s * 10) + 1}&&!c.deadlock&&!c.terminado;i++){P.reloj.avanzar(0.1);}if(!c.deadlock&&!c.terminado)P.reloj.pausar();})()`); await cuadros(3); };
 
 // Medición: textos visibles de las escenas activas (en píxeles lógicos). Fuera = se sale de 960 x 540.
@@ -61,7 +61,7 @@ const MEDIR = `(() => {
     const ventanas = s.children.list.filter((c) => c.list && c.visible && c.depth >= 10 && c.list.some((o) => o.type === 'Rectangle' && o.width >= 960 && o.height >= 540));
     const raiz = ventanas.length ? [ventanas.sort((a, b) => b.depth - a.depth)[0]] : s.children.list;
     const textos = [];
-    const recorrer = (lista) => lista.forEach((o) => { if (o.list) recorrer(o.list); else if (o.type === 'Text' && o.text && o.text.trim() && visibleEn(o)) textos.push(o); });
+    const recorrer = (lista) => lista.forEach((o) => { if (o.list) recorrer(o.list); else if (o.type === 'Text' && o.text && o.text.trim() && o.name !== 'halo' && visibleEn(o)) textos.push(o); }); // halo: brillo del logo (sección 19.15)
     recorrer(raiz);
     const cajas = textos.map((o) => { const b = o.getBounds(); return { t: o.text.slice(0, 40).replace(/\\n/g, ' / '), x: b.x, y: b.y, w: b.width, h: b.height, a: o.angle, d: o.depth }; });
     for (const c of cajas) if (c.x < -1 || c.y < -1 || c.x + c.w > 961 || c.y + c.h > 541) fuera.push(s.sys.settings.key + ': «' + c.t + '» ' + [c.x, c.y, c.w, c.h].map(Math.round).join(','));
@@ -102,6 +102,19 @@ await ev(`${J}('Titulo').botonBorrar.emit('pointerup')`); await revisar('borrar_
 await ev(`${J}('Titulo')._modal?.cerrar()`);
 await ev(`${J}('Titulo')._controles(true)`); await revisar('titulo_controles');
 await ev(`${J}('Titulo')._controles(false)`);
+// Vida de videojuego (sección 19.15): créditos, portada, historia, tarjeta de misión, Rocío en la partida y pantalla final.
+await ev(`${J}('Titulo')._creditos(true)`); await revisar('titulo_creditos');
+await ev(`${J}('Titulo')._creditos(false)`);
+await abrir('?efectos=0'); await sl(1500); await revisar('portada');
+await ev(`${J}('Titulo')._mostrarMenu(true)`); await cuadros(3);
+await ev(`${J}('Titulo')._verHistoria()`);
+for (let i = 0; i < 40 && !(await ev(`${J}('Historia').scene.isActive() && ${J}('Historia').indice >= 0`)); i++) await sl(300);
+await ev(`${J}('Historia').avanzar()`); await revisar('historia');
+for (let k = 0; k < 4; k++) await ev(`(()=>{const h=${J}('Historia');h.avanzar();h.avanzar();})()`);
+await ev(`${J}('Historia')._fraseCompleta()`); await revisar('historia_ultima');
+await ev(`${J}('Historia').terminar()`);
+for (let i = 0; i < 40 && !(await ev(`${J}('Titulo').scene.isActive()`)); i++) await sl(300);
+await abrir('?efectos=0&intro=0');
 
 // Planta (sin tutorial).
 await ev(`${J}('Titulo')._iniciar(false)`);
@@ -110,6 +123,13 @@ await sl(3500); await ev(`${J}('Planta').reloj.pausar()`);
 // Modos de vista (GDD 19.13): la partida empieza en Modo juego; O pasa a Modo análisis. Nada encimado en los dos.
 ok('la partida empieza en Modo juego', (await ev(`${J}('Planta').modoVista`)) === 'juego');
 await revisar('planta_modo_juego');
+await ev(`${J}('HUDGeneral')._tarjetaMision()`); await sl(900); await revisar('tarjeta_mision');
+await ev(`${J}('HUDGeneral').saltarMision()`); await cuadros(2);
+await ev(`(()=>{const H=${J}('HUDGeneral');H._decirRocio(H.comentarista.evento({tipo:'markov',maquina:'CNC2',desde:'Desgaste_Medio',hacia:'Alerta_Vibracion'},H.time.now));})()`);
+await sl(500); await ev(`${J}('Planta').reloj.pausar()`);
+ok('Rocío en la partida: abajo a la izquierda, en Modo juego', await ev(`${J}('HUDGeneral').rocioJuego.caja.visible`));
+await revisar('rocio_en_juego');
+await ev(`${J}('HUDGeneral')._callarRocio()`);
 await ev(`${J}('HUDMaquina').abrir('CNC1','CNC 1')`); await revisar('panel_modo_juego');
 await ev(`${J}('HUDMaquina').cerrar()`);
 await ev(`${J}('HUDGeneral').alternarListaLog()`); await revisar('lista_log_modo_juego');
@@ -160,6 +180,9 @@ await correr(200);
 for (let i = 0; i < 30 && !(await ev(`${J}('Resultados').scene.isActive()`)); i++) await sl(400);
 await sl(1800); await revisar('resultados');
 await ev(`(()=>{const r=${J}('Resultados');const z=r.children.list.find(o=>o.type==='Rectangle'&&o.input&&o.width===278);z.emit('pointerup');})()`); await revisar('resultados_ficha');
+await ev(`${J}('Planta').scene.start('Final', {puntaje: 4321, jugador: 'Ana'})`);
+for (let i = 0; i < 40 && !(await ev(`${J}('Final').scene.isActive()`)); i++) await sl(300);
+await sl(2500); await revisar('final');
 
 // Con el tutorial.
 await abrir('?efectos=0&intro=0');
@@ -182,6 +205,7 @@ await ev(`${J}('MenuPausa').cerrar()`);
 
 // ================= Celular =================
 await tamano(844, 390, true);
+await abrir('?efectos=0'); await sl(1500); await revisar('movil_844x390_portada');
 await abrir('?efectos=0&intro=0');
 await revisar('movil_844x390_titulo');
 await ev(`${J}('Titulo')._iniciar(false)`);

@@ -1005,3 +1005,84 @@ botón muestra su tecla. La ayuda (?) tiene un dibujo del teclado con las 3 fila
 completo), solapes en 960 × 540 y en el celular, teclas al azar (juego, tutorial y flujos) y modos: sin fallas; el turno del piloto da
 el mismo puntaje y el mismo log que antes. Detalle en `docs/GDD.md` §19.14; decisiones TK-1 a TK-6 en
 `docs/decisiones_por_confirmar.md`.
+
+## Prompt 37 · Funcionó (con decisiones anotadas)
+
+*Vida de videojuego: portada con la fábrica y el logo, la Ing. Rocío (historia, misiones, frases en la partida y resultados),
+música sintetizada y pantalla final, sin cambiar reglas, modelos, puntaje, controles ni el log.*
+
+Fecha: 2026-12-06
+
+```text
+Objetivo: darle VIDA de videojuego a RoboCell sin cambiar reglas, modelos
+(autómatas, red de Petri, Markov), puntaje, controles ni el log. Todo en español.
+
+IMÁGENES (ya están en public/img/, generadas con IA por el equipo, estilo
+caricatura retro):
+- fondo_inicio.webp (1920×1081): fábrica isométrica para la pantalla de título.
+- rocio_feliz.webp y rocio_preocupada.webp (768×702): la jefa de planta,
+  "Ing. Rocío", para los diálogos.
+Cárgalas con rutas relativas (base './') para que funcionen en Netlify y en el
+ZIP. Úsalas SOLO en título, historia, misiones, diálogos y resultados; la
+partida sigue dibujada en código. Si una imagen no carga, el juego sigue sin ella.
+Anota en GDD, README y créditos: "Imágenes de título y personaje generadas con IA".
+
+1. PANTALLA DE TÍTULO
+   - fondo_inicio.webp a pantalla completa con un leve zoom lento, partículas
+     de chispas y luces que parpadean encima.
+   - Logo "ROBOCELL TYCOON" grande, en el espacio libre de arriba, con brillo y
+     un leve rebote, en el mismo estilo caricatura (contorno grueso oscuro,
+     amarillo y naranja). Texto parpadeante "Presiona cualquier tecla".
+   - Luego: nombre del jugador, mejores puntajes y botones Jugar, Tutorial,
+     Controles y Créditos (Brian Acevedo, Brayan Amado, Manuel Carvajal ·
+     Modelado y Simulación de SED · Universidad de Pamplona · 2026).
+
+2. HISTORIA DE INTRODUCCIÓN (solo la primera vez por jugador; luego un botón
+   "Ver historia"; Espacio o clic avanza, Esc salta)
+   - Rocío entra deslizándose desde un lado, con cuadro de diálogo y texto
+     letra por letra con un sonido suave. Cambia entre feliz y preocupada según
+     la frase. Usa el nombre del jugador:
+     (feliz) "¡Bienvenido, <nombre>! Hoy eres el jefe de turno de la celda RoboCell."
+     (feliz) "Tenemos 2 CNC y un solo brazo robot. Tú decides cada movimiento."
+     (preocupada) "Los AGV traen metal… pero si los mandas mal, la celda se traba."
+     (preocupada) "Y ojo con las herramientas: se gastan y pueden romperse."
+     (feliz) "¿Listo? ¡A producir!"
+
+3. MISIÓN ANTES DE CADA TURNO
+   - Tarjeta animada con la hora ("06:00 · Turno de la mañana", "14:00 · Turno
+     de la tarde", "22:00 · Turno de la noche"), la meta y una frase corta de
+     Rocío sobre el reto del turno. Luego la cuenta 3, 2, 1, ¡Ya! que ya existe.
+
+4. DURANTE LA PARTIDA (solo en Modo juego, nunca en Modo análisis)
+   - Rocío aparece pequeña en una esquina libre con frases cortas en momentos
+     clave: primera pieza (feliz), herramienta en Alerta_Vibracion
+     (preocupada), deadlock evitado (feliz), últimos 30 s (preocupada).
+     Máximo una cada 20 s, 3 s en pantalla, sin tapar HUD, botones ni alertas.
+   - Música de fondo sintetizada con Web Audio (loop sencillo tipo retro), más
+     rápida en los últimos 30 s. Se silencia con N junto con todo lo demás.
+
+5. FIN DE TURNO
+   - Victoria: confeti, estrellas que aparecen una por una con sonido, y Rocío
+     feliz felicitando.
+   - Derrota: Rocío preocupada con un consejo según lo que más falló (entregas
+     vencidas, fallas, bloqueos o herramientas rotas).
+   - Al ganar el turno 3: pantalla final "¡Turno completo!" con los créditos.
+
+6. CIERRE
+   Todo se puede saltar con Esc. Mantén ~60 fps. Nada encimado a 960×540 ni en
+   celular. Actualiza tutorial, GDD (§18/§19), arte.md y PROMPTS.md. npm test,
+   scripts de navegador, regenera el ZIP de la Fase 2 (comprueba que incluye
+   img/ y pesa menos de 5 MB), commit "Vida de videojuego" y push.
+```
+
+Resultado: las 3 imágenes se cargan en `Arranque` con rutas relativas (`img/…`) y, si alguna falla, el juego sigue (fondo liso y
+Rocío dibujada con formas; probado bloqueando las imágenes). El título empieza con una portada (fábrica con zoom lento, chispas, luces
+que parpadean, logo «ROBOCELL TYCOON» caricatura con brillo y rebote, y «Presiona cualquier tecla»); luego el menú con el jugador,
+los mejores puntajes y Jugar, Tutorial, Controles, Créditos, Logros, Ver historia y Generar log. La historia de 5 frases (letra por
+letra, con voz suave y cambio de cara) sale la primera vez de cada jugador. Cada turno abre con una tarjeta de misión (06:00, 14:00 o
+22:00, meta y una frase de Rocío) antes de la cuenta. En Modo juego Rocío habla en los 4 momentos clave (como máximo una frase cada 20 s,
+3 s en pantalla, abajo a la izquierda) y suena una música retro que acelera en los últimos 30 s y se calla con N. Los resultados
+traen confeti y estrellas con sonido al ganar y el consejo de Rocío al perder; tras el turno 3, la pantalla final «¡Turno completo!»
+con los créditos. Todo se salta con Esc. Pruebas: `npm test` (240, con `test/vida.test.js`), `scripts/vida-navegador.mjs` (recorrido
+completo con teclas reales), solapes en 960 × 540 y en el celular, y los scripts de juego, teclas al azar, modos y celular. Detalle
+en `docs/GDD.md` §19.15 y `docs/arte.md` §14; decisiones VJ-1 a VJ-10 en `docs/decisiones_por_confirmar.md`.

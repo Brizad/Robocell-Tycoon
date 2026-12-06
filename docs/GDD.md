@@ -547,10 +547,12 @@ Arriba al centro, debajo del puntaje, cada pedido pendiente es una tarjeta con s
 "vencido". Se muestran hasta 3 tarjetas (los pedidos más antiguos) y un "+n" si hay más. Los pedidos y su vencimiento son los de la
 sección 6; las tarjetas solo los muestran.
 
-### 18.8 Pantalla de título
+### 18.8 Pantalla de título (ampliada en 19.15: portada, logo, créditos e historia)
 
 Nombre del juego, integrantes del equipo (Brian Acevedo, Brayan Amado y Manuel Carvajal) y tres botones: **Jugar**, **Tutorial**
 (Turno 0, sección 18.5) y **Controles** (la tabla de controles de la sección 13 en un panel). La partida empieza solo con Jugar o con Enter.
+Desde la sección 19.15 el título empieza con una portada (imagen de la fábrica, logo y «Presiona cualquier tecla») y suma
+**Créditos** y **Ver historia**.
 
 ### 18.9 Efectos de pulido (Phaser 4)
 
@@ -1114,3 +1116,67 @@ reparación. Tampoco cambian las reglas, los modelos, el puntaje ni el log, y **
 - Código: `TECLAS_VERBO`, `BARRA`, `CONTEXTUALES` y `resolver` en `src/sed/controles.js`; `TECLADO` y `ATAJOS` en `src/textos.js`.
   Pruebas en `test/teclas.test.js` (posiciones, distribución, D con 300 s del piloto sin que «Meter» y «Sacar» estén habilitados a
   la vez, V y R con una y dos CNC) y en `scripts/juego-navegador.mjs` (teclas reales en el navegador).
+
+### 19.15 Vida de videojuego: título, Ing. Rocío, misiones, música y final
+
+Le da vida de videojuego a RoboCell **sin cambiar reglas, modelos (autómatas, red de Petri, Markov), puntaje, controles ni el
+log**. Todo en español. Decisiones VJ-1 a VJ-10 en `docs/decisiones_por_confirmar.md`.
+
+**Imágenes de título y personaje generadas con IA** (por el equipo, estilo caricatura retro), en `public/img/`:
+`fondo_inicio.webp` (1920 × 1081, fábrica isométrica), `rocio_feliz.webp` y `rocio_preocupada.webp` (768 × 702, la jefa de planta
+**Ing. Rocío**). Se cargan en `Arranque` con rutas relativas (`img/…`, base `./` de Vite), así funcionan en Netlify y dentro del ZIP.
+Se usan **solo** en el título, la historia, las misiones, los diálogos y los resultados; la partida sigue dibujada en código. Si una
+imagen no carga, el juego sigue sin ella: el fondo queda liso y Rocío se dibuja con formas simples (casco, cara y overol).
+
+1. **Pantalla de título** (`src/escenas/Titulo.js`). Primero la **portada**: la fábrica a pantalla completa con un zoom lento
+   (6 % en 16 s, ida y vuelta), chispas en la punta de los dos husillos y luces que parpadean (las de las CNC, los botones rojos y
+   los faros de los AGV; van en el mismo contenedor que la imagen, así siguen el zoom). Encima, el logo **ROBOCELL TYCOON** en el
+   espacio libre de arriba: contorno grueso oscuro, degradado amarillo a naranja, sombra, un brillo detrás que late y un leve rebote.
+   Abajo, **«Presiona cualquier tecla»** parpadeando (también vale un clic o un toque). Luego el **menú**: el logo sube y se achica,
+   el fondo se oscurece y aparecen el jugador (se pide el nombre la primera vez), los mejores puntajes y los botones **Jugar,
+   Tutorial, Controles, Créditos, Logros, Ver historia** y **Generar log**. **Créditos** (botón o R): Brian Acevedo, Brayan Amado,
+   Manuel Carvajal · Modelado y Simulación de SED · Universidad de Pamplona · 2026, la nota de las imágenes generadas con IA y la
+   música sintetizada. La portada sale al abrir el juego; al volver de una partida se va directo al menú.
+2. **Historia de introducción** (`src/escenas/Historia.js`): sale **la primera vez de cada jugador** al pulsar Jugar o Tutorial (queda
+   guardado en su perfil, `historia: true`); después, con **Ver historia** (o H). Rocío entra deslizándose desde la izquierda, con su
+   cuadro de diálogo y el texto **letra por letra** (28 ms por letra) con un «blip» suave. Cambia entre feliz y preocupada según la
+   frase y usa el nombre del jugador. **Espacio, Enter o clic** completa la frase o pasa a la siguiente; **Esc** salta todo.
+
+   | # | Cara | Frase |
+   |---|---|---|
+   | 1 | feliz | «¡Bienvenido, ‹nombre›! Hoy eres el jefe de turno de la celda RoboCell.» |
+   | 2 | feliz | «Tenemos 2 CNC y un solo brazo robot. Tú decides cada movimiento.» |
+   | 3 | preocupada | «Los AGV traen metal… pero si los mandas mal, la celda se traba.» |
+   | 4 | preocupada | «Y ojo con las herramientas: se gastan y pueden romperse.» |
+   | 5 | feliz | «¿Listo? ¡A producir!» |
+
+3. **Misión antes de cada turno** (HUDGeneral, `_tarjetaMision`): tarjeta animada de 600 × 226 px con Rocío (116 px), la hora
+   (**06:00 · Turno de la mañana**, **14:00 · Turno de la tarde**, **22:00 · Turno de la noche**), la meta («TURNO 1 · Meta 6 piezas ·
+   180 s»), la dificultad y una frase corta de Rocío sobre el reto del turno (sale de los parámetros del turno: intervalo del metal,
+   meta, plazo, parejas). Se lee 2,2 s y sigue la cuenta **3, 2, 1, ¡Ya!** que ya existía; el reloj de simulación no corre hasta el
+   «¡Ya!». **Esc** salta la tarjeta y la cuenta. Si la intro «Cómo jugar» está abierta, la tarjeta espera.
+4. **Durante la partida** (solo en **Modo juego**, nunca en Modo análisis ni en el tutorial): Rocío pequeña (72 px) con un globo, abajo
+   a la izquierda (x 12–356, y 456–528: ahí en Modo juego no hay nada; las fichas solo salen en Modo análisis), sin tapar el HUD, los
+   botones ni las alertas. Habla en 4 momentos: **primera pieza** (feliz), **herramienta en Alerta_Vibracion** (preocupada, «cámbiala con
+   V»), **deadlock evitado** (radar de amarillo a verde, feliz) y **últimos 30 s** (preocupada). **Máximo una frase cada 20 s**, cada
+   una **3 s** en pantalla. La lógica está en `src/rocio.js` (sin Phaser, probada en `test/vida.test.js`). **Música de fondo**
+   sintetizada con Web Audio (`Sonidos.musica`): un loop retro de 4 compases (La m, Fa, Do, Sol) con bajo triangular y arpegio
+   cuadrado suave, a 116 pulsos por minuto y a **150 en los últimos 30 s**. Suena con el turno corriendo (no en pausa, en la cuenta ni
+   en los resultados) y **N la silencia junto con todo lo demás**.
+5. **Fin de turno** (`src/escenas/Resultados.js`): **victoria**: confeti, las estrellas aparecen una por una con un sonido cada una y
+   Rocío feliz felicita («¡Excelente, ‹nombre›! 6 de 6 piezas: meta cumplida.»). **Derrota**: Rocío preocupada con un consejo según
+   lo que más falló: entregas vencidas, fallas, bloqueos (intentos bloqueados más deadlocks) o herramientas rotas (`consejoDerrota`
+   en `src/textos.js`; con empate manda bloqueos, luego rotas, fallas y vencidas). Rocío va arriba a la derecha, sobre la columna de la
+   Fase 2. Al **ganar el turno 3**, «¡Ver el final!» abre la **pantalla final** (`src/escenas/Final.js`): «¡Turno completo!» en el
+   mismo estilo del logo, confeti, Rocío feliz, el puntaje final y los créditos, con «Jugar de nuevo» y «Volver al título».
+6. **Cierre:** todo se puede saltar con **Esc** (portada, historia, tarjeta de misión, animaciones de los resultados y pantalla final).
+   El tutorial dice «ING. ROCÍO TE GUÍA · TURNO 0 · PASO n DE N». Con `?intro=0` (pruebas automáticas) no salen la portada, la
+   historia ni la tarjeta de misión.
+
+**Rendimiento:** las chispas son 24 rectángulos con tweens, las luces 12 círculos y el confeti 60 a 90 rectángulos; ninguno crea
+objetos por cuadro. La música programa sus notas en cada cuadro solo para los próximos 0,15 s.
+
+**Pruebas:** `test/vida.test.js` (historia, misiones, momentos de Rocío y su límite de 20 s, consejos, créditos, guardado de la
+historia por jugador, música y su tempo, rutas de las imágenes y zonas sin solaparse), `scripts/vida-navegador.mjs` (todo el
+recorrido con teclas reales, también con las imágenes bloqueadas) y `scripts/solapes-navegador.mjs` (portada, créditos, historia,
+tarjeta de misión, Rocío en la partida y pantalla final en 960 × 540 y en el celular).

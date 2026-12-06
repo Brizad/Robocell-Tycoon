@@ -100,7 +100,7 @@ export class Tutorial extends Phaser.Scene {
     const mensaje = this._superado && this.guia.terminado ? FIN_SUPERADO : paso.mensaje;
     if (mensaje !== this._mensaje) {
       this._mensaje = mensaje;
-      this.titulo.setText(`TURNO 0 · PASO ${n} DE ${PASOS.length}`);
+      this.titulo.setText(`ING. ROCÍO TE GUÍA · TURNO 0 · PASO ${n} DE ${PASOS.length}`); // sección 19.15
       this.texto.setText(mensaje);
       this.texto.setAlpha(0.3);
       this.tweens.add({ targets: this.texto, alpha: 1, duration: 300 });

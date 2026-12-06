@@ -87,6 +87,12 @@ export const ZONAS_INSPECTOR = {
 // Medidas de las tablas del Inspector: con 10 lugares (p10 con el Controlador) y 8 transiciones deben caber en la zona «tablas».
 export const TABLAS_INSPECTOR = { celda: 24, alto: 17, etiqueta: 172, hueco: 14, cabecera: 100 };
 
+// Vida de videojuego (sección 19.15): tarjeta de misión del inicio del turno (centrada, bajo las tarjetas de pedidos y sobre la
+// barra de control) y la Ing. Rocío en la partida (abajo a la izquierda: en Modo juego ahí no hay nada; las fichas solo salen en
+// Modo análisis, y los botones Markov y Log empiezan en x 364).
+export const MISION = { y: 214, ancho: 600, alto: 226 };
+export const ROCIO_JUEGO = { x: 12, y: 456, ancho: 344, alto: 72 };
+
 // Pantalla de título (18.21): columna izquierda (juego, jugador y botones) y columna derecha (mejores puntajes).
 export const ZONAS_TITULO = {
   izquierda: { x: 24, y: 16, ancho: 452, alto: 508 },

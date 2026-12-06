@@ -39,6 +39,7 @@ function normalizarJugador(j) {
   }
   const jugador = { mejorPuntaje: Number.isFinite(j?.mejorPuntaje) ? j.mejorPuntaje : 0, logros };
   if (modoValido(j?.modoVista)) jugador.modoVista = j.modoVista; // último modo de vista elegido (docs/GDD.md, sección 19.13)
+  if (j?.historia === true) jugador.historia = true; // ya vio la historia de introducción (sección 19.15)
   return jugador;
 }
 
@@ -179,6 +180,21 @@ export function guardarModoVista(nombre, modo, almacen = almacenPorDefecto()) {
   const g = leerGuardado(almacen);
   const j = (g.jugadores[n] ??= normalizarJugador(null));
   j.modoVista = m;
+  return escribir(g, almacen);
+}
+
+/** Verdadero si el jugador ya vio la historia de introducción (docs/GDD.md, sección 19.15). Nunca lanza. */
+export function historiaVista(nombre, almacen = almacenPorDefecto()) {
+  const n = validarNombre(nombre);
+  return !!(n && leerGuardado(almacen).jugadores[n]?.historia);
+}
+
+/** Anota que el jugador ya vio la historia: no vuelve a salir sola (queda el botón «Ver historia»). */
+export function marcarHistoria(nombre, almacen = almacenPorDefecto()) {
+  const n = validarNombre(nombre);
+  if (!n) return false;
+  const g = leerGuardado(almacen);
+  (g.jugadores[n] ??= normalizarJugador(null)).historia = true;
   return escribir(g, almacen);
 }
 

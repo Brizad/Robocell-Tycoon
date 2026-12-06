@@ -19,18 +19,23 @@ import { dibujarFicha } from '../arte/tokens.js';
 import { ACCIONES } from '../entrada/gestorEntrada.js';
 import { Alertas } from '../entidades/Alertas.js';
 import { camaraLogica } from './camara.js';
-import { avisoTurno, tarjetaTurno, TIP_RADAR, etiquetasEntregas, cuentaEntrega } from '../textos.js';
+import { avisoTurno, tarjetaTurno, TIP_RADAR, etiquetasEntregas, cuentaEntrega, horaTurno, fraseMision, ROCIO } from '../textos.js';
+import { Comentarista, DURA_ROCIO_MS } from '../rocio.js';
+import { retrato, globo } from './personaje.js';
 import { VERBOS, PREVENTIVOS, CONTEXTUALES, BARRA, resolver, describir, progresoFresado, textoTooltip, textoTooltipJuego } from '../sed/controles.js';
 import { MODO_ANALISIS, textoBotonModo, TIP_MODO, TIP_RADAR_JUEGO } from '../vista.js';
 import { dibujarHerramienta, colorHerramienta } from '../arte/herramienta.js';
 import { aspectoDe } from '../arte/estados.js';
 import { resaltable, fijarBorde } from './resaltar.js';
 import { alMantener } from './mantener.js';
-import { ZONAS, BOTONES, BOTON_TACTIL, BOTON_DE_VERBO, LISTA_LOG, MENU_EXPORTAR, BOTON_MODO_ALTERNO, RADAR_JUEGO } from '../disposicion.js';
+import { ZONAS, BOTONES, BOTON_TACTIL, BOTON_DE_VERBO, LISTA_LOG, MENU_EXPORTAR, BOTON_MODO_ALTERNO, RADAR_JUEGO, MISION, ROCIO_JUEGO } from '../disposicion.js';
 import { exportarCSV } from '../telemetria/exportarCSV.js';
 import { exportarXES } from '../telemetria/exportarXES.js';
 import { descargar, nombreArchivo } from '../telemetria/descarga.js';
 
+const ANCHO_HUD = 960;
+/** Milisegundos que la tarjeta de misión se lee antes de la cuenta 3, 2, 1. */
+export const MS_LECTURA_MISION = 2200;
 const NIVELES = { verde: COLORES.operacion, amarillo: COLORES.espera, rojo: COLORES.fallo };
 const ESTILO = (extra = {}) => ({ fontFamily: 'Arial', fontSize: '11px', color: TEXTO_HEX.texto, ...extra });
 
@@ -65,12 +70,16 @@ export class HUDGeneral extends Phaser.Scene {
     this._tooltip();
     this._avisoLogro();
     this._tarjetaInicio();
+    this._rocioEnJuego();
     this._logros = [];
     this._bajaLogro = (logro) => this._logros.push(logro);
     this.planta.events.on('logro', this._bajaLogro);
     this.destacarTutorial = null; // botón del HUD que señala el tutorial (se ve aunque el modo lo esconda)
     this._claveVista = '';
-    this._alModo = () => { this._sobre = null; };
+    this._alModo = () => {
+      this._sobre = null;
+      if (this.enAnalisis) this._callarRocio(); // Rocío solo habla en Modo juego
+    };
     this.planta.events.on('modoVista', this._alModo);
     this._aplicarVista();
     this.events.on('shutdown', () => {
@@ -779,32 +788,54 @@ export class HUDGeneral extends Phaser.Scene {
       this.tweens.add({ targets: t, alpha: 0, delay: 2600, duration: 400, onComplete: () => t.destroy() });
       return;
     }
-    // El reloj de simulación espera a que termine la cuenta (el tiempo del turno no corre todavía).
+    this._tarjetaMision();
+  }
+
+  _tarjetaMision() {
+    // Tarjeta de misión (sección 19.15): la hora del turno, la meta, la dificultad y una frase de la Ing. Rocío; se lee unos 2 s
+    // y luego la cuenta 3, 2, 1, ¡Ya!. El reloj de simulación espera a que termine (el tiempo del turno no corre todavía).
+    // Esc salta la tarjeta y la cuenta.
     this.enCuenta = true;
     const reloj = this.celda.reloj;
     reloj.pausar();
-    const caja = this.add.container(480, 200).setDepth(80);
+    const W = MISION.ancho, H = MISION.alto;
+    const caja = this.add.container(ANCHO_HUD / 2, MISION.y).setDepth(80);
+    this.tarjetaMision = caja;
     const fondo = this.add.graphics();
-    fondo.fillStyle(COLORES.panel, 0.96);
-    fondo.fillRoundedRect(-270, -78, 540, 156, 10);
-    fondo.lineStyle(3, COLORES.celda, 1);
-    fondo.strokeRoundedRect(-270, -78, 540, 156, 10);
-    const titulo = this.add.text(0, -52, tarjetaTurno(this.celda.turno, this.partida.turno), ESTILO({ fontSize: '24px', fontStyle: 'bold' })).setOrigin(0.5);
-    const detalle = this.add.text(0, -24, avisoTurno(this.celda.turno, this.partida.turno), ESTILO({ fontSize: '12px', color: '#8794a3' })).setOrigin(0.5);
-    const numero = this.add.text(0, 30, '', ESTILO({ fontSize: '56px', fontStyle: 'bold', color: '#d4af37' })).setOrigin(0.5);
-    caja.add([fondo, titulo, detalle, numero]);
+    fondo.fillStyle(COLORES.panel, 0.97).fillRoundedRect(-W / 2, -H / 2, W, H, 12);
+    fondo.lineStyle(3, COLORES.celda, 1).strokeRoundedRect(-W / 2, -H / 2, W, H, 12);
+    const mision = fraseMision(this.celda.turno, this.partida.turno);
+    const foto = retrato(this, -W / 2 + 16, -H / 2 + 16, 116, mision.animo);
+    const X = -W / 2 + 16 + foto.ancho + 18;
+    const ancho = W / 2 - 16 - X;
+    const hora = this.add.text(X, -H / 2 + 14, horaTurno(this.partida.turno), ESTILO({ fontSize: '20px', fontStyle: 'bold', color: '#d4af37' }));
+    const titulo = this.add.text(X, -H / 2 + 44, tarjetaTurno(this.celda.turno, this.partida.turno), ESTILO({ fontSize: '17px', fontStyle: 'bold' }));
+    const detalle = this.add.text(X, -H / 2 + 70, avisoTurno(this.celda.turno, this.partida.turno), ESTILO({ fontSize: '11px', color: '#8794a3', wordWrap: { width: ancho } }));
+    const frase = this.add.text(X, detalle.y + detalle.height + 8, `${ROCIO}: «${mision.texto}»`, ESTILO({ fontSize: '13px', fontStyle: 'bold', color: TEXTO_HEX.espera, wordWrap: { width: ancho }, lineSpacing: 2 }));
+    const numero = this.add.text(0, H / 2 - 40, '', ESTILO({ fontSize: '50px', fontStyle: 'bold', color: '#d4af37' })).setOrigin(0.5);
+    const saltar = this.add.text(W / 2 - 12, H / 2 - 10, 'Esc: saltar', ESTILO({ fontSize: '10px', color: '#8794a3' })).setOrigin(1, 1);
+    caja.add([fondo, foto, hora, titulo, detalle, frase, numero, saltar]);
     caja.setScale(0.6).setAlpha(0);
-    this.tweens.add({ targets: caja, scale: 1, alpha: 1, duration: 280, ease: 'Back.easeOut' });
+    this.tweens.add({ targets: caja, scale: 1, alpha: 1, duration: 320, ease: 'Back.easeOut' });
+    // Rocío entra con un saltito.
+    foto.y += 20;
+    this.tweens.add({ targets: foto, y: foto.y - 20, duration: 420, delay: 200, ease: 'Back.easeOut' });
     const pasos = ['3', '2', '1', '¡Ya!'];
     let i = -1;
+    let fin = false;
+    let armado = false;
+    const ayudaAbierta = () => this.scene.get('Ayuda').scene.isActive(); // con la intro «Cómo jugar» abierta, la tarjeta espera
     const terminar = () => {
+      if (fin) return;
+      fin = true;
       this.enCuenta = false;
+      this.input.keyboard?.off('keydown-ESC', saltarCuenta);
       if (!this.celda.terminado && !this.celda.deadlock) reloj.reanudar();
       this.tweens.add({ targets: caja, alpha: 0, scale: 1.15, duration: 260, onComplete: () => caja.destroy() });
     };
     const siguiente = () => {
-      // Con la intro «Cómo jugar» abierta la cuenta espera.
-      if (this.scene.get('Ayuda').scene.isActive()) return this.time.delayedCall(200, siguiente);
+      if (fin) return;
+      if (ayudaAbierta()) return this.time.delayedCall(200, siguiente);
       i++;
       if (i >= pasos.length) return terminar();
       numero.setText(pasos[i]).setScale(1.7);
@@ -813,7 +844,62 @@ export class HUDGeneral extends Phaser.Scene {
       else this.planta.sonidos.tic();
       this.time.delayedCall(i === pasos.length - 1 ? 450 : 750, siguiente);
     };
-    this.time.delayedCall(300, siguiente);
+    const leer = () => {
+      if (fin) return;
+      if (ayudaAbierta()) return this.time.delayedCall(200, leer);
+      this.time.delayedCall(150, () => { armado = true; }); // la Esc que cerró la intro no salta también la tarjeta
+      this.time.delayedCall(MS_LECTURA_MISION, siguiente);
+    };
+    /** Termina la tarjeta y la cuenta ya (Esc, o las pruebas automáticas). */
+    this.saltarMision = () => {
+      if (fin) return;
+      this.planta.sonidos.ding();
+      terminar();
+    };
+    const saltarCuenta = () => armado && this.saltarMision();
+    this.input.keyboard?.on('keydown-ESC', saltarCuenta);
+    this.time.delayedCall(300, leer);
+  }
+
+  // ---- La Ing. Rocío durante la partida (sección 19.15): solo en Modo juego, abajo a la izquierda (donde en Modo análisis
+  // van las fichas), sin tapar el HUD, los botones ni las alertas. Una frase como máximo cada 20 s, 3 s en pantalla. ----
+
+  _rocioEnJuego() {
+    this.comentarista = new Comentarista();
+    const z = ROCIO_JUEGO;
+    const caja = this.add.container(z.x, z.y).setDepth(45).setVisible(false);
+    const foto = retrato(this, 0, 0, z.alto, 'feliz');
+    const g = globo(this, foto.ancho + 14, 4, z.ancho - foto.ancho - 14, z.alto - 8, { tamano: 12 });
+    caja.add([foto, g]);
+    this.rocioJuego = { caja, foto, globo: g, frase: null };
+    this._bajaRocio = this.celda.alCambiar((e) => this._decirRocio(this.comentarista.evento(e, this.time.now)));
+    this.events.once('shutdown', () => this._bajaRocio());
+  }
+
+  /** Rocío puede hablar: turno normal en Modo juego, corriendo, sin la tarjeta de misión ni el Inspector. */
+  get rocioPuede() {
+    const c = this.celda;
+    return !this.partida.tutorial && !this.enAnalisis && !this.enCuenta && !c.terminado && !c.deadlock && !c.reloj.enPausa && !this.scene.get('Inspector')?.abierto;
+  }
+
+  _decirRocio(frase) {
+    if (!frase || !this.rocioPuede) return;
+    const r = this.rocioJuego;
+    r.frase = frase;
+    r.foto.setAnimo(frase.animo, true);
+    r.globo.texto.setText(frase.texto);
+    this.tweens.killTweensOf(r.caja);
+    r.caja.setVisible(true).setAlpha(0).setX(ROCIO_JUEGO.x - 24);
+    this.tweens.add({ targets: r.caja, alpha: 1, x: ROCIO_JUEGO.x, duration: 220, ease: 'Back.easeOut' });
+    this.tweens.add({ targets: r.caja, alpha: 0, delay: DURA_ROCIO_MS - 250, duration: 250, onComplete: () => this._callarRocio() });
+  }
+
+  _callarRocio() {
+    const r = this.rocioJuego;
+    if (!r) return;
+    this.tweens.killTweensOf(r.caja);
+    r.caja.setVisible(false);
+    r.frase = null;
   }
 
   // ---- Aviso animado de logro (tween) ----
@@ -959,6 +1045,9 @@ export class HUDGeneral extends Phaser.Scene {
       this.txtResta.setText(tutorial ? 'sin límite' : `quedan ${restante} s`).setColor(apuro ? TEXTO_HEX.fallo : TEXTO_HEX.texto).setFontStyle('normal').setAlpha(visible ? 1 : 0.25);
     }
     this._rachaVista = racha.n;
+    // Rocío: «¡Quedan 30 segundos!» una vez por turno (solo en Modo juego).
+    if (!tutorial && this.rocioPuede) this._decirRocio(this.comentarista.tiempo(restante, this.time.now));
+    if (this.rocioJuego?.frase && !this.rocioPuede) this._callarRocio();
     // Últimos 30 s: un tic por segundo.
     if (apuro && !r.enPausa && restante !== this._ultimoTic) {
       this._ultimoTic = restante;

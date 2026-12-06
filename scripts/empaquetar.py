@@ -1,8 +1,8 @@
 """Entrega de la Fase 2 (guía del Laboratorio 2, secciones 5.11 y 5.13). Uso: npm run empaquetar (hace el build antes).
 
-1. entrega/Grupo2_RoboCell_Fase2.zip: el contenido de dist/ (index.html en la raíz, rutas con /). Máximo 5 MB porque Moodle
-   lo limita (la guía permite 25 MB).
-2. entrega/Grupo2_RoboCell_Fase2_completo.zip: modelos/, .agents/skills/, docs/, src/, test/, scripts/, analisis/ (sin .venv),
+1. entrega/Grupo2_RoboCell_Fase2.zip: el contenido de dist/ (index.html en la raíz, rutas con /), con las 3 imágenes en img/.
+   Máximo 5 MB porque Moodle lo limita (la guía permite 25 MB).
+2. entrega/Grupo2_RoboCell_Fase2_completo.zip: modelos/, .agents/skills/, docs/, src/, test/, scripts/, analisis/ (sin .venv), public/,
    README.md, PROMPTS.md, package.json e index.html, más los archivos que hacen falta para volver a construir el juego
    (package-lock.json, vite.config.js y netlify.toml). Sin node_modules ni dist.
 """
@@ -53,10 +53,13 @@ for actual, _, archivos in os.walk(dist):
 salida = comprimir(os.path.join(carpeta_entrega, 'Grupo2_RoboCell_Fase2.zip'), juego, MAX_MB_JUEGO)
 with zipfile.ZipFile(salida) as z:
     assert 'index.html' in z.namelist(), 'index.html debe estar en la raíz del ZIP'
+    # Imágenes del título y de la Ing. Rocío (GDD 19.15): van en img/ con rutas relativas.
+    for imagen in ['img/fondo_inicio.webp', 'img/rocio_feliz.webp', 'img/rocio_preocupada.webp']:
+        assert imagen in z.namelist(), f'falta {imagen} en el ZIP del juego'
 
 # 2. Proyecto completo.
 completo = []
-for carpeta in ['modelos', os.path.join('.agents', 'skills'), 'docs', 'src', 'test', 'scripts', 'analisis']:
+for carpeta in ['modelos', os.path.join('.agents', 'skills'), 'docs', 'src', 'test', 'scripts', 'analisis', 'public']:
     assert os.path.isdir(os.path.join(raiz, carpeta)), f'falta la carpeta {carpeta}'
     completo += recorrer(carpeta)
 for archivo in ['README.md', 'PROMPTS.md', 'package.json', 'index.html', 'package-lock.json', 'vite.config.js', 'netlify.toml']:
@@ -73,7 +76,7 @@ with zipfile.ZipFile(salida) as z:
                       'docs/modelo/markov.md', 'docs/log.md', '.agents/skills/ingeniero-estocastico/SKILL.md',
                       '.agents/skills/analista-procesos/SKILL.md', 'src/sed/markov.js', 'src/telemetria/registrador.js',
                       'src/telemetria/exportarXES.js', 'analisis/markov_validacion.py', 'analisis/resultados_python.json',
-                      'analisis/mineria.py', 'analisis/mineria.ipynb', 'analisis/modelo_normativo.pnml', 'analisis/requirements.txt',
+                      'analisis/mineria.py', 'public/img/fondo_inicio.webp', 'src/escenas/Historia.js', 'analisis/mineria.ipynb', 'analisis/modelo_normativo.pnml', 'analisis/requirements.txt',
                       'analisis/logs/entrega/base.csv', 'analisis/logs/entrega/base.xes', 'analisis/logs/entrega/mejorado.csv',
                       'analisis/logs/entrega/mejorado.xes', 'analisis/salidas/mineria_resultados.json']:
         assert necesario in nombres, f'falta {necesario} en el ZIP completo'

@@ -152,3 +152,18 @@ indicado.
 | TK-4 | R sin ninguna CNC en Falla | R queda gris («Ninguna CNC está en Falla») y no dispara nada | Igual que cualquier botón gris |
 | TK-5 | Letras de la consola | Con la consola abierta, C (Volver) y R (Reparar) se ignoran fuera de la consola, como ya pasaba con la C (Meter) y la H (calor) | Dentro de la consola son letras de la palabra (guía) |
 | TK-6 | Y y U | Quedan libres | Las dos herramientas van con V |
+
+## Vida de videojuego (GDD, sección 19.15)
+
+| N.º | Duda | Decisión | Motivo |
+|---|---|---|---|
+| VJ-1 | ¿Cuándo sale la portada «Presiona cualquier tecla»? | Al abrir el juego; al volver de una partida se va directo al menú. Con `?intro=0` no sale | Es una portada, no un paso que se repita en cada partida; las pruebas automáticas siguen igual |
+| VJ-2 | ¿Cuándo sale la historia la primera vez? | Al pulsar Jugar o Tutorial por primera vez con ese jugador (no al escribir el nombre). Queda `historia: true` en su perfil | Lleva directo a la partida; un jugador nuevo en el mismo navegador la ve otra vez |
+| VJ-3 | ¿Qué salta Esc en la tarjeta de misión? | La tarjeta y la cuenta: el reloj arranca de inmediato. El tutorial conserva su aviso corto, sin tarjeta | «Todo se puede saltar con Esc»; el tutorial no tiene hora ni meta |
+| VJ-4 | Rocío en el tutorial | No habla durante el tutorial (ya tiene su caja «Ing. Rocío te guía») | Dos guías a la vez se encimarían |
+| VJ-5 | Un momento clave cae dentro de los 20 s de la frase anterior | No se dice. La primera pieza cuenta igual (la segunda ya no es «la primera»). «Quedan 30 s» espera mientras queden más de 10 s | El límite de 20 s manda; avisar los 30 s con 5 s ya no sirve |
+| VJ-6 | ¿Cuándo suena la música? | Solo en Modo juego, con el turno corriendo: no en pausa, en la cuenta, en los resultados ni en el título | La sección 4 del pedido es «solo en Modo juego»; el título queda con su silencio |
+| VJ-7 | ¿Qué son los «bloqueos» del consejo? | Intentos bloqueados por el supervisor más deadlocks; con empate manda bloqueos, luego herramientas rotas, fallas y entregas vencidas | Son las 4 categorías del pedido; la prioridad sigue la gravedad |
+| VJ-8 | La frase del jefe de los resultados | La dice ahora Rocío en su globo (felicitación o consejo); `fraseJefe` queda en `src/textos.js` para sus pruebas | La jefa de planta es Rocío; repetir dos frases sería ruido |
+| VJ-9 | Botones del título | Jugar, Tutorial, Controles, Créditos, Logros y Ver historia (2 × 3) y Generar log debajo. Teclas: R créditos, H historia | El pedido nombra 4 botones; Logros y Generar log los pide la guía y «Ver historia» el punto 2 |
+| VJ-10 | El final tras ganar el turno 3 | «¡Ver el final!» reemplaza «Jugar de nuevo» en esos resultados; «Jugar de nuevo» está en la pantalla final | Una sola pantalla de cierre con los créditos |

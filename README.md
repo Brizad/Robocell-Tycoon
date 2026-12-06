@@ -8,7 +8,10 @@ El radar del árbol de cobertura avisa antes de que ocurra.
 Proyecto 2 de la guía *Laboratorio 1: Sistemas de Eventos Discretos con Phaser, Autómatas y Redes de Petri* (FLA-23 v.00),
 Modelado Discreto, Corte 3.
 
-**Integrantes:** Brian Acevedo, Brayan Amado y Manuel Carvajal.
+**Integrantes:** Brian Acevedo, Brayan Amado y Manuel Carvajal · Modelado y Simulación de SED · Universidad de Pamplona · 2026.
+
+**Imágenes de título y personaje generadas con IA** (la fábrica del título y la Ing. Rocío, en `public/img/`). La partida se dibuja
+en código; la música y los sonidos se sintetizan con Web Audio.
 
 **Jugar en línea (Netlify):** https://flourishing-caramel-127c26.netlify.app
 
@@ -45,10 +48,12 @@ La tecla **F** (fuerza una falla del husillo para probar la consola de reparaci�
 
 ## Cómo se juega
 
-1. En el título: **Jugar**, **Tutorial** (Turno 0, paso a paso) o **Controles**. El título muestra tu mejor puntaje y tus logros (se guardan en el navegador).
-2. **Opera el brazo paso a paso** con la barra de abajo (cada botón y cada tecla dispara UN evento del autómata): **Ir a CNC 1** (Z) o
-   **Ir a CNC 2** (X), **Abrir pinza** (A), **Meter bloque** (C), **Cerrar pinza** (S; el brazo vuelve solo), y luego **Fresar** (F o G).
-   Para descargar: ir (Z o X), abrir (A) y **Sacar pieza** (D), que suma +100. Verde = se puede, gris = ahora no (al pasar el mouse dice
+1. En el título: primero la portada (**Presiona cualquier tecla**); luego **Jugar**, **Tutorial** (Turno 0, paso a paso), **Controles**,
+   **Créditos**, **Logros** y **Ver historia**. La primera vez, la **Ing. Rocío**, jefa de planta, cuenta la historia (Espacio avanza,
+   Esc salta) y antes de cada turno da la misión (hora, meta y el reto del turno). El título muestra tu mejor puntaje y tus logros (se guardan en el navegador).
+2. **Opera el brazo paso a paso** con la barra de abajo (cada botón y cada tecla dispara UN evento del autómata): **Ir a CNC 2** (Z) o
+   **Ir a CNC 1** (X), **Abrir pinza** (A), **Meter bloque** (D), **Cerrar pinza** (S; el brazo vuelve solo), y luego **Fresar** (F la
+   CNC 2, G la CNC 1). Para descargar: ir (Z o X), abrir (A) y **Sacar pieza** (D), que suma +100. Verde = se puede, gris = ahora no (al pasar el mouse dice
    por qué), rojo = lo bloquea el supervisor (−15 puntos si insistes).
 3. Haz clic en una máquina para ver su **autómata**: grafo, estado iluminado, botones de cada evento y los últimos eventos. **Tab** cambia
    a la pestaña «Acciones», con los mismos eventos como botones grandes.

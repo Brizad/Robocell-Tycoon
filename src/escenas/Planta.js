@@ -143,6 +143,7 @@ export class Planta extends Phaser.Scene {
       this.racha.destruir();
       this.sonidos.zumbido(false);
       this.sonidos.ambiente(false);
+      this.sonidos.musica(false);
       this._bajaTemblor();
       this.logros.detener();
       this.scene.stop('Resultados');
@@ -375,6 +376,9 @@ export class Planta extends Phaser.Scene {
     this.sonidos.zumbido(!this.reloj.enPausa && ['CNC1', 'CNC2'].some((id) => this.celda.estado(id) === 'Fresando'));
     // Zumbido de fábrica de fondo, muy suave, mientras el turno corre.
     this.sonidos.ambiente(!this.reloj.enPausa && !this.celda.terminado && !this.celda.deadlock);
+    // Música de fondo (sección 19.15): solo en Modo juego y con el turno corriendo; más rápida en los últimos 30 s.
+    const corre = !this.reloj.enPausa && !this.celda.terminado && !this.celda.deadlock;
+    this.sonidos.musica(corre && !this.enAnalisis, !this.partida.tutorial && this.celda.turno.duracion - this.reloj.ahora <= 30);
     // Etiqueta pequeña de la demostración (el puntaje, el reloj y lo demás los muestra el HUD de partida).
     this.textoDemo.setText(this.piloto.activo ? 'DEMO' : '');
     this.textoPausa.setVisible(false); // la pausa la anuncian el menú de pausa y el HUD ("· pausa")

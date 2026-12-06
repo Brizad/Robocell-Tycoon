@@ -29,7 +29,7 @@ const foto = async (nombre) => { for (let i = 0; i < 3; i++) { const s = await s
 const J = "window.juego.scene.getScene";
 const filas = []; const ok = (nombre, cond, dato = '') => { filas.push(`${cond ? 'ok   ' : 'FALLA'} ${nombre} ${dato}`); console.log(filas.at(-1)); };
 const correr = async (s) => { await ev(`(()=>{const P=${J}('Planta');const c=P.celda;if(c.deadlock||c.terminado)return;P.reloj.reanudar();for(let i=0;i<${Math.round(s * 10) + 1}&&!c.deadlock&&!c.terminado;i++){P.reloj.avanzar(0.1);}if(!c.deadlock&&!c.terminado)P.reloj.pausar();})()`); await cuadros(3); };
-const abrir = async (url) => { await send('Page.navigate', { url: `http://localhost:${web}/${url}` }); for (let i = 0; i < 40; i++) { await sl(1000); if (await ev(`!!(window.juego&&${J}('Titulo')?.scene.isActive())`)) break; } await sl(800); };
+const abrir = async (url, portada = false) => { await ev('window.__vieja = true'); await send('Page.navigate', { url: `http://localhost:${web}/${url}` }); for (let i = 0; i < 40; i++) { await sl(1000); if (await ev(`!window.__vieja && !!(window.juego&&${J}('Titulo')?.scene.isActive())`)) break; } await sl(800); if (!portada) { await ev(`${J}('Titulo')._fase==='portada'&&${J}('Titulo')._mostrarMenu(true)`); await cuadros(3); } }; // la portada «Presiona cualquier tecla» se prueba en la sección 0
 const color = (id) => ev(`${J}('HUDGeneral').controles['${id}'].rect.fillColor`);
 const VERDE = 0x2e9e5b, GRIS = 0x566170, ROJO = 0xd64545;
 const cnt = (m) => ev(`${J}('Planta').celda.bitacora.filter(e=>e.tipo==='automata'${m ? `&&e.maquina==='${m}'` : ''}).length`);
@@ -37,7 +37,10 @@ const bit = () => ev(`JSON.stringify(${J}('Planta').celda.bitacora.filter(e=>e.t
 const estado = (m) => ev(`${J}('Planta').celda.estado('${m}')`);
 
 // ---- 0. Jugador (18.21, punto 4): la primera vez se pide el nombre dentro del juego ----
-await abrir('?efectos=0');
+await abrir('?efectos=0', true);
+// Sección 19.15: primero la portada (fondo, logo y «Presiona cualquier tecla»); el nombre se pide al pasar al menú.
+ok('portada: «Presiona cualquier tecla», todavía sin pedir el nombre', (await ev(`${J}('Titulo')._fase`)) === 'portada' && !(await ev(`!!document.getElementById('campo-nombre')`)));
+await tecla('x', 'KeyX'); for (let i = 0; i < 20 && !(await ev(`!!document.getElementById('campo-nombre')`)); i++) await sl(200);
 ok('la primera vez el título pide el nombre (campo de texto real)', await ev(`!!document.getElementById('campo-nombre') && !!${J}('Titulo')._modal`));
 await foto('00_nombre');
 await ev(`document.getElementById('campo-nombre').focus()`);
@@ -56,7 +59,11 @@ await ev(`import('/src/guardado.js').then((g)=>g.guardarModoVista('Tania','anali
 
 // ---- 1. Intro «Cómo jugar» y cuenta 3, 2, 1, ¡Ya! ----
 await abrir('?efectos=0');
-await ev(`${J}('Titulo')._iniciar(false)`); for (let i = 0; i < 40; i++) { await sl(500); if (await ev(`${J}('Planta').scene.isActive() && ${J}('Ayuda').scene.isActive()`)) break; } await sl(1500);
+await ev(`${J}('Titulo')._iniciar(false)`); for (let i = 0; i < 20 && !(await ev(`${J}('Historia').scene.isActive()`)); i++) await sl(300);
+ok('la primera vez de Tania sale la historia de la Ing. Rocío (sección 19.15)', await ev(`${J}('Historia').scene.isActive()`));
+await sl(1200); await tecla('Escape', 'Escape');
+for (let i = 0; i < 40; i++) { await sl(500); if (await ev(`${J}('Planta').scene.isActive() && ${J}('Ayuda').scene.isActive()`)) break; } await sl(1500);
+ok('Esc salta la historia y queda anotada para Tania', await ev(`import('/src/guardado.js').then(g=>g.historiaVista('Tania'))`));
 ok('la intro sale antes del turno 1 y pausa el reloj', await ev(`${J}('Ayuda').scene.isActive() && ${J}('Planta').reloj.enPausa`));
 ok('la intro tiene las líneas con las teclas', await ev(`${J}('Ayuda').paginas.juego.list.filter(o=>o.text&&(o.text.includes('(Z, X)')||o.text.includes('(Q, W)')||o.text.includes('H C T C R'))).length >= 3`));
 await foto('01_intro');

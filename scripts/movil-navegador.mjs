@@ -73,9 +73,9 @@ for (const [ancho, alto] of [[360, 640], [640, 360], [800, 360], [844, 390], [96
   comprobar(`${ancho}x${alto} no muestra el aviso en horizontal`, info.aviso === 'none');
   comprobar(`${ancho}x${alto} el juego cabe en la pantalla`, info.canvas[0] <= ancho && info.canvas[1] <= alto, `(${info.canvas[0]}x${info.canvas[1]})`);
   comprobar(`${ancho}x${alto} nada del juego queda fuera (HUD arriba y fichas abajo)`, info.canvas[2] >= 0 && info.canvas[3] >= 0 && info.canvas[2] + info.canvas[0] <= ancho + 1 && info.canvas[3] + info.canvas[1] <= alto + 1, `(x ${info.canvas[2]}, y ${info.canvas[3]})`);
-  // Toque en "Jugar" (140, 272 lógicos; disposición del título de 18.21) y en la CNC1.
+  // Toque en "Jugar" (140, 232 lógicos; menú del título de 19.15) y en la CNC1.
   const aPantalla = (x, y) => [info.canvas[2] + (x / 960) * info.canvas[0], info.canvas[3] + (y / 540) * info.canvas[1]];
-  const [jx, jy] = aPantalla(140, 272);
+  const [jx, jy] = aPantalla(140, 232);
   // Hasta 3 intentos: en Edge sin GPU a veces el primer toque cae mientras el título todavía se acomoda.
   for (let intento = 0; intento < 3 && !(await ev("window.juego.scene.getScene('Planta').scene.isActive()")); intento++) {
     await toque('touchStart', [[jx, jy]]); await toque('touchEnd', []); await dormir(5000);

@@ -254,3 +254,93 @@ export function textoAlerta(e, celda = {}) {
   }
   return null;
 }
+
+// ---- Vida de videojuego (docs/GDD.md, sección 19.15): la Ing. Rocío, las misiones de cada turno y los créditos ----
+// Solo textos: ninguno cambia reglas, modelos, puntaje ni el log.
+
+export const ROCIO = 'Ing. Rocío';
+
+/** Historia de introducción: 5 frases de Rocío con su ánimo ('feliz' o 'preocupada'). Usa el nombre del jugador. */
+export function historia(nombre) {
+  const n = nombre || 'jefe';
+  return [
+    { animo: 'feliz', texto: `¡Bienvenido, ${n}! Hoy eres el jefe de turno de la celda RoboCell.` },
+    { animo: 'feliz', texto: 'Tenemos 2 CNC y un solo brazo robot. Tú decides cada movimiento.' },
+    { animo: 'preocupada', texto: 'Los AGV traen metal… pero si los mandas mal, la celda se traba.' },
+    { animo: 'preocupada', texto: 'Y ojo con las herramientas: se gastan y pueden romperse.' },
+    { animo: 'feliz', texto: '¿Listo? ¡A producir!' },
+  ];
+}
+
+/** Hora de cada turno en la tarjeta de misión. */
+export const HORAS_TURNO = ['06:00 · Turno de la mañana', '14:00 · Turno de la tarde', '22:00 · Turno de la noche'];
+
+export function horaTurno(indice) {
+  return HORAS_TURNO[Math.max(0, Math.min(HORAS_TURNO.length - 1, indice))];
+}
+
+/** Frase de Rocío sobre el reto del turno (tarjeta de misión). Sale de los parámetros del turno: si cambian, cambia la frase. */
+export function fraseMision(parametros, indice) {
+  if (parametros.parejas) {
+    return { animo: 'preocupada', texto: `De noche el metal llega de a 2 y solo hay ${parametros.plazoEntrega ?? 30} s para recibirlo. ¡Mira el radar antes de atender el segundo AGV!` };
+  }
+  if (indice === 0) {
+    return { animo: 'feliz', texto: `Empezamos suave: llega metal cada ${parametros.intervaloPedidos} s. Mantén las dos CNC fresando.` };
+  }
+  const extra = parametros.markov ? 'Cambia la herramienta cuando vibre.' : 'Repara rápido las fallas.';
+  return { animo: 'preocupada', texto: `Esta tarde el metal llega cada ${parametros.intervaloPedidos} s y la meta sube a ${parametros.meta}. ${extra}` };
+}
+
+/** Frases cortas de Rocío durante la partida (solo en Modo juego), una por momento clave. */
+export const FRASES_ROCIO = {
+  primeraPieza: { animo: 'feliz', texto: '¡Primera pieza lista! Así se hace.' },
+  vibracion: { animo: 'preocupada', texto: `¡Esa herramienta vibra! Cámbiala con ${TECLA_HERRAMIENTA.CNC1} antes de que se rompa.` },
+  deadlockEvitado: { animo: 'feliz', texto: '¡Bien visto! Esquivaste el bloqueo.' },
+  ultimos30: { animo: 'preocupada', texto: '¡Quedan 30 segundos! Saca las piezas que estén listas.' },
+};
+
+/** Felicitación de Rocío al ganar un turno (o la partida). */
+export function felicitacion(r, nombre, final = false) {
+  const n = nombre || 'jefe';
+  if (final) return `¡Lo lograste, ${n}! Los 3 turnos cumplidos: la celda es tuya.`;
+  return `¡Excelente, ${n}! ${r.piezas} de ${r.meta} piezas: meta cumplida.`;
+}
+
+/**
+ * Consejo de Rocío al perder un turno, según lo que más falló: entregas vencidas, fallas, bloqueos (intentos bloqueados y
+ * deadlocks) o herramientas rotas. Con un empate gana el primero de esa lista de prioridad: bloqueos, rotas, fallas, vencidas.
+ * @param {{pedidosVencidos:number, fallas:number, intentosBloqueados:number, deadlocks:number}} r Resumen del turno.
+ * @param {number} rupturas Herramientas rotas en el turno (Fase 2; 0 sin cadena de Markov).
+ * @returns {{motivo:'bloqueos'|'rotas'|'fallas'|'vencidas'|'ritmo', texto:string}}
+ */
+export function consejoDerrota(r, rupturas = 0) {
+  const veces = (n, uno, varios) => (n === 1 ? `1 ${uno}` : `${n} ${varios}`);
+  const bloqueos = (r.deadlocks ?? 0) + (r.intentosBloqueados ?? 0);
+  const candidatos = [
+    ['bloqueos', bloqueos],
+    ['rotas', rupturas],
+    ['fallas', r.fallas ?? 0],
+    ['vencidas', r.pedidosVencidos ?? 0],
+  ];
+  const [motivo, n] = candidatos.reduce((mejor, c) => (c[1] > mejor[1] ? c : mejor), ['ritmo', 0]);
+  const textos = {
+    bloqueos: r.deadlocks > 0
+      ? `La celda se trabó. Mira el radar: si está amarillo, no atiendas el segundo AGV.`
+      : `${veces(n, 'intento bloqueado', 'intentos bloqueados')}. Antes de pulsar, mira que el botón esté verde.`,
+    rotas: `Se ${n === 1 ? 'rompió 1 herramienta' : `rompieron ${n} herramientas`}. Cámbialas con ${TECLA_HERRAMIENTA.CNC1} cuando vibren.`,
+    fallas: `${veces(n, 'falla', 'fallas')} en las CNC. Repáralas rápido: R abre la consola.`,
+    vencidas: `Se ${n === 1 ? 'venció 1 entrega' : `vencieron ${n} entregas`} de metal. Atiende los AGV a tiempo con Q y W.`,
+    ritmo: 'Te faltó ritmo. Mantén las dos CNC fresando todo el tiempo.',
+  };
+  return { motivo, texto: textos[motivo] };
+}
+
+/** Créditos (pantalla de título y pantalla final). */
+export const CREDITOS = {
+  integrantes: ['Brian Acevedo', 'Brayan Amado', 'Manuel Carvajal'],
+  curso: 'Modelado y Simulación de SED',
+  universidad: 'Universidad de Pamplona',
+  anio: 2026,
+  imagenes: 'Imágenes de título y personaje generadas con IA',
+  sonido: 'Música y sonidos sintetizados con Web Audio · Motor Phaser 4',
+};
