@@ -15,7 +15,7 @@ export const CONTROLES = [
   ['Consola de reparación', 'H, C, T, R, Retroceso y Enter', 'Botones de comandos'],
   ['Velocidad x1, x2, x4 y x8', '1, 2, 4 y 8', 'Botones x1, x2, x4, x8'],
   ['Pausa y menú, y ayuda', 'P y ?', 'Botones de pausa y "?"'],
-  ['Markov, exportar, lista y calor (Fase 2)', 'M, E, L y H', 'Botones «Markov» y «Log»'],
+  ['Markov, exportar, lista, calor y modo de vista', 'M, E, L, H y O', 'Botones «Markov», «Log» y «Modo»'],
   ['Inspector (ecuación de estado y árbol)', 'I', 'Botón "Insp."'],
   ['Vista de la red de Petri', 'R', 'Botón "Red"'],
   ['Mover y acercar la cámara', 'Arrastrar y rueda', 'Arrastrar y pellizco'],
@@ -55,7 +55,7 @@ export function introLineas(meta = 6) {
     'Si una CNC falla, repárala con H C T C R.',
     'Los AGV traen metal: necesitan la mesa y el robot. Atiéndelos a tiempo (Q, W).',
     'Si atiendes los 2 AGV a la vez, cada uno toma un recurso y la celda se traba.',
-    'Radar: verde = bien, amarillo = cuidado, rojo = trabado.',
+    'Radar: verde = bien, amarillo = cuidado, rojo = trabado. Con O ves la teoría (red de Petri, radar y Markov).',
   ];
 }
 
@@ -68,7 +68,7 @@ export const ATAJOS = [
   ['F · G', 'fresar (o reparar) CNC 1 · CNC 2'],
   ['Q · W', 'atender AGV 1 · AGV 2'],
   ['1 · 2 · 4 · 8', 'velocidad x1 · x2 · x4 · x8'],
-  ['P · I · N', 'pausa · inspector · silencio'],
+  ['P · I · N · O', 'pausa · inspector · silencio · modo juego o análisis'],
   ['M · E · L · H', 'Markov · exportar · lista · calor'],
   ['Y · U', 'cambiar herramienta CNC 1 · CNC 2'],
 ];
@@ -191,4 +191,59 @@ export function razonRadarAmarillo(radar) {
   const agv = NOMBRE_AGV[t];
   if (agv) return `Radar amarillo: si atiendes el ${agv} ahora, la celda se traba.`;
   return `Radar amarillo: si se dispara ${t} ahora, la celda se traba.`;
+}
+
+// ---- Alertas en los dos modos de vista (docs/GDD.md, sección 19.13) ----
+
+const NOMBRE_MAQUINA = { CNC1: 'CNC 1', CNC2: 'CNC 2', BRAZO: 'brazo', AGV1: 'AGV 1', AGV2: 'AGV 2' };
+const TECLA_HERRAMIENTA = { CNC1: 'Y', CNC2: 'U' };
+
+/** Frase simple de un rechazo del supervisor según el evento que se pidió (Modo juego: sin fórmulas). */
+function bloqueoSimple(evento, cnc) {
+  const n = NOMBRE_MAQUINA[cnc] ?? 'la CNC';
+  if (evento === 'iniciar_fresado') return `Fresar bloqueado: cierra la pinza (está abierta dentro de la ${n}).`;
+  if (evento === 'abrir_mandril') return `No abras la pinza: la ${n} está fresando.`;
+  return `Bloqueado: la ${n} fresaría con la pinza abierta dentro.`;
+}
+
+/**
+ * Texto de la alerta de un evento de la Celda en los dos modos: {juego, analisis, color} o null si el evento no tiene alerta.
+ * Modo juego: frases simples. Modo análisis: la razón formal (supervisor, marcado, paso de la cadena).
+ * @param {object} e Evento de Celda.alCambiar.
+ * @param {{razonSupervisor?:string, radar?:object}} celda
+ */
+export function textoAlerta(e, celda = {}) {
+  const n = NOMBRE_MAQUINA[e.maquina] ?? e.maquina;
+  if (e.tipo === 'automata' && e.evento === 'falla_husillo') {
+    const texto = `${e.maquina}: falla del husillo. Pulsa «Reparar» y escribe H C T C R.`;
+    return { juego: `La ${n} se averió: pulsa «Reparar» y escribe H C T C R.`, analisis: texto, color: 'fallo' };
+  }
+  if (e.tipo === 'puntos') {
+    const signo = e.puntos > 0 ? '+' : '';
+    const texto = `${e.maquina ? `${e.maquina}: ` : ''}${signo}${e.puntos} puntos (${motivoLegible(e.motivo)})`;
+    return { juego: texto.replace(/^(CNC|AGV)(\d)/, '$1 $2'), analisis: texto, color: e.puntos > 0 ? 'operacion' : 'espera' };
+  }
+  if (e.tipo === 'rechazo' && e.motivo === 'celda') {
+    return { juego: 'Espera: el otro AGV está en la celda (Controlador).', analisis: 'Controlador de celda activo', color: 'espera' };
+  }
+  if (e.tipo === 'rechazo' && e.motivo === 'supervisor') {
+    return { juego: bloqueoSimple(e.evento, e.cnc ?? e.maquina), analisis: `Bloqueado: ${celda.razonSupervisor}`, color: 'fallo' };
+  }
+  if (e.tipo === 'radar' && e.nivel === 'amarillo' && e.anterior !== 'amarillo') {
+    const formal = razonRadarAmarillo(celda.radar);
+    return { juego: formal.replace('Radar amarillo: ', 'Cuidado: '), analisis: formal, color: 'espera' };
+  }
+  if (e.tipo === 'deadlock') {
+    return { juego: '¡La celda se trabó! Ya no se puede mover nada.', analisis: 'DEADLOCK: ninguna transición está habilitada.', color: 'fallo' };
+  }
+  // Fase 2: la herramienta entra en Alerta_Vibracion (el cambio preventivo solo se puede en ese estado).
+  if (e.tipo === 'markov' && e.hacia === 'Alerta_Vibracion' && e.desde !== 'Alerta_Vibracion' && TECLA_HERRAMIENTA[e.maquina]) {
+    const tecla = TECLA_HERRAMIENTA[e.maquina];
+    return {
+      juego: `La herramienta de la ${n} vibra: cámbiala con ${tecla}.`,
+      analisis: `${e.maquina}: herramienta ${e.desde} → Alerta_Vibracion. Cambio preventivo: ${tecla} (+30).`,
+      color: 'espera',
+    };
+  }
+  return null;
 }

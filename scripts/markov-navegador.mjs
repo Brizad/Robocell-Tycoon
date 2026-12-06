@@ -44,7 +44,8 @@ const hastaPasos = async (pasos) => { for (let i = 0; i < 400; i++) { const k = 
 for (const _ of [1, 2]) {
   await send('Page.navigate', { url: `http://localhost:${web}/?intro=0&efectos=0` });
   for (let i = 0; i < 60; i++) { await sl(1000); if (await ev(`!!(window.juego&&${J}('Titulo')?.scene.isActive())`)) break; }
-  await ev(`import('/src/guardado.js').then((g)=>{g.fijarJugador('Prueba');return 1})`);
+  // Modo análisis (GDD 19.13): estas pruebas miran el HUD completo de la guía (k, Markov, Log, fichas y radar con M0…).
+  await ev(`import('/src/guardado.js').then((g)=>{g.fijarJugador('Prueba');g.guardarModoVista('Prueba','analisis');return 1})`);
 }
 if (secciones === 'all' || secciones.includes('576')) {
   // Modo rápido desde el título: 300 casos cerrados sin dibujar, barra de progreso y descarga de CSV y XES.

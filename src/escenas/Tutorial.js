@@ -9,7 +9,7 @@ import { camaraLogica } from './camara.js';
 import { resaltable } from './resaltar.js';
 
 const CAJA = { x: 8, y: 56, ancho: 410, alto: 70 };
-const FIN_SUPERADO = 'Celda destrabada. Atiende un AGV a la vez o usa el Controlador. ¡Listo para el turno 1!';
+const FIN_SUPERADO = 'Celda destrabada: atiende un AGV a la vez. Presiona O para ver la teoría (red, radar y Markov).';
 
 export class Tutorial extends Phaser.Scene {
   constructor() {
@@ -109,6 +109,9 @@ export class Tutorial extends Phaser.Scene {
     this.botonesFin.forEach((o) => o.setVisible(fin));
     this.salir.setVisible(!fin);
 
+    // Modo juego (GDD 19.13): el botón «Markov» o «Log» que señala el paso se ve aunque ese modo lo esconda.
+    const hg = this.scene.get('HUDGeneral');
+    if (hg) hg.destacarTutorial = !fin && paso.objetivo.tipo === 'hud' ? paso.objetivo.clave : null;
     const objetivo = fin ? null : this._objetivo();
     this.flecha.setVisible(!!objetivo);
     if (objetivo) this.flecha.setPosition(objetivo.x, objetivo.y - this._rebote);

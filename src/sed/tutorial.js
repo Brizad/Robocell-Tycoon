@@ -37,7 +37,8 @@ export const PASOS = [
   { id: 'ciclo', mensaje: 'El AGV descarga con la mesa y el robot. Mira el radar: amarillo y otra vez verde.', objetivo: { tipo: 'ninguno' }, evento: ['AGV1', 'fin_descarga'] },
   { id: 'deadlock1', mensaje: 'Ahora traba la celda a propósito. Atiende el AGV 1 (Q)…', objetivo: { tipo: 'barra', clave: 'agv1' }, evento: ['AGV1', 'reservar'] },
   { id: 'deadlock2', mensaje: '…y sin esperar, atiende el AGV 2 (W). Cada uno toma un recurso.', objetivo: { tipo: 'barra', clave: 'agv2' }, hecho: (c) => c.deadlock },
-  { id: 'fin', mensaje: '¡Celda trabada! Radar en rojo. Pulsa R para ver la red: las barras rojas no se pueden disparar.', objetivo: { tipo: 'ninguno' }, hecho: () => false },
+  // Último paso (GDD 19.13): el tutorial se juega en Modo juego; al final invita a ver la teoría con O.
+  { id: 'fin', mensaje: '¡Celda trabada! Radar en rojo. Presiona O para ver la teoría (red de Petri, radar y Markov).', objetivo: { tipo: 'ninguno' }, hecho: () => false },
 ];
 
 export class GuiaTutorial {

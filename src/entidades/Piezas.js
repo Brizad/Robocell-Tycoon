@@ -54,6 +54,7 @@ export class Piezas {
       .text(0, 0, '', { fontFamily: 'Arial', fontSize: '10px', fontStyle: 'bold', color: TEXTO_HEX.texto })
       .setOrigin(0.5, 0)
       .setDepth(PROFUNDIDAD + 3);
+    escena.registrarTecnico?.(this.contador); // el número de piezas ya está en el HUD: en Modo juego no va sobre el mapa
     this._baja = celda.alCambiar((e) => {
       if (e.tipo === 'automata' && e.maquina.startsWith('CNC')) {
         if (e.evento === 'cargar') this._cargar(e.maquina);
@@ -80,8 +81,10 @@ export class Piezas {
         .text(r.x, r.y + 2, nombre, { fontFamily: 'Arial', fontSize: '9px', fontStyle: 'bold', color: TEXTO_HEX.texto })
         .setOrigin(0.5, 0)
         .setDepth(5);
-      g.fillStyle(COLORES.panel, 0.7);
-      g.fillRoundedRect(r.x - t.width / 2 - 4, r.y, t.width + 8, t.height + 4, 3);
+      const fondo = this.escena.add.graphics().setDepth(4);
+      fondo.fillStyle(COLORES.panel, 0.7);
+      fondo.fillRoundedRect(r.x - t.width / 2 - 4, r.y, t.width + 8, t.height + 4, 3);
+      this.escena.registrarTecnico?.(t, fondo); // Modo juego: solo al pasar el mouse (GDD 19.13)
     }
   }
 

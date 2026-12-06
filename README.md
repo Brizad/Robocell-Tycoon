@@ -87,6 +87,7 @@ La tecla **F** (fuerza una falla del husillo para probar la consola de reparaci�
 | Últimos 10 eventos del log (Fase 2) | **L** | Menú del botón «Log» → «Ver últimos 10 eventos» |
 | Mapa de calor de las esperas (Fase 2) | **H** | — |
 | Generar un log de 300 casos (título, Fase 2) | **G** | Botón «Generar log (300 casos)» |
+| Modo juego / Modo análisis (solo cambia lo que se ve; el Modo análisis muestra el HUD de la guía) | **O** | Botón «Modo análisis (O)» / «Modo juego (O)» bajo el radar |
 
 ## Estructura
 

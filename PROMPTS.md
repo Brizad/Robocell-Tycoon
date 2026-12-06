@@ -893,3 +893,62 @@ logros nuevos y columna de la Fase 2 en Resultados. Minería en `analisis/mineri
 π_Ruptura = 6,45 %, y la mejora preventiva baja el retrabajo un 90 %. Graphviz no se pudo instalar (pide permisos de administrador):
 las figuras se dibujaron con matplotlib. Decisiones F2-A1 a F2-A32 en `docs/decisiones_por_confirmar.md`; resumen y pendientes en
 `docs/REPORTE_FASE2.md`.
+
+## Prompt 35 · Funcionó (con decisiones anotadas)
+
+*Modo juego y Modo análisis: dos vistas del mismo juego (tecla O). El Modo análisis muestra el HUD que exige la guía; el Modo juego
+esconde la teoría. No cambian reglas, modelos, puntaje, controles ni el log.*
+
+Fecha: 2026-12-06
+
+```text
+Objetivo: que RoboCell se sienta como un JUEGO sin perder nada de lo que exige
+la guía. Agrega 2 modos de vista que se cambian con la tecla O y con un botón
+siempre visible arriba ("Modo análisis (O)" / "Modo juego (O)").
+NO cambies reglas, modelos (autómatas, red de Petri, Markov), puntaje, controles
+ni el registro del log. Solo cambia qué se ve. Todo en español.
+
+1. MODO JUEGO (por defecto al empezar una partida)
+   - Se ve: la fábrica con sus animaciones, reloj y turno, puntaje y barra de
+     meta, tarjetas de entregas de metal, barra de control, el ícono y color
+     del estado de la herramienta sobre cada CNC, y las alertas.
+   - El radar queda como un solo círculo de color (verde/amarillo/rojo) sin los
+     cuadritos M0, M1... ni textos técnicos.
+   - Las fichas siguen moviéndose sobre el mapa, pero se oculta el panel de
+     fichas p1–p10 y el contador k.
+   - Las alertas usan solo frases simples ("La herramienta de la CNC 1 vibra:
+     cámbiala con <tecla>", "Fresar bloqueado: cierra la pinza"), sin fórmulas.
+   - Menos texto encima del mapa: etiquetas solo al pasar el mouse, salvo
+     CNC 1, CNC 2, Brazo y Mesa.
+
+2. MODO ANÁLISIS (tecla O)
+   - Se ve TODO lo que hay hoy, en las posiciones del GDD: panel de fichas
+     p1–p10 con m/k, radar completo con M0, M1..., contador k, botones Markov y
+     Log, alertas con la razón formal.
+   - Las teclas M (panel de Markov), I (inspector), E (exportar) y L (lista del
+     log) funcionan en LOS DOS modos; al usarlas desde Modo juego se abren normal.
+
+3. TUTORIAL Y AYUDA
+   - El tutorial empieza en Modo juego y al final tiene un paso corto: "Presiona
+     O para ver la teoría (red de Petri, radar y Markov)".
+   - La ayuda (?) y la intro "Cómo jugar" mencionan la tecla O.
+   - Recuerda el último modo elegido por jugador (localStorage con try/catch).
+
+4. REVISIÓN
+   - Nada encimado en los dos modos a 960×540 y en celular (script de solapes).
+   - En celular agrega el botón del modo también.
+   - Actualiza los scripts de navegador para probar ambos modos.
+   - npm test, npm run build, anota en docs/GDD.md (§18/§19) y en PROMPTS.md
+     que el Modo análisis muestra el HUD que exige la guía, regenera el ZIP de
+     la Fase 2, commit "Modo juego y modo analisis" y push a main.
+```
+
+Resultado: tecla **O** y botón «Modo análisis (O)» / «Modo juego (O)» bajo el radar (también en el celular). **El Modo análisis
+muestra el HUD que exige la guía**, en las posiciones del GDD (§14, §18 y §19.6): fichas p1–p10 con m/k, radar completo con M0, M1…,
+contador k, indicador y botones Markov y Log, Insp. y Red, rótulos y contadores del mapa, y alertas con la razón formal. El Modo
+juego (por defecto) deja la fábrica, el reloj, el puntaje, las tarjetas, la barra de control, el ícono de la herramienta y las
+alertas en frases simples; el radar es un solo círculo y los rótulos que no son CNC 1, CNC 2, Brazo y Mesa salen al pasar el mouse.
+M, I, E y L funcionan en los dos modos. El tutorial empieza en Modo juego y su último paso dice «Presiona O para ver la teoría»;
+la ayuda, la intro y la tabla de controles mencionan O; el último modo se guarda por jugador. `scripts/modos-navegador.mjs` juega el
+mismo turno con el piloto en los dos modos y da el mismo puntaje, el mismo paso k y la misma secuencia del log. Sin solapes en los
+dos modos a 960 × 540 y a 844 × 390. Detalle en `docs/GDD.md` §19.13; decisiones MV-1 a MV-7 en `docs/decisiones_por_confirmar.md`.

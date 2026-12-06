@@ -30,7 +30,8 @@ import { Efectos } from '../entidades/Efectos.js';
 import { Logros } from '../sed/logros.js';
 import { camaraLogica } from './camara.js';
 import { alternarPantallaCompleta } from '../pantalla.js';
-import { guardarLogros, registrarPuntaje, jugadorActual } from '../guardado.js';
+import { guardarLogros, registrarPuntaje, jugadorActual, modoVistaGuardado, guardarModoVista } from '../guardado.js';
+import { MODO_ANALISIS, modoInicial, otroModo } from '../vista.js';
 import { DESCRIPCION_MAQUINA } from '../textos.js';
 
 const ALTO_MURO = ALTOS.MURO; // px (docs/arte.md, sección 3)
@@ -43,6 +44,42 @@ export class Planta extends Phaser.Scene {
     super('Planta');
   }
 
+  /** Verdadero en Modo análisis (se ve todo el HUD que pide la guía). */
+  get enAnalisis() {
+    return this.modoVista === MODO_ANALISIS;
+  }
+
+  /** Rótulos técnicos del mapa (S1, D1, Entrada…): visibles en Modo análisis; en Modo juego salen al pasar el mouse (Etiquetas). */
+  registrarTecnico(...objetos) {
+    for (const o of objetos) {
+      if (!o) continue;
+      this.tecnicos.push(o);
+      o.setVisible(this.enAnalisis);
+    }
+  }
+
+  alternarModoVista() {
+    this.fijarModoVista(otroModo(this.modoVista));
+  }
+
+  /** Cambia el modo de vista, lo recuerda para el jugador (localStorage, sin errores si falla) y avisa a los HUD. */
+  fijarModoVista(modo) {
+    if (modo === this.modoVista) return;
+    this.modoVista = modo;
+    this.partida.modoVista = modo;
+    guardarModoVista(this.jugador, modo);
+    this._aplicarModoVista();
+    this.events.emit('modoVista', modo);
+  }
+
+  _aplicarModoVista() {
+    const a = this.enAnalisis;
+    for (const o of this.tecnicos) if (o.active) o.setVisible(a);
+    this.fichas?.marcarSucio?.();
+    if (this.rotulos) this.rotulos._clave = '';
+    this.estaciones?.refrescar?.();
+  }
+
   create() {
     camaraLogica(this);
     // Vista de la planta en coordenadas lógicas (zoom alrededor del centro de 960x540); _aplicarVista la pasa a la cámara real.
@@ -53,6 +90,9 @@ export class Planta extends Phaser.Scene {
     this.aleatorio = this.registry.get('aleatorio');
     this.partida = this.registry.get('partida'); // turno actual, puntaje acumulado y logros
     this.jugador = jugadorActual() ?? 'Jugador'; // jugador que eligió en el título (GDD 18.21)
+    // Modo de vista (GDD 19.13): Modo juego al empezar (el tutorial siempre); si el jugador ya eligió, su último modo.
+    this.modoVista = modoInicial({ tutorial: this.partida.tutorial, partida: this.partida.modoVista, guardado: modoVistaGuardado(this.jugador) });
+    this.tecnicos = []; // rótulos del mapa que en Modo juego salen solo al pasar el mouse
     this.sonidos = this.registry.get('sonidos');
     if (this.partida.rngInicio !== null) {
       // Reintento del turno: la misma semilla y el estado del generador del inicio del turno (GDD, sección 17).
@@ -433,6 +473,8 @@ export class Planta extends Phaser.Scene {
       if (h.consolaAbierta) return;
       this.vistaRed.alternar();
     });
+    // Tecla O (GDD 19.13): Modo juego <-> Modo análisis. Solo cambia lo que se ve.
+    e.on(ACCIONES.MODO_VISTA, () => this.alternarModoVista());
     e.on(ACCIONES.MAPA_CALOR, () => {
       // Con la consola de reparación abierta, H es una letra de la palabra (H C T C R): no abre el mapa.
       if (hud().consolaAbierta) return;

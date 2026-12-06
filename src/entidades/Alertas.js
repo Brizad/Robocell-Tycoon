@@ -1,8 +1,10 @@
 // Zona de alertas del HUD general: abajo a la derecha, x 540 a 952 y y 450 a 532 (docs/arte.md, sección 8).
-// Muestra los últimos avisos del núcleo (falla del husillo, puntos de la reparación, ayuda...).
+// Muestra los últimos avisos del núcleo (falla del husillo, puntos de la reparación, ayuda...). Cada aviso guarda dos textos: el
+// simple (Modo juego) y el formal (Modo análisis); se dibuja el del modo actual (docs/GDD.md, sección 19.13).
 
 import { COLORES, TEXTO_HEX } from '../config.js';
-import { razonRadarAmarillo, motivoLegible } from '../textos.js';
+import { textoAlerta } from '../textos.js';
+import { MODO_ANALISIS } from '../vista.js';
 
 const ZONA = { x: 540, y: 450, ancho: 412, alto: 82 };
 const LINEAS = 4;
@@ -12,10 +14,12 @@ export class Alertas {
   /**
    * @param {Phaser.Scene} escena
    * @param {import('../sed/celda.js').Celda} celda
+   * @param {() => string} [modo] Modo de vista actual ('juego' o 'analisis').
    */
-  constructor(escena, celda) {
+  constructor(escena, celda, modo = () => MODO_ANALISIS) {
     this.escena = escena;
     this.celda = celda;
+    this.modo = modo;
     this.avisos = []; // {texto, color, hasta}
     this.fondo = escena.add.graphics().setDepth(90).setScrollFactor(0);
     this.textos = [];
@@ -35,27 +39,16 @@ export class Alertas {
     this._baja = celda.alCambiar((e) => this._alEvento(e));
   }
 
-  /** Agrega un aviso. color: 'texto', 'espera', 'fallo' u 'operacion'. */
+  /** Agrega un aviso. texto: una frase (igual en los dos modos) o {juego, analisis}. color: 'texto', 'espera', 'fallo' u 'operacion'. */
   avisar(texto, color = 'texto') {
-    this.avisos.push({ texto, color: TEXTO_HEX[color] ?? TEXTO_HEX.texto, hasta: this.escena.time.now + DURACION });
+    const textos = typeof texto === 'string' ? { juego: texto, analisis: texto } : texto;
+    this.avisos.push({ textos, color: TEXTO_HEX[color] ?? TEXTO_HEX.texto, hasta: this.escena.time.now + DURACION });
     if (this.avisos.length > LINEAS) this.avisos.shift();
   }
 
   _alEvento(e) {
-    if (e.tipo === 'automata' && e.evento === 'falla_husillo') {
-      this.avisar(`${e.maquina}: falla del husillo. Pulsa «Reparar» y escribe H C T C R.`, 'fallo');
-    } else if (e.tipo === 'puntos') {
-      const signo = e.puntos > 0 ? '+' : '';
-      this.avisar(`${e.maquina ? `${e.maquina}: ` : ''}${signo}${e.puntos} puntos (${motivoLegible(e.motivo)})`, e.puntos > 0 ? 'operacion' : 'espera');
-    } else if (e.tipo === 'rechazo' && e.motivo === 'celda') {
-      this.avisar('Controlador de celda activo', 'espera'); // no resta puntos
-    } else if (e.tipo === 'rechazo' && e.motivo === 'supervisor') {
-      this.avisar(`Bloqueado: ${this.celda.razonSupervisor}`, 'fallo');
-    } else if (e.tipo === 'radar' && e.nivel === 'amarillo' && e.anterior !== 'amarillo') {
-      this.avisar(razonRadarAmarillo(this.celda.radar), 'espera'); // por qué el radar pasó a amarillo
-    } else if (e.tipo === 'deadlock') {
-      this.avisar('DEADLOCK: ninguna transición está habilitada.', 'fallo');
-    }
+    const a = textoAlerta(e, this.celda);
+    if (a) this.avisar(a, a.color);
   }
 
   /** Por cuadro: quita los avisos vencidos y dibuja el resto. */
@@ -63,9 +56,10 @@ export class Alertas {
     const ahora = this.escena.time.now;
     this.avisos = this.avisos.filter((a) => a.hasta > ahora);
     this._ajustarFondo(this.avisos.length);
+    const clave = this.modo() === MODO_ANALISIS ? 'analisis' : 'juego';
     this.textos.forEach((t, i) => {
       const a = this.avisos[i];
-      t.setText(a ? a.texto : '');
+      t.setText(a ? a.textos[clave] : '');
       if (a) t.setColor(a.color);
     });
   }

@@ -12,6 +12,16 @@ ok    borrar_puntajes: ningún texto se sale de la pantalla
 ok    borrar_puntajes: ningún texto se encima con otro 
 ok    titulo_controles: ningún texto se sale de la pantalla 
 ok    titulo_controles: ningún texto se encima con otro 
+ok    la partida empieza en Modo juego 
+ok    planta_modo_juego: ningún texto se sale de la pantalla 
+ok    planta_modo_juego: ningún texto se encima con otro 
+ok    panel_modo_juego: ningún texto se sale de la pantalla 
+ok    panel_modo_juego: ningún texto se encima con otro 
+ok    lista_log_modo_juego: ningún texto se sale de la pantalla 
+ok    lista_log_modo_juego: ningún texto se encima con otro 
+ok    menu_log_modo_juego: ningún texto se sale de la pantalla 
+ok    menu_log_modo_juego: ningún texto se encima con otro 
+ok    O pasa a Modo análisis 
 ok    planta: ningún texto se sale de la pantalla 
 ok    planta: ningún texto se encima con otro 
 ok    tooltip_gris: ningún texto se sale de la pantalla 
@@ -47,10 +57,15 @@ ok    resultados: ningún texto se sale de la pantalla
 ok    resultados: ningún texto se encima con otro 
 ok    resultados_ficha: ningún texto se sale de la pantalla 
 ok    resultados_ficha: ningún texto se encima con otro 
+ok    el tutorial empieza en Modo juego aunque el jugador eligió Modo análisis 
 ok    tutorial_planta: ningún texto se sale de la pantalla 
 ok    tutorial_planta: ningún texto se encima con otro 
 ok    tutorial_panel: ningún texto se sale de la pantalla 
 ok    tutorial_panel: ningún texto se encima con otro 
+ok    tutorial_panel_derecha: ningún texto se sale de la pantalla 
+ok    tutorial_panel_derecha: ningún texto se encima con otro 
+ok    tutorial_modo_analisis: ningún texto se sale de la pantalla 
+ok    tutorial_modo_analisis: ningún texto se encima con otro 
 ok    tutorial_inspector: ningún texto se sale de la pantalla 
 ok    tutorial_inspector: ningún texto se encima con otro 
 ok    con el tutorial, el Inspector oculta la caja y la flecha 
@@ -59,8 +74,12 @@ ok    tutorial_pausa: ningún texto se sale de la pantalla
 ok    tutorial_pausa: ningún texto se encima con otro 
 ok    movil_844x390_titulo: ningún texto se sale de la pantalla 
 ok    movil_844x390_titulo: ningún texto se encima con otro 
+ok    celular: el jugador vuelve en su último modo (Modo análisis) 
 ok    movil_844x390_planta: ningún texto se sale de la pantalla 
 ok    movil_844x390_planta: ningún texto se encima con otro 
+ok    celular: el botón «Modo juego (O)» pasa a Modo juego 
+ok    movil_844x390_modo_juego: ningún texto se sale de la pantalla 
+ok    movil_844x390_modo_juego: ningún texto se encima con otro 
 ok    táctil: mantener 0,5 s muestra el tooltip de 2 líneas 
 ok    movil_844x390_tooltip: ningún texto se sale de la pantalla 
 ok    movil_844x390_tooltip: ningún texto se encima con otro 

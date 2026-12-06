@@ -231,10 +231,17 @@ export class FichasPlanta {
       else dibujarFicha(l.g, l.nombre, p.x, p.y, 1);
       l.contador.setPosition(p.x, p.y + (vacio ? 12 : 12)).setText(`${l.mostrado}/${l.k}`);
       l.contador.setFontSize(vacio ? '8px' : '10px').setColor(vacio ? '#566170' : TEXTO_HEX.texto).setAlpha(vacio ? 0.8 : 1);
+      // Modo juego (GDD 19.13): las fichas se siguen moviendo, pero sin el contador m/k (vuelve con la vista de la red, R).
+      l.contador.setVisible(this.escena.enAnalisis !== false || !!this.escena.vistaRed?.activa);
       l.rotulo?.setPosition(p.x, p.y).setVisible(!vacio);
       l.sucio = false;
     }
     this._dibujarConflictos();
+  }
+
+  /** Vuelve a dibujar todos los lugares en el siguiente cuadro (al cambiar el modo de vista). */
+  marcarSucio() {
+    for (const l of this.lugares) l.sucio = true;
   }
 
   /** Conflictos: dos transiciones habilitadas que compiten por la misma ficha se resaltan en naranja. */

@@ -274,3 +274,15 @@ export function textoTooltip(d) {
   if (d.razon) return `${d.razon.simple}\n${d.razon.formal}`;
   return d.tip;
 }
+
+/**
+ * Tooltip en Modo juego (docs/GDD.md, sección 19.13): solo la frase simple, sin δ, eventos ni marcados.
+ * El verde dice qué hace el botón y su tecla; el gris y el rojo, por qué no se puede.
+ */
+export function textoTooltipJuego(d) {
+  if (d.razon) return d.razon.simple;
+  if (d.tipo === 'reparar') return d.tip;
+  if (d.fresando) return 'Fresando: termina sola a los 10 s.';
+  if (d.tipo === 'verde') return `${d.verbo}${d.tecla ? ` (${d.tecla})` : ''}.`;
+  return d.tip;
+}

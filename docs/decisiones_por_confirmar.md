@@ -129,3 +129,15 @@ indicado.
 | F2-A30 | Etiqueta de la herramienta | Al adelantar mucho el reloj de golpe (pruebas), cada paso creaba su etiqueta «Herramienta: …» con un tween y se apilaban miles. Ahora cada CNC tiene una sola etiqueta viva: la nueva reemplaza a la anterior. En el juego normal no cambia nada | `src/entidades/EntidadCNC.js` |
 | F2-A31 | Frecuencias con 1000 pasos | Con 1000 pasos en la corrida de Node (`validar-fase2.mjs`) solo Ruptura queda a 0,02 de π (la máxima diferencia es 0,07 en Nueva; en la partida del navegador, 1003 pasos, quedan las cuatro), aunque la chi-cuadrado de las transiciones no rechaza P (p = 0,18). No se cambió la matriz ni la semilla: se informa también la corrida de 10 000 pasos (diferencia máxima 0,011) | `docs/modelo/markov.md` §12, informe 6.b |
 | F2-A32 | ZIP de la Fase 2 | `npm run empaquetar` deja `Grupo2_RoboCell_Fase2.zip` (dist/, máximo **5 MB** por Moodle) y `Grupo2_RoboCell_Fase2_completo.zip` (proyecto con `analisis/` sin `.venv`). Los ZIP de la Fase 1 ya no se generan | `scripts/empaquetar.py` |
+
+### Modos de vista: Modo juego y Modo análisis (prompt 35, GDD 19.13): revisar
+
+| N.º | Tema | Qué se decidió | Por qué |
+|---|---|---|---|
+| MV-1 | Lugar del botón del modo | Bajo el radar (66 × 44 px en x 886–952, y 52–96). Con el panel de una máquina a la derecha pasa a x 422–488 y las tarjetas de entregas se corren a la izquierda | En la barra superior no quedaba sitio (el radar completo ocupa x 770–952). Así el botón siempre se ve y nunca tapa el título ni la X del panel |
+| MV-2 | Paso final del tutorial | El paso «fin» (celda trabada) ahora termina con «Presiona O para ver la teoría (red de Petri, radar y Markov)» en vez de agregar un paso 21 | El tutorial sigue con 20 pasos y la frase sale justo cuando el radar se pone rojo, que es cuando la teoría explica lo que pasó |
+| MV-3 | Botones Markov y Log en el tutorial | En Modo juego esos botones no se ven, pero en los pasos «Pulsa M» y «Pulsa E» aparecen (con la flecha) | En el celular no hay teclas: sin el botón no se podría terminar el paso |
+| MV-4 | Tooltips en Modo juego | Los botones de la barra muestran solo la frase simple («No puedes fresar: …», «Meter bloque (C).»); la razón formal queda en Modo análisis | La consigna pide «solo frases simples» en Modo juego |
+| MV-5 | Rótulos al pasar el mouse | En Modo juego AGV 1, AGV 2, S1, S2, D1, D2, Entrada y Piezas terminadas se esconden y aparecen al pasar el mouse (o al tocar); la etiqueta de cada lugar dice solo el sitio, sin pN ni m/k | La consigna deja fijos solo CNC 1, CNC 2, Brazo y Mesa |
+| MV-6 | Entre turnos y por jugador | El modo se guarda por jugador (`modoVista` en localStorage, con try/catch) y se conserva entre turnos; el tutorial empieza siempre en Modo juego (si se pulsa O dentro del tutorial y se reintenta, se respeta) | La consigna pide recordar el último modo, y que el tutorial empiece en Modo juego |
+| MV-7 | Pruebas de navegador antiguas | `juego-`, `markov-` y `movil-navegador.mjs` fijan Modo análisis al empezar, porque revisan el HUD completo de la guía; `modos-navegador.mjs` prueba los dos modos | Así siguen probando lo mismo que antes |

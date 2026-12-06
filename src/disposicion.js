@@ -48,7 +48,15 @@ export const BOTONES = {
   herr1: boton(728, 400, 46, 46),
   fresar2: boton(778, 400, 124, 46),
   herr2: boton(906, 400, 46, 46),
+  // Modos de vista (docs/GDD.md, sección 19.13): «Modo análisis (O)» / «Modo juego (O)», bajo el radar y siempre visible.
+  modo: boton(886, 52, 66, 44),
 };
+
+// Radar en Modo juego: solo el círculo de color (el resto de la zona del radar queda libre).
+export const RADAR_JUEGO = { x: 770, y: 8, ancho: 40, alto: 40 };
+// Con el panel de una máquina a la derecha (x 492–952) el botón del modo pasa a su izquierda, entre el cuadro del tutorial
+// (x 8–418) y el panel. Las tarjetas de entregas se corren a x 30–396 (y «+n» a x 400–416) para dejarle sitio.
+export const BOTON_MODO_ALTERNO = { x: 422, y: 52 };
 
 // Botón de la barra de control de cada verbo (ids de src/sed/controles.js).
 export const BOTON_DE_VERBO = {

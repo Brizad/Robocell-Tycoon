@@ -28,6 +28,7 @@ export const ACCIONES = {
   EXPORTAR_LOG: 'exportarLog', // tecla E: exporta el Event Log (Fase 2, guía 5.6; «Cerrar pinza» pasó a S)
   LISTA_LOG: 'listaLog', // tecla L: lista de los últimos eventos del log (Fase 2, guía 5.7.5; decisión F2-6)
   MAPA_CALOR: 'mapaCalor', // tecla H: mapa de calor de las esperas sobre el piso (Fase 2, guía 5.8)
+  MODO_VISTA: 'modoVista', // tecla O: Modo juego <-> Modo análisis (solo cambia lo que se ve; docs/GDD.md, sección 19.13)
   DEMO: 'demo', // tecla F2: modo demostración (el piloto juega solo); D es «Sacar pieza»
   PUNTERO: 'puntero', // el puntero se mueve: {x, y}
   ARRASTRE: 'arrastre', // arrastre con mouse o un dedo: {dx, dy}
@@ -156,6 +157,7 @@ export class GestorEntrada {
     else if (k === 'k') this._emitir(ACCIONES.PANTALLA_COMPLETA);
     else if (k === 'l') this._emitir(ACCIONES.LISTA_LOG);
     else if (k === 'h') this._emitir(ACCIONES.MAPA_CALOR);
+    else if (k === 'o') this._emitir(ACCIONES.MODO_VISTA);
     else if (k === 'Escape') this._emitir(ACCIONES.CERRAR);
     else if (k === 'F1') {
       evento.preventDefault(); // evita la ayuda del navegador

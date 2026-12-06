@@ -9,6 +9,9 @@
 // los 7 botones del brazo (y 400–446, a la izquierda), «Fresar» de cada CNC (a la derecha) y, en el hueco de abajo entre las
 // fichas y las alertas, «Atender AGV 1», «Atender AGV 2» y «Controlador de celda». Cada botón (y su tecla) dispara UN evento.
 // No hay textos de ayuda fijos: las explicaciones salen solo al pasar el mouse o tocar un botón.
+// Modos de vista (docs/GDD.md, sección 19.13; tecla O y botón «Modo análisis (O)» / «Modo juego (O)» bajo el radar): en Modo juego
+// se esconden el panel de fichas p1–p10, el contador k, el indicador de Markov, los nombres del radar (M0, M1…) y los botones
+// Markov, Log, Insp. y Red; el radar queda como un solo círculo de color. Las teclas M, I, E, L y R funcionan en los dos modos.
 
 import { COLORES, TEXTO_HEX, PUNTOS, VELOCIDADES, UMBRAL_AVISO, PASOS_AVISO } from '../config.js';
 import { nombreMarcado } from '../sed/cobertura.js';
@@ -17,12 +20,13 @@ import { ACCIONES } from '../entrada/gestorEntrada.js';
 import { Alertas } from '../entidades/Alertas.js';
 import { camaraLogica } from './camara.js';
 import { avisoTurno, tarjetaTurno, TIP_RADAR, etiquetasEntregas, cuentaEntrega } from '../textos.js';
-import { VERBOS, PREVENTIVOS, describir, progresoFresado, textoTooltip } from '../sed/controles.js';
+import { VERBOS, PREVENTIVOS, describir, progresoFresado, textoTooltip, textoTooltipJuego } from '../sed/controles.js';
+import { MODO_ANALISIS, textoBotonModo, TIP_MODO, TIP_RADAR_JUEGO } from '../vista.js';
 import { dibujarHerramienta, colorHerramienta } from '../arte/herramienta.js';
 import { aspectoDe } from '../arte/estados.js';
 import { resaltable, fijarBorde } from './resaltar.js';
 import { alMantener } from './mantener.js';
-import { ZONAS, BOTONES, BOTON_TACTIL, BOTON_DE_VERBO, LISTA_LOG, MENU_EXPORTAR } from '../disposicion.js';
+import { ZONAS, BOTONES, BOTON_TACTIL, BOTON_DE_VERBO, LISTA_LOG, MENU_EXPORTAR, BOTON_MODO_ALTERNO, RADAR_JUEGO } from '../disposicion.js';
 import { exportarCSV } from '../telemetria/exportarCSV.js';
 import { exportarXES } from '../telemetria/exportarXES.js';
 import { descargar, nombreArchivo } from '../telemetria/descarga.js';
@@ -47,13 +51,14 @@ export class HUDGeneral extends Phaser.Scene {
     this._fondo();
     this._relojTurno();
     // Las alertas viven en esta escena (la de más arriba): ningún panel las tapa (docs/GDD.md, sección 18.3).
-    this.alertas = new Alertas(this, this.celda);
+    this.alertas = new Alertas(this, this.celda, () => this.planta.modoVista);
     this._zona(ZONAS.alertas);
     this._puntaje();
     this._tarjetasPedidos();
     this._radar();
     this._panelFichas();
     this._botonesTactiles();
+    this._botonModo();
     this._barraControl();
     this._contadorLog();
     this._menuExportar();
@@ -63,8 +68,14 @@ export class HUDGeneral extends Phaser.Scene {
     this._logros = [];
     this._bajaLogro = (logro) => this._logros.push(logro);
     this.planta.events.on('logro', this._bajaLogro);
+    this.destacarTutorial = null; // botón del HUD que señala el tutorial (se ve aunque el modo lo esconda)
+    this._claveVista = '';
+    this._alModo = () => { this._sobre = null; };
+    this.planta.events.on('modoVista', this._alModo);
+    this._aplicarVista();
     this.events.on('shutdown', () => {
       this.planta.events.off('logro', this._bajaLogro);
+      this.planta.events.off('modoVista', this._alModo);
       this.alertas.destruir();
     });
   }
@@ -79,7 +90,12 @@ export class HUDGeneral extends Phaser.Scene {
 
   /** Verdadero si el punto cae sobre el HUD (el clic no llega a la planta). */
   contiene(x, y) {
-    return this.rects.some((r) => x >= r.x && x <= r.x + r.ancho && y >= r.y && y <= r.y + r.alto);
+    return this.rects.some((r) => (!r.activa || r.activa()) && x >= r.x && x <= r.x + r.ancho && y >= r.y && y <= r.y + r.alto);
+  }
+
+  /** Modo análisis: se ve todo el HUD que pide la guía (docs/GDD.md, sección 19.13). */
+  get enAnalisis() {
+    return this.planta.modoVista === MODO_ANALISIS;
   }
 
   _zona(r) {
@@ -87,14 +103,26 @@ export class HUDGeneral extends Phaser.Scene {
   }
 
   _fondo() {
-    const g = this.add.graphics();
-    for (const z of [ZONAS.reloj, ZONAS.puntaje, ZONAS.radar, ZONAS.fichas]) {
+    const marco = (g, z) => {
       g.fillStyle(COLORES.panel, 0.85);
       g.fillRect(z.x, z.y, z.ancho, z.alto);
       g.lineStyle(1, COLORES.banda, 1);
       g.strokeRect(z.x, z.y, z.ancho, z.alto);
+    };
+    const g = this.add.graphics();
+    for (const z of [ZONAS.reloj, ZONAS.puntaje]) {
+      marco(g, z);
       this._zona(z);
     }
+    // El radar y las fichas cambian con el modo de vista: en Modo juego el radar es solo el círculo y no hay panel de fichas.
+    this.fondoRadar = { completo: this.add.graphics(), juego: this.add.graphics() };
+    marco(this.fondoRadar.completo, ZONAS.radar);
+    marco(this.fondoRadar.juego, RADAR_JUEGO);
+    this._zona({ ...ZONAS.radar, activa: () => this.enAnalisis });
+    this._zona({ ...RADAR_JUEGO, activa: () => !this.enAnalisis });
+    this.fondoFichas = this.add.graphics();
+    marco(this.fondoFichas, ZONAS.fichas);
+    this._zona({ ...ZONAS.fichas, activa: () => this.enAnalisis });
   }
 
   // ---- Event Log (guía 5.7.5): contador bajo el radar y lista de los últimos 10 eventos (tecla L) ----
@@ -261,6 +289,7 @@ export class HUDGeneral extends Phaser.Scene {
           if (panel.abierto) panel.elegirCNC(cnc);
           else this.planta.abrirPanelMarkov?.(cnc);
         });
+        r.zona = zona;
         return r;
       });
       this.indicadorMarkov = { g, cuadros };
@@ -369,10 +398,12 @@ export class HUDGeneral extends Phaser.Scene {
     this.radarG = this.add.graphics();
     this.radarNombre = this.add.text(z.x + 42, z.y + 2, '', ESTILO({ fontSize: '20px', fontStyle: 'bold' }));
     this.radarTitulo = this.add.text(z.x + 42, z.y + 26, 'Radar', ESTILO({ fontSize: '9px', color: '#8794a3' }));
-    this.add.text(z.x + 139, z.y + 28, 'últimos estados', ESTILO({ fontSize: '8px', color: '#8794a3' })).setOrigin(0.5, 0);
-    // Al pasar el mouse (o tocar): qué significa el nombre del marcado y cada color.
+    this.radarUltimos = this.add.text(z.x + 139, z.y + 28, 'últimos estados', ESTILO({ fontSize: '8px', color: '#8794a3' })).setOrigin(0.5, 0);
+    // Al pasar el mouse (o tocar): qué significa el nombre del marcado y cada color. En Modo juego, solo el círculo y una frase.
     const zona = this.add.rectangle(z.x, z.y, z.ancho, z.alto, 0x000000, 0).setOrigin(0).setInteractive({ useHandCursor: true });
+    this.zonaRadar = zona;
     zona.on('pointerover', (p) => {
+      if (!this.enAnalisis) { this._sobre = { texto: TIP_RADAR_JUEGO, hasta: p?.wasTouch ? this.time.now + 4000 : undefined }; return; }
       const h = this.celda.historialMarcados;
       const nombre = (h.length ? nombreMarcado(h[h.length - 1].M) : null) ?? 'M0';
       this._sobre = { texto: TIP_RADAR.replace('M6', nombre), hasta: p?.wasTouch ? this.time.now + 4000 : undefined };
@@ -444,7 +475,9 @@ export class HUDGeneral extends Phaser.Scene {
     rect.on('pointerover', (p) => { this._sobre = { texto: typeof tip === 'function' ? tip() : tip, hasta: p?.wasTouch ? this.time.now + 2500 : undefined }; });
     rect.on('pointerout', () => { this._sobre = null; });
     rect.on('pointerup', () => { this.planta.sonidos.clic(); accion(); });
-    this._zona({ x, y, ancho, alto });
+    const zona = opciones.zona ?? { x, y, ancho, alto };
+    if (opciones.activa) zona.activa = opciones.activa;
+    this._zona(zona);
     return { rect, texto };
   }
 
@@ -456,16 +489,16 @@ export class HUDGeneral extends Phaser.Scene {
     });
     this.botonPausa = this._boton(BOTONES.pausa.x, BOTONES.pausa.y, BOTON_TACTIL, BOTON_TACTIL, '', emitir(ACCIONES.PAUSA), 'Pausa y menú (P): continuar, reiniciar el turno, ayuda, sonido y título');
     this.iconoPausa = this.add.graphics();
-    this.botonInspector = this._boton(BOTONES.inspector.x, BOTONES.inspector.y, BOTON_TACTIL, BOTON_TACTIL, 'Insp.', emitir(ACCIONES.INSPECTOR), 'Inspector (I): ecuación de estado y árbol de cobertura; pausa la simulación', { fuente: '10px' });
-    this.botonRed = this._boton(BOTONES.red.x, BOTONES.red.y, BOTON_TACTIL, BOTON_TACTIL, 'Red', emitir(ACCIONES.RED_PETRI), 'Red de Petri (R): muestra las fichas y las transiciones sobre la planta', { fuente: '11px' });
+    this.botonInspector = this._boton(BOTONES.inspector.x, BOTONES.inspector.y, BOTON_TACTIL, BOTON_TACTIL, 'Insp.', emitir(ACCIONES.INSPECTOR), 'Inspector (I): ecuación de estado y árbol de cobertura; pausa la simulación', { fuente: '10px', activa: () => this.enAnalisis });
+    this.botonRed = this._boton(BOTONES.red.x, BOTONES.red.y, BOTON_TACTIL, BOTON_TACTIL, 'Red', emitir(ACCIONES.RED_PETRI), 'Red de Petri (R): muestra las fichas y las transiciones sobre la planta', { fuente: '11px', activa: () => this.enAnalisis });
     this.botonAyuda = this._boton(BOTONES.ayuda.x, BOTONES.ayuda.y, BOTON_TACTIL, BOTON_TACTIL, '?', emitir(ACCIONES.AYUDA), 'Ayuda: cómo se juega, atajos, controles y colores (?)', { fuente: '22px' });
     this.botonSilencio = this._boton(BOTONES.silencio.x, BOTONES.silencio.y, BOTON_TACTIL, BOTON_TACTIL, '', emitir(ACCIONES.SILENCIO), () => (this.planta.sonidos.silenciado ? 'Activar el sonido (N)' : 'Silenciar el sonido (N)'));
     this.iconoSilencio = this.add.graphics();
     this.botonPantalla = this._boton(BOTONES.pantalla.x, BOTONES.pantalla.y, BOTON_TACTIL, BOTON_TACTIL, '⛶', emitir(ACCIONES.PANTALLA_COMPLETA), 'Pantalla completa (K)', { fuente: '22px' });
     // Fase 2: panel de Markov (M, no pausa) y exportar el Event Log (E: menú CSV / XES, guía 5.7.6).
     const { markov, log } = BOTONES;
-    this.botonMarkov = this._boton(markov.x, markov.y, markov.ancho, markov.alto, 'Markov', emitir(ACCIONES.PANEL_MARKOV), 'Panel de Markov (M): la cadena de desgaste de la herramienta. No pausa la simulación', { fuente: '10px' });
-    this.botonLog = this._boton(log.x, log.y, log.ancho, log.alto, 'Log', emitir(ACCIONES.EXPORTAR_LOG), () => `${this.textoContadorLog}. E: exportar CSV o XES · L: últimos 10 eventos`, { fuente: '11px' });
+    this.botonMarkov = this._boton(markov.x, markov.y, markov.ancho, markov.alto, 'Markov', emitir(ACCIONES.PANEL_MARKOV), 'Panel de Markov (M): la cadena de desgaste de la herramienta. No pausa la simulación', { fuente: '10px', activa: () => this._seVe('markov') });
+    this.botonLog = this._boton(log.x, log.y, log.ancho, log.alto, 'Log', emitir(ACCIONES.EXPORTAR_LOG), () => `${this.textoContadorLog}. E: exportar CSV o XES · L: últimos 10 eventos`, { fuente: '11px', activa: () => this._seVe('log') });
   }
 
   _dibujarTactiles() {
@@ -553,7 +586,7 @@ export class HUDGeneral extends Phaser.Scene {
         if (p?.wasTouch) {
           b.largo = alMantener(this, () => {
             b.tipLargo = true;
-            this._sobre = { texto: textoTooltip(describir(this.celda, v.id)), hasta: this.time.now + 3500 };
+            this._sobre = { texto: this._tipControl(describir(this.celda, v.id)), hasta: this.time.now + 3500 };
           });
         }
       });
@@ -564,7 +597,7 @@ export class HUDGeneral extends Phaser.Scene {
         this.pulsarControl(v.id, 'puntero');
       });
       rect.on('pointerout', () => { this._hundir(b, false); b.largo?.remove(); if (!b.tipLargo) this._sobre = null; });
-      rect.on('pointerover', (p) => { if (!p?.wasTouch) this._sobre = { texto: textoTooltip(describir(this.celda, v.id)) }; });
+      rect.on('pointerover', (p) => { if (!p?.wasTouch) this._sobre = { texto: this._tipControl(describir(this.celda, v.id)) }; });
       this._zona({ x, y, ancho, alto });
       this.controles[v.id] = b;
     }
@@ -591,7 +624,7 @@ export class HUDGeneral extends Phaser.Scene {
     this.time.delayedCall(110, () => this._hundir(b, false));
     // Con TECLA no sale ningún tooltip (no se frena el ritmo): solo el temblor, el sonido y el −15 si es rojo.
     // Con el mouse, el tooltip de 2 líneas sigue a la vista.
-    if (origen !== 'tecla' && !r.ok && !r.reparar) this._sobre = { texto: textoTooltip(r), hasta: this.time.now + 3000 };
+    if (origen !== 'tecla' && !r.ok && !r.reparar) this._sobre = { texto: this._tipControl(r), hasta: this.time.now + 3000 };
     return r;
   }
 
@@ -838,6 +871,67 @@ export class HUDGeneral extends Phaser.Scene {
 
   // ---- Por cuadro ----
 
+  // ---- Modos de vista (docs/GDD.md, sección 19.13) ----
+
+  /** Botón «Modo análisis (O)» / «Modo juego (O)»: bajo el radar, siempre visible (también en el celular). */
+  _botonModo() {
+    const b = BOTONES.modo;
+    this.zonaModo = { x: b.x, y: b.y, ancho: b.ancho, alto: b.alto };
+    this.botonModo = this._boton(b.x, b.y, b.ancho, b.alto, '', () => this.planta.alternarModoVista(), () => TIP_MODO[this.planta.modoVista], { fuente: '10px', zona: this.zonaModo });
+    this.botonModo.rect.setDepth(40);
+    this.botonModo.texto.setDepth(41).setAlign('center');
+  }
+
+  /** Con el panel de una máquina abierto a la derecha (x 492–952) el botón se pasa a su izquierda para no tapar su título. */
+  _colocarBotonModo(derecha) {
+    const b = BOTONES.modo;
+    const pos = derecha ? BOTON_MODO_ALTERNO : b;
+    if (pos.x === this.zonaModo.x && pos.y === this.zonaModo.y) return;
+    this.zonaModo.x = pos.x;
+    this.zonaModo.y = pos.y;
+    this.botonModo.rect.setPosition(pos.x, pos.y);
+    this.botonModo.texto.setPosition(pos.x + b.ancho / 2, pos.y + b.alto / 2);
+  }
+
+  /** ¿Se ve el botón «markov» o «log»? En Modo análisis siempre; en Modo juego solo si el tutorial lo señala. */
+  _seVe(clave) {
+    return this.enAnalisis || this.destacarTutorial === clave;
+  }
+
+  /** Tooltip de un botón de la barra: en Modo juego solo la frase simple; en Modo análisis, también la razón formal. */
+  _tipControl(d) {
+    return this.enAnalisis ? textoTooltip(d) : textoTooltipJuego(d);
+  }
+
+  /** Muestra u oculta lo que depende del modo (solo cuando cambia algo). */
+  _aplicarVista() {
+    const a = this.enAnalisis;
+    const markov = this._seVe('markov');
+    const log = this._seVe('log');
+    const clave = `${a}|${markov}|${log}|${this.celdasFichas?.length ?? 0}|${this.radarNombres?.length ?? 0}`;
+    if (clave === this._claveVista) return;
+    this._claveVista = clave;
+    const ver = (objs, v) => objs.forEach((o) => o?.setVisible(v));
+    ver([this.txtK, this.radarNombre, this.radarTitulo, this.radarUltimos, this.radarMini, this.fondoRadar.completo, this.fondoFichas, this.fichasG], a);
+    ver(this.radarNombres, a);
+    ver(this.fichasTextos, a);
+    ver((this.celdasFichas ?? []).map((c) => c.zona), a);
+    this.fondoRadar.juego.setVisible(!a);
+    if (this.indicadorMarkov) {
+      this.indicadorMarkov.g.setVisible(a);
+      ver(this.indicadorMarkov.cuadros.map((r) => r.zona), a);
+    }
+    ver([this.botonInspector.rect, this.botonInspector.texto, this.botonRed.rect, this.botonRed.texto], a);
+    ver([this.botonMarkov.rect, this.botonMarkov.texto], markov);
+    ver([this.botonLog.rect, this.botonLog.texto, this.txtLog], log);
+    // Zona del radar que responde al mouse: entera en Modo análisis, solo el círculo en Modo juego.
+    const r = a ? ZONAS.radar : RADAR_JUEGO;
+    this.zonaRadar.setPosition(r.x, r.y).setSize(r.ancho, r.alto);
+    this.zonaRadar.input?.hitArea?.setSize(r.ancho, r.alto);
+    this.botonModo.texto.setText(textoBotonModo(this.planta.modoVista).replace('Modo ', 'Modo\n'));
+    this.botonModo.rect.setFillStyle(a ? COLORES.mantenimiento : COLORES.banda);
+  }
+
   update() {
     const c = this.celda;
     const r = c.reloj;
@@ -869,7 +963,7 @@ export class HUDGeneral extends Phaser.Scene {
     }
     this.txtVelocidad.setText(`Vel. x${r.velocidad}${r.enPausa ? ' · pausa' : ''}`);
     this.txtK.setText(`k = ${this.planta.markov?.k ?? 0}`);
-    this._dibujarIndicadorMarkov();
+    if (this.enAnalisis) this._dibujarIndicadorMarkov();
     this.txtPuntaje.setText(String(c.puntaje)).setColor(c.puntaje < 0 ? TEXTO_HEX.fallo : TEXTO_HEX.texto);
     this.txtPiezas.setText(tutorial ? `Piezas ${c.estadisticas.piezas}` : `Piezas ${c.estadisticas.piezas}/${c.turno.meta}`);
     this._dibujarObjetivo();
@@ -881,9 +975,12 @@ export class HUDGeneral extends Phaser.Scene {
     const hud = this.scene.get('HUDMaquina');
     const derecha = hud?.abierto && hud.panelX > 480;
     const izquierda = hud?.abierto && !derecha;
-    this.contTarjetas.x = derecha ? -200 : izquierda ? 200 : tutorial ? 130 : 0;
+    // El botón del modo va en x 860–952 (o a la izquierda del panel de la derecha): las tarjetas le dejan sitio.
+    this.contTarjetas.x = derecha ? -270 : izquierda ? 170 : tutorial ? 130 : 0;
+    this._colocarBotonModo(derecha);
+    this._aplicarVista();
     this.contTarjetas.y = tutorial && derecha ? 82 : 0;
-    this._dibujarFichas();
+    if (this.enAnalisis) this._dibujarFichas();
     this._dibujarTactiles();
     this._dibujarControles();
     this._dibujarDespacho();
@@ -949,7 +1046,7 @@ export class HUDGeneral extends Phaser.Scene {
         m.lineStyle(2, COLORES.texto, 1);
         m.strokeRoundedRect(x - 13, y - 9, 26, 18, 3);
       }
-      this.radarNombres.push(this.add.text(x, y, nombreMarcado(h.M) ?? '·', { fontFamily: 'Arial', fontSize: '10px', fontStyle: 'bold', color: '#161b22' }).setOrigin(0.5));
+      this.radarNombres.push(this.add.text(x, y, nombreMarcado(h.M) ?? '·', { fontFamily: 'Arial', fontSize: '10px', fontStyle: 'bold', color: '#161b22' }).setOrigin(0.5).setVisible(this.enAnalisis));
     });
   }
 }

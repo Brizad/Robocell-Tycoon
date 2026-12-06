@@ -2,7 +2,7 @@
 // tapaba el título del Inspector y el cuadro del tutorial. Esta prueba evita que vuelva a pasar: nada se encima y todo cabe.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ZONAS, BOTONES, BOTON_TACTIL, ANCHO_LOGICO, ALTO_LOGICO } from '../src/disposicion.js';
+import { ZONAS, BOTONES, BOTON_TACTIL, ANCHO_LOGICO, ALTO_LOGICO, BOTON_MODO_ALTERNO, PANEL_MAQUINA, RADAR_JUEGO } from '../src/disposicion.js';
 
 const todos = [
   ...Object.entries(ZONAS).map(([nombre, r]) => ({ nombre: `zona ${nombre}`, ...r })),
@@ -58,4 +58,13 @@ test('pantalla de título: la columna del juego y la de «Mejores puntajes» no 
   for (const r of [izquierda, puntajes]) assert.ok(r.x + r.ancho <= ANCHO_LOGICO && r.y + r.alto <= ALTO_LOGICO);
   // 10 filas de 36 px + cabecera (72) + botón «Borrar puntajes» (52) caben en la columna.
   assert.ok(72 + 10 * 36 + 52 <= puntajes.alto + 4);
+});
+
+test('botón del modo de vista (19.13): bajo el radar y, con el panel a la derecha, entre el cuadro del tutorial y el panel', () => {
+  const b = BOTONES.modo;
+  assert.ok(b.y >= 52, 'el botón va bajo la barra superior');
+  const alterno = { ...BOTON_MODO_ALTERNO, ancho: b.ancho, alto: b.alto };
+  assert.ok(alterno.x >= 418 + 2, 'no tapa el cuadro del tutorial (x 8–418)');
+  assert.ok(alterno.x + alterno.ancho <= PANEL_MAQUINA.xDerecha, 'no tapa el panel de una máquina a la derecha');
+  assert.ok(RADAR_JUEGO.x + RADAR_JUEGO.ancho <= ANCHO_LOGICO && RADAR_JUEGO.y + RADAR_JUEGO.alto <= 52, 'el círculo del radar cabe en la barra');
 });

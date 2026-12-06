@@ -464,6 +464,11 @@ Estas decisiones cierran huecos de la lista original. El equipo las confirmó, c
 Estas mejoras no cambian `docs/modelo/` ni las reglas del juego. Todo cambio de estado sigue pasando por δ de un autómata o por el
 disparo de una transición de la red de Petri. Son mejoras de lectura, de ayuda y de enseñanza.
 
+> **Modos de vista (19.13).** Desde la Fase 2 el HUD de esta sección y el de la 19.6 tienen dos vistas: **Modo juego** (por
+> defecto) y **Modo análisis** (tecla **O**). El **Modo análisis muestra el HUD que exige la guía**, en las posiciones de esta
+> sección (fichas p1–p10 con m/k, radar con M0, M1…, contador k, botones Markov, Log, Insp. y Red, alertas con la razón formal);
+> el Modo juego deja solo lo necesario para jugar. Las reglas son las mismas en los dos.
+
 ### 18.1 Textos que no se encimen
 
 - **Planta:** los rótulos de las zonas de los lugares ("Robot", "Base AGV1", "Espera AGV2", "Trabajo AGV2"…) ya no están siempre a la
@@ -942,6 +947,7 @@ no cambia, así que las pruebas de la Fase 1 siguen pasando. Las herramientas de
 | Pantalla completa | **K** (antes L) | Botón de pantalla completa |
 | Velocidad x8 | **8** | Botón x8 |
 | Generar un log de 300 casos (modo rápido) | **G** en el título | Botón «Generar log (300 casos)» del título |
+| Cambiar entre Modo juego y Modo análisis (19.13) | **O** | Botón «Modo análisis (O)» / «Modo juego (O)» bajo el radar |
 
 **Teclas que se mueven por el choque con la guía:** silenciar pasa de **M a N**, cerrar la pinza de **E a S** y pantalla completa de
 **L a K** (F2-6). Están en la barra de control, el tutorial, la ayuda y la tabla de controles del título.
@@ -1025,3 +1031,35 @@ Con los logs de entrega (`analisis/logs/entrega/`, 300 casos, semilla 2026) `ana
 botella: Descargar_CNC (la CNC terminó y espera al brazo); recurso más cargado: el Brazo. 20 de 300 piezas (6,67 %) repiten Fresar,
 frente a π_Ruptura = 6,45 %. La mejora (cambio preventivo en Alerta_Vibracion) baja las piezas que repiten Fresar a 2 (−90 %) y
 sube los casos por turno de 180 s un 5 %. Detalle en `docs/log.md` §10 y en el informe (Parte 5).
+
+### 19.13 Modos de vista: Modo juego y Modo análisis (tecla O)
+
+Para que RoboCell se sienta como un juego sin perder nada de lo que pide la guía, el HUD tiene **dos modos de vista**. Se cambian con
+la tecla **O** o con el botón **«Modo análisis (O)» / «Modo juego (O)»**, siempre visible bajo el radar (66 × 44 px en x 886–952,
+y 52–96; con el panel de una máquina a la derecha pasa a x 422–488, a la izquierda del panel). El botón también está en el celular.
+**Solo cambia lo que se ve:** las reglas, los autómatas, la red de Petri, las cadenas de Markov, el puntaje, los controles y el Event
+Log son idénticos en los dos modos (`scripts/modos-navegador.mjs` juega el mismo turno con el piloto en los dos y compara el
+puntaje, las piezas, el paso k y la secuencia del log).
+
+| | Modo juego (por defecto al empezar una partida) | Modo análisis (tecla O) |
+|---|---|---|
+| Arriba | Reloj y turno, puntaje y barra de meta, tarjetas de entregas de metal, velocidad, pausa, ayuda, sonido y pantalla completa | Lo mismo, más el contador **k**, el indicador de Markov y los botones **Insp.** y **Red** |
+| Radar | Un solo círculo de color (verde, amarillo o rojo), sin M0, M1… ni textos técnicos | Completo: círculo, nombre del marcado (M0, M1…), «Radar: verde» y los últimos 3 estados |
+| Abajo | Barra de control y alertas | Lo mismo, más el panel de fichas **p1–p10** con m/k y los botones **Markov** y **Log** |
+| Mapa | La fábrica con sus animaciones, las fichas moviéndose y el ícono y color de la herramienta sobre cada CNC. Rótulos fijos solo de **CNC 1, CNC 2, Brazo y Mesa**; los demás (AGV 1, AGV 2, S1, S2, D1, D2, Entrada, Piezas terminadas) y la etiqueta de cada lugar salen **al pasar el mouse** (o al tocar). Sin contadores m/k ni «Metal · 12 s» sobre las bases | Todo lo de hoy: rótulos fijos, contadores m/k de cada lugar y cuenta de la entrega sobre la base del AGV |
+| Alertas | Frases simples: «La herramienta de la CNC 1 vibra: cámbiala con Y», «Fresar bloqueado: cierra la pinza», «Cuidado: si atiendes el AGV 2 ahora, la celda se traba», «¡La celda se trabó!» | La razón formal: «Bloqueado: ¬(CNC = Fresando ∧ Brazo = Mandril_Abierto)», «Radar amarillo: …», «DEADLOCK: ninguna transición está habilitada», «CNC1: herramienta Desgaste_Medio → Alerta_Vibracion» |
+| Tooltips de la barra | Solo la frase simple («No puedes fresar: la pinza está abierta dentro de la CNC 1.») | La frase simple y la razón formal (2 líneas, como en 18.21) |
+
+- **Teclas en los dos modos:** M (panel de Markov), I (Inspector), E (exportar), L (lista del log), R (red) y H (mapa de calor)
+  funcionan igual en Modo juego y se abren normal, aunque sus botones no se vean.
+- **Cada alerta guarda sus dos textos:** al cambiar de modo, las alertas que ya están en pantalla cambian de frase.
+- **Tutorial:** empieza siempre en Modo juego. En los pasos «Pulsa M» y «Pulsa E» el botón Markov o Log aparece (y la flecha lo
+  señala) aunque ese modo lo esconda, para poder hacerlo con el dedo. El último paso dice: «¡Celda trabada! Radar en rojo. Presiona O
+  para ver la teoría (red de Petri, radar y Markov).»
+- **Ayuda:** la intro «Cómo jugar» y la ayuda (?) mencionan la tecla O; la tabla de controles del título también.
+- **Se recuerda el último modo por jugador** (`modoVista` del jugador en localStorage, dentro de try/catch: si el almacenamiento falla,
+  vale durante la sesión). Entre turnos de la misma partida se conserva el modo elegido.
+- **Disposición:** sin solapes en los dos modos a 960 × 540 y a 844 × 390 (`scripts/solapes-navegador.mjs`); `test/disposicion.test.js`
+  incluye el botón del modo.
+- Código: `src/vista.js` (sin Phaser), `textoAlerta` en `src/textos.js`, `textoTooltipJuego` en `src/sed/controles.js`,
+  `modoVistaGuardado` y `guardarModoVista` en `src/guardado.js`; pruebas en `test/vista.test.js`.

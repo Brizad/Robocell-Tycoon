@@ -38,12 +38,12 @@ export class Escenario {
       g.strokePoints(rombo, true);
       // El rótulo va bajo la baldosa, en el suelo, sobre un fondo oscuro semitransparente.
       const r = aPantalla(x + 0.5, y + 1.05);
-      this._rotulo(r.x, r.y, nombre);
+      this._rotulo(r.x, r.y, nombre, true); // en Modo juego solo al pasar el mouse
     }
   }
 
   /** Rótulo corto con fondo oscuro semitransparente (así no se pierde sobre el suelo ni sobre otros dibujos). */
-  _rotulo(x, y, contenido) {
+  _rotulo(x, y, contenido, tecnico = false) {
     const t = this.escena.add
       .text(x, y + 2, contenido, { fontFamily: 'Arial', fontSize: '10px', fontStyle: 'bold', color: TEXTO_HEX.texto })
       .setOrigin(0.5, 0)
@@ -51,6 +51,7 @@ export class Escenario {
     const fondo = this.escena.add.graphics().setDepth(4);
     fondo.fillStyle(COLORES.panel, 0.7);
     fondo.fillRoundedRect(x - t.width / 2 - 4, y, t.width + 8, t.height + 4, 3);
+    if (tecnico) this.escena.registrarTecnico?.(t, fondo);
     return t;
   }
 

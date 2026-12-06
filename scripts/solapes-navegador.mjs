@@ -105,6 +105,17 @@ await ev(`${J}('Titulo')._controles(false)`);
 await ev(`${J}('Titulo')._iniciar(false)`);
 for (let i = 0; i < 40; i++) { await sl(500); if (await ev(`${J}('Planta').scene.isActive() && ${J}('HUDGeneral').scene.isActive()`)) break; }
 await sl(3500); await ev(`${J}('Planta').reloj.pausar()`);
+// Modos de vista (GDD 19.13): la partida empieza en Modo juego; O pasa a Modo análisis. Nada encimado en los dos.
+ok('la partida empieza en Modo juego', (await ev(`${J}('Planta').modoVista`)) === 'juego');
+await revisar('planta_modo_juego');
+await ev(`${J}('HUDMaquina').abrir('CNC1','CNC 1')`); await revisar('panel_modo_juego');
+await ev(`${J}('HUDMaquina').cerrar()`);
+await ev(`${J}('HUDGeneral').alternarListaLog()`); await revisar('lista_log_modo_juego');
+await ev(`${J}('HUDGeneral').alternarListaLog()`);
+await ev(`${J}('HUDGeneral').alternarMenuExportar()`); await revisar('menu_log_modo_juego');
+await ev(`${J}('HUDGeneral').alternarMenuExportar()`);
+await ev(`${J}('Planta').alternarModoVista()`); await cuadros(3);
+ok('O pasa a Modo análisis', (await ev(`${J}('Planta').modoVista`)) === 'analisis');
 await revisar('planta');
 // Tooltip de 2 líneas sobre un botón gris (con el mouse).
 await ev(`${J}('HUDGeneral').controles.abrir.rect.emit('pointerover', {wasTouch:false})`); await revisar('tooltip_gris');
@@ -146,16 +157,20 @@ await ev(`${J}('GameOver')._reintentar(false)`); await cuadros(3);
 await correr(200);
 for (let i = 0; i < 30 && !(await ev(`${J}('Resultados').scene.isActive()`)); i++) await sl(400);
 await sl(1800); await revisar('resultados');
-await ev(`(()=>{const r=${J}('Resultados');const z=r.children.list.find(o=>o.type==='Rectangle'&&o.input&&o.width===286);z.emit('pointerup');})()`); await revisar('resultados_ficha');
+await ev(`(()=>{const r=${J}('Resultados');const z=r.children.list.find(o=>o.type==='Rectangle'&&o.input&&o.width===278);z.emit('pointerup');})()`); await revisar('resultados_ficha');
 
 // Con el tutorial.
 await abrir('?efectos=0&intro=0');
 await ev(`${J}('Titulo')._iniciar(true)`);
 for (let i = 0; i < 40; i++) { await sl(500); if (await ev(`${J}('Planta').scene.isActive() && ${J}('Tutorial').scene.isActive()`)) break; }
 await sl(3200); await ev(`${J}('Planta').reloj.pausar()`);
+ok('el tutorial empieza en Modo juego aunque el jugador eligió Modo análisis', (await ev(`${J}('Planta').modoVista`)) === 'juego');
 await revisar('tutorial_planta');
 await ev(`${J}('HUDMaquina').abrir('CNC1','CNC 1')`); await revisar('tutorial_panel');
 await ev(`${J}('HUDMaquina').cerrar()`);
+await ev(`${J}('HUDMaquina').abrir('CNC2','CNC 2')`); await revisar('tutorial_panel_derecha');
+await ev(`${J}('HUDMaquina').cerrar()`);
+await ev(`${J}('Planta').alternarModoVista()`); await revisar('tutorial_modo_analisis'); // queda guardado Modo análisis
 await ev(`${J}('Inspector').abrir()`); await revisar('tutorial_inspector');
 ok('con el tutorial, el Inspector oculta la caja y la flecha', !(await ev(`${J}('Tutorial').sys.settings.visible`)) && (await ev(`${J}('Inspector').lineaTutorial.visible`)));
 await ev(`${J}('Inspector').cerrar()`);
@@ -170,7 +185,13 @@ await revisar('movil_844x390_titulo');
 await ev(`${J}('Titulo')._iniciar(false)`);
 for (let i = 0; i < 40; i++) { await sl(500); if (await ev(`${J}('Planta').scene.isActive() && ${J}('HUDGeneral').scene.isActive()`)) break; }
 await sl(3500); await ev(`${J}('Planta').reloj.pausar()`);
+ok('celular: el jugador vuelve en su último modo (Modo análisis)', (await ev(`${J}('Planta').modoVista`)) === 'analisis');
 await revisar('movil_844x390_planta');
+// En el celular, el botón del modo (toque) cambia de modo.
+await ev(`${J}('HUDGeneral').botonModo.rect.emit('pointerup', {wasTouch:true})`); await cuadros(3);
+ok('celular: el botón «Modo juego (O)» pasa a Modo juego', (await ev(`${J}('Planta').modoVista`)) === 'juego');
+await revisar('movil_844x390_modo_juego');
+await ev(`${J}('HUDGeneral').botonModo.rect.emit('pointerup', {wasTouch:true})`); await cuadros(3);
 // Mantener presionado 0,5 s un botón gris muestra su tooltip.
 await ev(`${J}('HUDGeneral').controles.abrir.rect.emit('pointerdown', {wasTouch:true})`);
 for (let i = 0; i < 40 && !(await ev(`${J}('HUDGeneral').tip.visible`)); i++) await sl(250); // el reloj de la escena va a pocos cuadros por segundo

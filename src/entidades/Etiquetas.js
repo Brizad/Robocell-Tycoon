@@ -1,5 +1,7 @@
 // Etiquetas de la planta que salen solo al pasar el mouse (o al tocar) sobre un lugar de la red: nombre, marcado m/k y, si está en
 // conflicto, las transiciones que compiten. Van sobre un fondo oscuro semitransparente junto al puntero (docs/GDD.md, sección 18.1).
+// Modo juego (sección 19.13): solo el nombre del sitio, sin p1 ni m/k; y los rótulos que ese modo esconde (S1, D1, Entrada…)
+// salen aquí al pasar el mouse.
 
 import { COLORES, TEXTO_HEX } from '../config.js';
 import { aPantalla } from '../iso/proyeccion.js';
@@ -49,6 +51,12 @@ export class Etiquetas {
 
   /** El puntero se mueve (mouse): muestra o esconde la etiqueta. */
   mover(x, y, bloqueado = false) {
+    const r = bloqueado ? null : this._rotuloOcultoEn(x, y);
+    if (r) {
+      this._mostrarTexto(r.text, x, y, false);
+      this._hasta = 0;
+      return true;
+    }
     const l = bloqueado ? null : this._lugarEn(x, y);
     if (!l) {
       if (this._hasta === 0 || this.escena.time.now > this._hasta) this._ocultar();
@@ -61,21 +69,36 @@ export class Etiquetas {
 
   /** Toque o clic: la etiqueta dura 2,5 s (en pantallas táctiles no hay "pasar el mouse"). */
   tocar(x, y) {
-    const l = this._lugarEn(x, y);
-    if (!l) return false;
-    this._mostrar(l, x, y);
+    const r = this._rotuloOcultoEn(x, y);
+    const l = r ? null : this._lugarEn(x, y);
+    if (!l && !r) return false;
+    if (r) this._mostrarTexto(r.text, x, y, false);
+    else this._mostrar(l, x, y);
     this._hasta = this.escena.time.now + 2500;
     return true;
+  }
+
+  /** Modo juego: rótulo escondido (S1, D1, Entrada, Piezas terminadas…) cerca del punto, o null. */
+  _rotuloOcultoEn(x, y) {
+    if (this.escena.enAnalisis !== false) return null;
+    return (this.escena.tecnicos ?? []).find((o) => o.active && o.type === 'Text' && !o.visible && o.text
+      && Math.hypot(o.x - x, o.y + o.height / 2 - y) < RADIO_ACIERTO) ?? null;
   }
 
   _mostrar(l, x, y) {
     const red = this.celda.red;
     const m = red.M[l.j];
     const nombre = ZONAS[l.nombre] ?? NOMBRES_EXTRA[l.nombre] ?? l.nombre;
-    const lineas = [`${nombre} · ${red.lugares[l.j].id} ${l.nombre}`, `Fichas: ${m} / ${red.lugares[l.j].k}`];
     const c = red.conflictos().find((q) => q.lugar === l.nombre);
+    // Modo juego: solo el nombre del sitio (sin el lugar de la red ni el marcado).
+    if (this.escena.enAnalisis === false) return this._mostrarTexto(nombre, x, y, !!c);
+    const lineas = [`${nombre} · ${red.lugares[l.j].id} ${l.nombre}`, `Fichas: ${m} / ${red.lugares[l.j].k}`];
     if (c) lineas.push(`Conflicto: ${c.transiciones.join(' ↔ ')}`);
-    const t = lineas.join('\n');
+    this._mostrarTexto(lineas.join('\n'), x, y, !!c);
+  }
+
+  _mostrarTexto(t, x, y, conflicto) {
+    const c = conflicto;
     if (t !== this._clave) {
       this._clave = t;
       this.texto.setText(t);

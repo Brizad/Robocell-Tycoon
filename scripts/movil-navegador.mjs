@@ -52,7 +52,7 @@ const toque = async (tipo, puntos) => enviar('Input.dispatchTouchEvent', { type:
 
 // La primera vez el título pide el nombre (GDD 18.21): se deja un jugador guardado para ir directo al título.
 await tamano(960, 540);
-await ev(`localStorage.setItem('robocell-tycoon-2.5d', JSON.stringify({ version: 2, ultimo: 'Movil', jugadores: { Movil: { mejorPuntaje: 0, logros: {} } }, puntajes: [] }))`);
+await ev(`localStorage.setItem('robocell-tycoon-2.5d', JSON.stringify({ version: 2, ultimo: 'Movil', jugadores: { Movil: { mejorPuntaje: 0, logros: {}, modoVista: 'analisis' } }, puntajes: [] }))`);
 
 for (const [ancho, alto] of [[360, 640], [640, 360], [800, 360], [844, 390], [960, 540]]) {
   await tamano(ancho, alto);

@@ -50,6 +50,9 @@ ok('Enter acepta: el título dice «Jugador: Tania · Cambiar jugador»', (await
 await abrir('?efectos=0');
 ok('recuerda el último jugador al volver a entrar', (await ev(`${J}('Titulo').txtJugador.text`)) === 'Jugador: Tania' && !(await ev(`!!document.getElementById('campo-nombre')`)));
 await foto('00_titulo');
+// Este recorrido prueba el HUD completo de la guía: Tania juega en Modo análisis (la vista por defecto es Modo juego, GDD 19.13;
+// los dos modos se prueban en scripts/modos-navegador.mjs). El tutorial empieza igual en Modo juego.
+await ev(`import('/src/guardado.js').then((g)=>g.guardarModoVista('Tania','analisis'))`);
 
 // ---- 1. Intro «Cómo jugar» y cuenta 3, 2, 1, ¡Ya! ----
 await abrir('?efectos=0');

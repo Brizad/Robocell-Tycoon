@@ -4,6 +4,8 @@
 // el juego funciona igual sin guardar y sin mostrar errores. Mientras tanto, lo de esta sesión vive en memoria.
 // Sin Phaser: el almacenamiento se puede pasar como argumento (las pruebas usan uno falso).
 
+import { modoValido } from './vista.js';
+
 export const CLAVE_GUARDADO = 'robocell-tycoon-2.5d';
 export const MAX_NOMBRE = 16;
 export const MAX_PUNTAJES = 10;
@@ -35,7 +37,9 @@ function normalizarJugador(j) {
   if (j && typeof j.logros === 'object' && j.logros) {
     for (const [id, fecha] of Object.entries(j.logros)) if (typeof fecha === 'string') logros[id] = fecha;
   }
-  return { mejorPuntaje: Number.isFinite(j?.mejorPuntaje) ? j.mejorPuntaje : 0, logros };
+  const jugador = { mejorPuntaje: Number.isFinite(j?.mejorPuntaje) ? j.mejorPuntaje : 0, logros };
+  if (modoValido(j?.modoVista)) jugador.modoVista = j.modoVista; // último modo de vista elegido (docs/GDD.md, sección 19.13)
+  return jugador;
 }
 
 function normalizarPuntaje(p) {
@@ -158,6 +162,24 @@ export function borrarPuntajes(almacen = almacenPorDefecto()) {
   for (const j of Object.values(g.jugadores)) j.mejorPuntaje = 0;
   escribir(g, almacen);
   return g;
+}
+
+/** Último modo de vista que eligió el jugador ('juego' o 'analisis'), o null si nunca eligió. Nunca lanza. */
+export function modoVistaGuardado(nombre, almacen = almacenPorDefecto()) {
+  const n = validarNombre(nombre);
+  if (!n) return null;
+  return modoValido(leerGuardado(almacen).jugadores[n]?.modoVista);
+}
+
+/** Guarda el modo de vista del jugador (tecla O). Si el almacenamiento falla, queda en memoria durante la sesión. */
+export function guardarModoVista(nombre, modo, almacen = almacenPorDefecto()) {
+  const n = validarNombre(nombre);
+  const m = modoValido(modo);
+  if (!n || !m) return false;
+  const g = leerGuardado(almacen);
+  const j = (g.jugadores[n] ??= normalizarJugador(null));
+  j.modoVista = m;
+  return escribir(g, almacen);
 }
 
 /** Fecha corta para mostrar (dd/mm/aaaa) a partir de una fecha ISO; '' si no hay. */

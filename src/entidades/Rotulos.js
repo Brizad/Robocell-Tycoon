@@ -58,8 +58,11 @@ export class Rotulos {
   actualizar() {
     // Con la vista de la red de Petri activa los nombres se esconden: allí mandan los rótulos de lugares y transiciones.
     const visible = !this.escena.vistaRed?.activa;
-    const pos = Object.keys(NOMBRES).map((id) => [id, this._posicion(id)]);
-    const clave = `${visible}|` + pos.map(([, p]) => `${Math.round(p.x)},${Math.round(p.y)}`).join('|');
+    // Modo juego (GDD 19.13): solo CNC 1, CNC 2 y Brazo (y Mesa, del Escenario); los AGV, al pasar el mouse.
+    const analisis = this.escena.enAnalisis !== false;
+    const pos = Object.keys(NOMBRES).filter((id) => analisis || !id.startsWith('AGV')).map((id) => [id, this._posicion(id)]);
+    for (const id of Object.keys(NOMBRES)) if (!analisis && id.startsWith('AGV')) this.textos[id].setVisible(false);
+    const clave = `${visible}|${analisis}|` + pos.map(([, p]) => `${Math.round(p.x)},${Math.round(p.y)}`).join('|');
     if (clave === this._clave) return;
     this._clave = clave;
     this.fondo.clear();

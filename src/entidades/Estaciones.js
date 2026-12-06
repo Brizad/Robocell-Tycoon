@@ -59,12 +59,18 @@ export class Estaciones {
         pedido = `Metal · ${cuenta.texto}`;
         color = HEX_NIVEL[cuenta.nivel];
       }
+      if (this.escena.enAnalisis === false) pedido = ''; // Modo juego: la cuenta de la entrega ya está en las tarjetas del HUD
       const clave = `${aviso}|${pedido}|${color}`;
       if (clave === it.clave) continue;
       it.clave = clave;
       it.aviso.setText(aviso);
       it.pedido.setText(pedido).setColor(color).setVisible(pedido !== '');
     }
+  }
+
+  /** Redibuja en el siguiente cuadro (al cambiar el modo de vista). */
+  refrescar() {
+    for (const it of Object.values(this.items)) it.clave = '';
   }
 
   destruir() {
