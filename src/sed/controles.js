@@ -12,7 +12,7 @@ export const VERBOS = [
   { id: 'abrir', grupo: 'BRAZO', verbo: 'Abrir pinza', tecla: 'A', codigo: 'a', nombre: 'abrir_mandril' },
   { id: 'meter', grupo: 'BRAZO', verbo: 'Meter bloque', tecla: 'C', codigo: 'c', nombre: 'cargar' },
   { id: 'sacar', grupo: 'BRAZO', verbo: 'Sacar pieza', tecla: 'D', codigo: 'd', nombre: 'descargar' },
-  { id: 'cerrar', grupo: 'BRAZO', verbo: 'Cerrar pinza', tecla: 'E', codigo: 'e', nombre: 'cerrar_mandril' },
+  { id: 'cerrar', grupo: 'BRAZO', verbo: 'Cerrar pinza', tecla: 'S', codigo: 'e', nombre: 'cerrar_mandril' },
   { id: 'volver', grupo: 'BRAZO', verbo: 'Volver', tecla: 'V', codigo: 'm', nombre: 'mover' },
   { id: 'fresar1', grupo: 'CNC1', verbo: 'Fresar', tecla: 'F', codigo: 'i', nombre: 'iniciar_fresado' },
   { id: 'fresar2', grupo: 'CNC2', verbo: 'Fresar', tecla: 'G', codigo: 'i', nombre: 'iniciar_fresado' },

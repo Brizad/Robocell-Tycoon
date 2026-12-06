@@ -357,9 +357,12 @@ texto 11 px blanco sobre fondo `#161b22` al 85 %.
 | **Indicador de Markov** (5.7.7) | Panel del turno, línea del turno, a la derecha: 2 cuadros de 12 × 12 px (CNC 1 y CNC 2) en x 94 y 109 | Color del estado de su herramienta con el ícono reducido; parpadea a 2 Hz en amarillo si P(Ruptura en 3 pasos) ≥ umbral del GDD. Al pasar el mouse: "CNC 1 · herramienta: Desgaste_Medio · riesgo en 3 pasos 0,20" |
 | **Botón x8** | Barra de arriba, x 390–434 (los demás botones de velocidad no se mueven) | Igual a x1, x2 y x4 |
 | **Puntaje** | x 438–630 (antes 394–630) | Puntaje a la izquierda (columna de 52 px) y "Piezas 2/8" con su barra a la derecha. "quedan N s" (o la racha) pasa a la línea de la barra |
-| **Botón «Markov» (M)** | x 540–596, y 450–494 | 56 × 44 px, fondo banda `#566170`; azul mantenimiento `#3b7dd8` con el panel abierto. Ícono: 4 cuadritos de mapa de calor de 6 px. Tecla M en la esquinita |
-| **Botón «Log» (E)** | x 540–596, y 496–540 | 56 × 44 px. Texto "Log" y debajo el número de casos cerrados (9 px). Al pasar el mouse: "Casos: abiertos / cerrados · Eventos: n" |
-| **Alertas** | x 600–952, y 450–532 (antes desde 540) | Sin cambios de estilo |
+| **Botón «Markov» (M)** | x 364–420, y 450–494 | 56 × 44 px, fondo banda `#566170`; azul mantenimiento `#3b7dd8` con el panel abierto. Ícono: 4 cuadritos de mapa de calor de 6 px. Tecla M en la esquinita |
+| **Botón «Log» (E)** | x 364–420, y 496–540 | 56 × 44 px. Texto "Log" y debajo el número de casos cerrados (9 px). Al pasar el mouse: "Casos: abiertos / cerrados · Eventos: n" |
+| **Fichas por lugar** | x 8–360, y 450–532 (antes hasta 420) | 10 lugares de 34 px (antes 41). Las alertas no cambian (x 540–952): sus avisos más largos no caben en menos ancho |
+
+En la base (sección 5.6) los botones «Markov» y «Log» llevan solo su texto; el ícono de mapa de calor y el contador de casos llegan
+con las secciones 5.7.5 y 5.7.7.
 
 **Botón «Exportar Event Log»** (el botón Log y, en 5.7.6, el menú CSV / XES / Solo casos cerrados):
 

@@ -1,8 +1,9 @@
 // HUD de partida (escena superpuesta, no la afecta el zoom de la planta). Zonas de docs/GDD.md, sección 14, y docs/arte.md, sección 8:
 //   Arriba izquierda  x 8–200,  y 8–48     Reloj del turno (s restantes), número de turno y velocidad actual
-//   Arriba centro     x 394–630, y 8–48    Puntaje y barra de objetivo: "Piezas 2/5", progreso y tiempo restante
+//   Arriba centro     x 438–630, y 8–48    Puntaje y barra de objetivo: "Piezas 2/5", progreso y tiempo restante
 //   Arriba derecha    x 760–952, y 8–48    Radar del Árbol de Cobertura (calculado por la Celda con explorar(red, M, 1))
-//   Abajo izquierda   x 8–420,  y 450–532  Fichas por lugar (p1..p9, y p10 con el Controlador)
+//   Abajo izquierda   x 8–360,  y 450–532  Fichas por lugar (p1..p9, y p10 con el Controlador)
+//   Fase 2 (guía 5.6): «k = n» en el panel del turno, botón x8 y, en x 364–420, los botones «Markov» (M) y «Log» (E)
 //   Abajo derecha     x 540–952, y 450–532 Alertas (las dibuja Alertas.js en la planta)
 // Además, los botones táctiles (velocidad, pausa e inspector) en los huecos de arriba y la BARRA DE CONTROL fija (sección 18.20):
 // los 7 botones del brazo (y 400–446, a la izquierda), «Fresar» de cada CNC (a la derecha) y, en el hueco de abajo entre las
@@ -97,6 +98,8 @@ export class HUDGeneral extends Phaser.Scene {
     this.txtTurno = this.add.text(z.x + 8, z.y + 3, '', ESTILO({ fontStyle: 'bold' }));
     this.txtTiempo = this.add.text(z.x + 8, z.y + 15, '', ESTILO({ fontSize: '12px', fontStyle: 'bold' }));
     this.txtVelocidad = this.add.text(z.x + 8, z.y + 28, '', ESTILO({ fontSize: '9px', color: '#8794a3' }));
+    // Fase 2: paso k de las cadenas de Markov, a la derecha del reloj (docs/arte.md, sección 13.3).
+    this.txtK = this.add.text(z.x + z.ancho - 6, z.y + 17, '', ESTILO({ fontStyle: 'bold', color: TEXTO_HEX.espera })).setOrigin(1, 0);
     // F1: fps y tiempo de simulación, debajo del panel del turno y solo mientras está activo.
     this.txtFps = this.add
       .text(8, 104, '', ESTILO({ fontSize: '11px', color: TEXTO_HEX.espera, backgroundColor: 'rgba(22,27,34,0.8)', padding: { x: 5, y: 3 } }))
@@ -108,11 +111,12 @@ export class HUDGeneral extends Phaser.Scene {
 
   _puntaje() {
     const z = ZONAS.puntaje;
-    this.add.text(z.x + 35, z.y + 3, 'Puntaje', ESTILO({ fontSize: '9px', color: '#8794a3' })).setOrigin(0.5, 0);
-    this.txtPuntaje = this.add.text(z.x + 35, z.y + 15, '', ESTILO({ fontSize: '18px', fontStyle: 'bold' })).setOrigin(0.5, 0);
-    // Barra de objetivo: "Piezas 2/5", el tiempo que queda y el progreso hacia la meta.
-    this.txtPiezas = this.add.text(z.x + 78, z.y + 4, '', ESTILO({ fontSize: '13px', fontStyle: 'bold' }));
-    this.txtResta = this.add.text(z.x + z.ancho - 8, z.y + 6, '', ESTILO({ fontSize: '11px' })).setOrigin(1, 0);
+    // Fase 2: la zona se angostó (x 438–630) para el botón x8. Puntaje en una columna de 52 px; a la derecha "Piezas 2/5" y,
+    // en la línea de abajo, la barra de progreso y el tiempo que queda (o la racha).
+    this.add.text(z.x + 26, z.y + 3, 'Puntaje', ESTILO({ fontSize: '9px', color: '#8794a3' })).setOrigin(0.5, 0);
+    this.txtPuntaje = this.add.text(z.x + 26, z.y + 15, '', ESTILO({ fontSize: '18px', fontStyle: 'bold' })).setOrigin(0.5, 0);
+    this.txtPiezas = this.add.text(z.x + 58, z.y + 3, '', ESTILO({ fontSize: '13px', fontStyle: 'bold' }));
+    this.txtResta = this.add.text(z.x + z.ancho - 6, z.y + 22, '', ESTILO({ fontSize: '10px' })).setOrigin(1, 0);
     this.barraObjetivo = this.add.graphics();
     this._claveObjetivo = '';
   }
@@ -127,10 +131,10 @@ export class HUDGeneral extends Phaser.Scene {
     if (clave === this._claveObjetivo) return;
     this._claveObjetivo = clave;
     const g = this.barraObjetivo;
-    const [x, y, ancho, alto] = [z.x + 78, z.y + 24, z.ancho - 86, 10];
+    const [x, y, ancho, alto] = [z.x + 58, z.y + 23, 58, 10];
     g.clear();
     g.lineStyle(1, COLORES.banda, 1);
-    g.lineBetween(z.x + 70, z.y + 4, z.x + 70, z.y + z.alto - 4);
+    g.lineBetween(z.x + 52, z.y + 4, z.x + 52, z.y + z.alto - 4);
     g.fillStyle(COLORES.banda, 0.8);
     g.fillRect(x, y, ancho, alto);
     g.fillStyle(piezas >= meta ? COLORES.celda : COLORES.operacion, 1);
@@ -233,7 +237,7 @@ export class HUDGeneral extends Phaser.Scene {
     this.fichasTextos = [];
     this.celdasFichas = [];
     const lugares = this.celda.red.lugares;
-    const ancho = 41; // 10 lugares caben en 412 px
+    const ancho = Math.floor((z.ancho - 4) / 10); // 10 lugares (con el Controlador) caben en la zona: 34 px cada uno
     lugares.forEach((l, j) => {
       const x = z.x + 2 + j * ancho;
       this.fichasTextos.push(this.add.text(x + ancho / 2, z.y + 4, l.id, ESTILO({ fontSize: '9px', color: '#8794a3' })).setOrigin(0.5, 0));
@@ -283,16 +287,20 @@ export class HUDGeneral extends Phaser.Scene {
     const emitir = (accion, datos) => () => this.planta.entrada.emisor.emit(accion, datos);
     this.botonesVelocidad = {};
     VELOCIDADES.forEach((v, i) => {
-      this.botonesVelocidad[v] = this._boton(BOTONES[`vel${v}`].x, BOTONES[`vel${v}`].y, BOTON_TACTIL, BOTON_TACTIL, `x${v}`, emitir(ACCIONES.VELOCIDAD, { valor: v }), `Velocidad de la simulación x${v} (la tecla V cambia de velocidad)`);
+      this.botonesVelocidad[v] = this._boton(BOTONES[`vel${v}`].x, BOTONES[`vel${v}`].y, BOTON_TACTIL, BOTON_TACTIL, `x${v}`, emitir(ACCIONES.VELOCIDAD, { valor: v }), `Velocidad de la simulación x${v} (tecla ${v})`);
     });
     this.botonPausa = this._boton(BOTONES.pausa.x, BOTONES.pausa.y, BOTON_TACTIL, BOTON_TACTIL, '', emitir(ACCIONES.PAUSA), 'Pausa y menú (P): continuar, reiniciar el turno, ayuda, sonido y título');
     this.iconoPausa = this.add.graphics();
     this.botonInspector = this._boton(BOTONES.inspector.x, BOTONES.inspector.y, BOTON_TACTIL, BOTON_TACTIL, 'Insp.', emitir(ACCIONES.INSPECTOR), 'Inspector (I): ecuación de estado y árbol de cobertura; pausa la simulación', { fuente: '10px' });
     this.botonRed = this._boton(BOTONES.red.x, BOTONES.red.y, BOTON_TACTIL, BOTON_TACTIL, 'Red', emitir(ACCIONES.RED_PETRI), 'Red de Petri (R): muestra las fichas y las transiciones sobre la planta', { fuente: '11px' });
     this.botonAyuda = this._boton(BOTONES.ayuda.x, BOTONES.ayuda.y, BOTON_TACTIL, BOTON_TACTIL, '?', emitir(ACCIONES.AYUDA), 'Ayuda: cómo se juega, atajos, controles y colores (?)', { fuente: '22px' });
-    this.botonSilencio = this._boton(BOTONES.silencio.x, BOTONES.silencio.y, BOTON_TACTIL, BOTON_TACTIL, '', emitir(ACCIONES.SILENCIO), () => (this.planta.sonidos.silenciado ? 'Activar el sonido (M)' : 'Silenciar el sonido (M)'));
+    this.botonSilencio = this._boton(BOTONES.silencio.x, BOTONES.silencio.y, BOTON_TACTIL, BOTON_TACTIL, '', emitir(ACCIONES.SILENCIO), () => (this.planta.sonidos.silenciado ? 'Activar el sonido (N)' : 'Silenciar el sonido (N)'));
     this.iconoSilencio = this.add.graphics();
     this.botonPantalla = this._boton(BOTONES.pantalla.x, BOTONES.pantalla.y, BOTON_TACTIL, BOTON_TACTIL, '⛶', emitir(ACCIONES.PANTALLA_COMPLETA), 'Pantalla completa (L)', { fuente: '22px' });
+    // Fase 2 (guía 5.6): panel de Markov (M, no pausa) y exportar el Event Log (E; por ahora solo escribe en la consola).
+    const { markov, log } = BOTONES;
+    this.botonMarkov = this._boton(markov.x, markov.y, markov.ancho, markov.alto, 'Markov', emitir(ACCIONES.PANEL_MARKOV), 'Panel de Markov (M): la cadena de desgaste de la herramienta. No pausa la simulación', { fuente: '10px' });
+    this.botonLog = this._boton(log.x, log.y, log.ancho, log.alto, 'Log', emitir(ACCIONES.EXPORTAR_LOG), 'Exportar el Event Log (E). Por ahora solo escribe en la consola (sección 5.7.6)', { fuente: '11px' });
   }
 
   _dibujarTactiles() {
@@ -301,6 +309,7 @@ export class HUDGeneral extends Phaser.Scene {
       const activo = r.velocidad === Number(v);
       b.rect.setFillStyle(activo ? COLORES.operacion : COLORES.banda);
     }
+    this.botonMarkov.rect.setFillStyle(this.scene.get('PanelMarkov')?.abierto ? COLORES.mantenimiento : COLORES.banda);
     // Ícono de pausa (dos barras) o de reanudar (triángulo).
     const g = this.iconoPausa;
     g.clear();
@@ -644,6 +653,7 @@ export class HUDGeneral extends Phaser.Scene {
       this.planta.sonidos.tic();
     }
     this.txtVelocidad.setText(`Vel. x${r.velocidad}${r.enPausa ? ' · pausa' : ''}`);
+    this.txtK.setText(`k = ${this.planta.markov?.k ?? 0}`);
     this.txtPuntaje.setText(String(c.puntaje)).setColor(c.puntaje < 0 ? TEXTO_HEX.fallo : TEXTO_HEX.texto);
     this.txtPiezas.setText(tutorial ? `Piezas ${c.estadisticas.piezas}` : `Piezas ${c.estadisticas.piezas}/${c.turno.meta}`);
     this._dibujarObjetivo();

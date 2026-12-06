@@ -120,7 +120,7 @@ Cada fila cita lo que la produce. El juego no añade reglas fuera de esta tabla.
 | Pedido vencido | **30 s** sin ser atendido | Reloj externo |
 | Duración del turno | **180 s** | Reloj |
 
-- **Velocidades:** x1, x2 y x4. Cambian cuántos segundos de simulación pasan por cada segundo real.
+- **Velocidades:** x1, x2 y x4 (y x8 desde la Fase 2, sección 19). Cambian cuántos segundos de simulación pasan por cada segundo real.
   El resultado no cambia con la velocidad.
 - **Semilla:** **2026**. Un solo generador pseudoaleatorio decide si cada fresado falla y cuándo.
   Con la misma semilla y las mismas acciones, el turno es idéntico.
@@ -253,20 +253,22 @@ El inspector (tecla I) muestra el progreso de cada logro.
 | Abrir el HUD de una máquina | Clic en la máquina | — | Toque en la máquina |
 | Disparar un evento controlable | Clic en su botón (pestaña «Autómata» o «Acciones») | — | Toque en su botón |
 | Brazo: ir a CNC 1 / CNC 2 (m, tr_ir) | Botón de la barra de control | **Z** / **X** | Botón de la barra |
-| Brazo: abrir pinza (a) / meter bloque (c) / sacar pieza (d) / cerrar pinza (e) | Botón de la barra | **A** / **C** / **D** / **E** | Botón de la barra |
+| Brazo: abrir pinza (a) / meter bloque (c) / sacar pieza (d) / cerrar pinza (e) | Botón de la barra | **A** / **C** / **D** / **S** (era E; Fase 2) | Botón de la barra |
 | Brazo: volver (m, tr_volver) | Botón de la barra | **V** | Botón de la barra |
 | Fresar en CNC 1 / CNC 2 (i); en Falla, «Reparar» | Botón de la barra | **F** / **G** | Botón de la barra |
 | Atender AGV 1 / AGV 2 (v, t1a o t2a) | Botón de la barra | **Q** / **W** | Botón de la barra |
 | Pausa | Botón de pausa | **P** | Botón de pausa |
 | Inspector | Botón del inspector | **I** | Botón del inspector |
-| Velocidad x1, x2, x4 | Botones de velocidad | **1**, **2**, **4** | Botones de velocidad |
+| Velocidad x1, x2, x4 y x8 (x8: Fase 2) | Botones de velocidad | **1**, **2**, **4**, **8** | Botones de velocidad |
 | Cambiar entre «Autómata» y «Acciones» en el panel | Pestañas del panel | **Tab** | Pestañas del panel |
 | Cerrar el HUD o un panel | Botón X | **Esc** | Botón X |
 | Consola de reparación: símbolos | Botones H, C, T, R | **H**, **C**, **T**, **R** | Botones H, C, T, R |
 | Consola de reparación: enviar | Botón Enviar | **Enter** | Botón Enviar |
 | Contador de fps | — | **F1** | — |
 | Pantalla completa | Botón ⛶ | **L** | Botón ⛶ |
-| Silenciar o activar los sonidos | Botón del altavoz | **M** | Botón del altavoz |
+| Silenciar o activar los sonidos | Botón del altavoz | **N** (era M; Fase 2) | Botón del altavoz |
+| Panel de Markov, no pausa (Fase 2) | Botón «Markov» | **M** | Botón «Markov» |
+| Exportar el Event Log (Fase 2) | Botón «Log» | **E** | Botón «Log» |
 | Vista de la red de Petri | Botón "Red" | **R** | Botón "Red" |
 | Modo demostración (el piloto juega solo) | — | **F2** | — |
 | Mover la cámara | Arrastrar con el botón izquierdo | — | Arrastrar con un dedo |
@@ -335,7 +337,7 @@ Pausa la simulación mientras está abierto y la reanuda al cerrar (si no estaba
 
 ### 14.4 Botones táctiles, despacho y textos
 
-- **Botones en pantalla** (táctiles, de 44 × 44 px): velocidad x1, x2 y x4 junto al reloj; pausa e inspector junto al radar.
+- **Botones en pantalla** (táctiles, de 44 × 44 px): velocidad x1, x2, x4 y x8 junto al reloj; pausa e inspector junto al radar.
   Tocar equivale a hacer clic.
 - **Despacho de AGV:** entre las fichas y las alertas (abajo, en el centro): "Despachar AGV1" (t1a), "Despachar AGV2" (t2a) y
   "Controlador de celda (−150)". Verdes si se pueden usar y grises si no.
@@ -356,7 +358,7 @@ Pausa la simulación mientras está abierto y la reanuda al cerrar (si no estaba
   0 intentos bloqueados), Ojo de radar (3 cambios de amarillo a verde en un turno), Sin red de seguridad (ganar el turno 3 sin
   Controlador y sin deadlock) y Doble husillo (las 2 CNC fresando a la vez, 30 s acumulados en un turno).
 - **Sonidos** (Web Audio, generados con osciladores): disparo de transición, falla del husillo, reparación válida, botón bloqueado
-  por el supervisor, logro y deadlock. La tecla **M** los activa o los silencia.
+  por el supervisor, logro y deadlock. La tecla **N** los activa o los silencia (era M hasta la Fase 2: M es ahora el panel de Markov).
 
 ### 14.2 Consola de reparación
 
@@ -733,7 +735,7 @@ fichas y las alertas):
 | Abrir pinza | A | `a` abrir_mandril |
 | Meter bloque | C | `c` cargar (compartido CNC y brazo) |
 | Sacar pieza | D | `d` descargar (compartido) |
-| Cerrar pinza | E | `e` cerrar_mandril (el brazo vuelve solo) |
+| Cerrar pinza | S (era E; Fase 2) | `e` cerrar_mandril (el brazo vuelve solo) |
 | Volver | V | `m` mover (tr_volver, a mano) |
 | CNC 1 · Fresar | F | `i` iniciar_fresado |
 | CNC 2 · Fresar | G | `i` iniciar_fresado |
@@ -743,7 +745,8 @@ fichas y las alertas):
 Cada botón de CNC tiene una luz con el color del estado y la barra de progreso del fresado; en Falla dice **«Reparar»** y abre su panel con la
 consola (no dispara ningún evento). Colores: verde = se puede; gris = ahora no o no controlable (el tooltip da la razón formal); rojo = lo
 bloquea el supervisor (tooltip con la razón; intentarlo resta 15 como siempre). La tecla va en una esquinita del botón y todos miden 46 px de
-alto o más. **Teclas:** 1, 2 y 4 quedan solo para la velocidad; P pausa, I inspector, Esc cierra, M silencia. Para dejar libres las letras
+alto o más. **Teclas:** 1, 2 y 4 (y 8 en la Fase 2) quedan solo para la velocidad; P pausa, I inspector, Esc cierra, N silencia (era M). En la
+Fase 2 la guía fija M = panel de Markov y E = exportar el log, así que «Cerrar pinza» pasó de E a **S** y silenciar de M a **N** (sección 19.5). Para dejar libres las letras
 del juego, la pantalla completa pasó a **L**, el modo demostración a **F2** y forzar una falla (solo en desarrollo) a **F3**. Con la
 consola abierta, C, T, H, R y Enter son de la consola (la C no es «Meter bloque»). Mantener una tecla pulsada no repite el evento.
 
@@ -940,8 +943,8 @@ La tecla L (guía: lista del log) choca con la pantalla completa de la Fase 1; q
 |---|---|
 | Arriba izquierda (panel del turno) | **k = n** junto al reloj del turno (desde 5.6). En 5.7.7, el indicador de Markov: un cuadro de color con ícono por cada herramienta (CNC 1 y CNC 2), que parpadea en amarillo al superar el umbral |
 | Arriba centro | El puntaje se compacta (x 438–630) para dejar sitio al botón x8 |
-| Abajo, entre el despacho y las alertas | Botones **Markov (M)** y **Log (E)**. El botón Log muestra los casos cerrados; al pasar el mouse, «Casos: abiertos / cerrados · Eventos: n» (5.7.5) |
-| Abajo derecha | Alertas (empiezan en x = 600). Se suman avisos de cambio de estado peligroso |
+| Abajo, entre las fichas y el despacho | Botones **Markov (M)** y **Log (E)**, de 56 × 44 px en x 364–420. Las fichas se angostan a x 8–360 (10 lugares de 34 px) para que las alertas no pierdan ancho. El botón Log mostrará los casos cerrados; al pasar el mouse, «Casos: abiertos / cerrados · Eventos: n» (5.7.5) |
+| Abajo derecha | Alertas, sin cambios (x 540–952). Se suman avisos de cambio de estado peligroso |
 
 Medidas y colores en `docs/arte.md`, sección 13.
 

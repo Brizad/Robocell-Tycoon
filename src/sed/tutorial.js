@@ -16,7 +16,7 @@ export const PASOS = [
   { id: 'llegar', mensaje: 'El brazo viaja 2 s. Espera a que llegue.', objetivo: { tipo: 'ninguno' }, evento: ['BRAZO', 'llegar'] },
   { id: 'abrir', mensaje: 'Abre la pinza (A).', objetivo: { tipo: 'barra', clave: 'abrir' }, evento: ['BRAZO', 'abrir_mandril'] },
   { id: 'meter', mensaje: 'Mete el bloque (C).', objetivo: { tipo: 'barra', clave: 'meter' }, evento: ['CNC1', 'cargar'] },
-  { id: 'cerrar', mensaje: 'Cierra la pinza (E). El brazo vuelve solo a reposo.', objetivo: { tipo: 'barra', clave: 'cerrar' }, evento: ['BRAZO', 'cerrar_mandril'] },
+  { id: 'cerrar', mensaje: 'Cierra la pinza (S). El brazo vuelve solo a reposo.', objetivo: { tipo: 'barra', clave: 'cerrar' }, evento: ['BRAZO', 'cerrar_mandril'] },
   { id: 'fresar', mensaje: 'Fresa en la CNC 1 (F).', objetivo: { tipo: 'barra', clave: 'fresar1' }, evento: ['CNC1', 'iniciar_fresado'] },
   { id: 'panel', mensaje: 'Mientras fresa (10 s), haz clic en la CNC 1: su panel muestra el autómata.', objetivo: { tipo: 'maquina', id: 'CNC1' }, hecho: (c, x) => x.hud === 'CNC1' || c.estado('CNC1') !== 'Fresando' },
   { id: 'esperar', mensaje: 'Espera a que termine de fresar. El nodo iluminado es el estado actual.', objetivo: { tipo: 'ninguno' }, evento: ['CNC1', 'fin_fresado'] },

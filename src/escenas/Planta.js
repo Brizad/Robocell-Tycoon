@@ -10,6 +10,7 @@ import { Celda } from '../sed/celda.js';
 import { Piloto } from '../sed/piloto.js';
 import { ejecutar } from '../sed/controles.js';
 import { Racha } from '../sed/racha.js';
+import { MotorEstocastico } from '../sed/estocastico.js';
 import { Rotulos } from '../entidades/Rotulos.js';
 import { Escenario } from '../entidades/Escenario.js';
 import { EntidadCNC } from '../entidades/EntidadCNC.js';
@@ -85,6 +86,7 @@ export class Planta extends Phaser.Scene {
 
     this.events.once('shutdown', () => {
       this.piloto.desactivar();
+      this.markov.detener();
       this.entidades.forEach((e) => e.destruir());
       this.fichas.destruir();
       this.estaciones.destruir();
@@ -108,6 +110,7 @@ export class Planta extends Phaser.Scene {
       this.scene.stop('Inspector');
       this.scene.stop('HUDGeneral');
       this.scene.stop('Tutorial');
+      this.scene.stop('PanelMarkov');
     });
   }
 
@@ -185,6 +188,9 @@ export class Planta extends Phaser.Scene {
     });
     this.logros.vigilar(this.celda);
     this.celda.arrancar(); // programa los pedidos de AGV y el fin del turno en el reloj
+    // Fase 2: reloj discreto del paso k (cada PASO_K_MS de simulación). En la sección 5.6 solo cuenta k (src/sed/estocastico.js).
+    this.markov = new MotorEstocastico({ reloj: this.reloj });
+    this.markov.arrancar();
     this.piloto = new Piloto(this.celda);
     this.racha = new Racha(this.celda); // piezas seguidas sin errores: solo visual, no cambia el puntaje (sección 18.20)
     this.escenario = new Escenario(this);
@@ -232,10 +238,14 @@ export class Planta extends Phaser.Scene {
         this.fichas.destruir();
         this.fichas = new FichasPlanta(this, this.celda);
       }
-      if (e.tipo === 'restaurado') this.piloto.reprogramar();
+      if (e.tipo === 'restaurado') {
+        this.piloto.reprogramar();
+        this.markov.restaurar(); // el reloj volvió atrás: k se recalcula y se programa el siguiente paso
+      }
       // Fin del turno (meta cumplida o se acabó el tiempo): resultados.
       if (e.tipo === 'finTurno') {
         this.scene.get('HUDMaquina').cerrar?.();
+        this.scene.stop('PanelMarkov');
         this.scene.get('Inspector').cerrar?.();
         this.scene.stop('GameOver');
         this.partida.terminarTurno(e.resumen);
@@ -337,7 +347,7 @@ export class Planta extends Phaser.Scene {
     e.on(ACCIONES.AYUDA, alternarAyuda);
     this.events.on('ayuda', alternarAyuda);
     e.on(ACCIONES.VELOCIDAD, ({ valor }) => this.reloj.cambiarVelocidad(valor));
-    // Barra de control: cada tecla (Z, X, A, C, D, E, V, F, G, Q, W) dispara UN evento del autómata, igual que su botón.
+    // Barra de control: cada tecla (Z, X, A, C, D, S, V, F, G, Q, W) dispara UN evento del autómata, igual que su botón.
     e.on(ACCIONES.CONTROL, ({ id }) => {
       // Con la consola de reparación abierta, la C es un símbolo de la palabra (no «Meter bloque»).
       if (id === 'meter' && hud().consolaAbierta) return;
@@ -362,8 +372,19 @@ export class Planta extends Phaser.Scene {
       if (!this.celda.terminado && !this.scene.get('HUDGeneral')?.enCuenta) inspector().alternar?.();
     });
     e.on(ACCIONES.PANTALLA_COMPLETA, () => alternarPantallaCompleta());
+    // Fase 2 (guía 5.6): M abre o cierra el panel de Markov (no pausa) y E exporta el Event Log.
+    e.on(ACCIONES.PANEL_MARKOV, () => {
+      const panel = this.scene.get('PanelMarkov');
+      if (panel.abierto) return panel.cerrar();
+      if (this.celda.terminado || this.scene.get('HUDGeneral')?.enCuenta || inspector().abierto) return;
+      this.scene.launch('PanelMarkov');
+    });
+    e.on(ACCIONES.EXPORTAR_LOG, () => {
+      // Sección 5.6: solo avisa en la consola. El menú CSV / XES se programa en la 5.7.6 (src/telemetria/).
+      console.info(`[Fase 2] Exportar Event Log: pendiente (sección 5.7.6). Turno ${this.partida.turno + 1}, k = ${this.markov.k}, t = ${this.reloj.ahora.toFixed(1)} s`);
+    });
     e.on(ACCIONES.SILENCIO, () => {
-      // M o el botón del altavoz. Al volver a activar el sonido suena un clic para confirmarlo.
+      // N o el botón del altavoz. Al volver a activar el sonido suena un clic para confirmarlo.
       if (!this.sonidos.alternarSilencio()) this.sonidos.clic();
     });
     e.on(ACCIONES.RED_PETRI, () => {
@@ -378,6 +399,7 @@ export class Planta extends Phaser.Scene {
       const menu = this.scene.get('MenuPausa');
       if (ayuda.scene.isActive()) return ayuda.cerrar();
       if (menu.scene.isActive()) return menu.cerrar();
+      if (this.scene.get('PanelMarkov').abierto) return this.scene.get('PanelMarkov').cerrar();
       if (inspector().cerrarFicha?.()) return; // Esc con la ficha de un logro abierta: cierra solo la ficha
       hud().cerrar?.();
       inspector().cerrar?.();
@@ -477,6 +499,6 @@ export class Planta extends Phaser.Scene {
 
   /** Verdadero si el punto cae sobre un panel superpuesto abierto (el clic no llega a la planta). */
   _bajoPanel(x, y) {
-    return ['Ayuda', 'MenuPausa', 'HUDMaquina', 'Inspector', 'HUDGeneral', 'Tutorial', 'GameOver', 'Resultados'].some((c) => this.scene.get(c)?.contiene?.(x, y));
+    return ['Ayuda', 'MenuPausa', 'HUDMaquina', 'Inspector', 'HUDGeneral', 'PanelMarkov', 'Tutorial', 'GameOver', 'Resultados'].some((c) => this.scene.get(c)?.contiene?.(x, y));
   }
 }

@@ -7,9 +7,9 @@ export const BOTON_TACTIL = 44; // mínimo táctil
 
 export const ZONAS = {
   reloj: { x: 8, y: 8, ancho: 116, alto: 40 },
-  puntaje: { x: 394, y: 8, ancho: 236, alto: 40 }, // puntaje y barra de objetivo (piezas, progreso y tiempo)
+  puntaje: { x: 438, y: 8, ancho: 192, alto: 40 }, // puntaje y barra de objetivo (piezas, progreso y tiempo); Fase 2: deja sitio a x8
   radar: { x: 770, y: 8, ancho: 182, alto: 40 },
-  fichas: { x: 8, y: 450, ancho: 412, alto: 82 },
+  fichas: { x: 8, y: 450, ancho: 352, alto: 82 }, // Fase 2: 10 lugares de 34 px; a su derecha, los botones Markov y Log
   alertas: { x: 540, y: 450, ancho: 412, alto: 82 },
   tarjetas: { x: 300, y: 52, ancho: 366, alto: 34 }, // 3 tarjetas de 118 px
 };
@@ -23,12 +23,16 @@ export const BOTONES = {
   vel1: boton(258, 4),
   vel2: boton(302, 4),
   vel4: boton(346, 4),
+  vel8: boton(390, 4), // Fase 2 (guía 5.6)
   pausa: boton(634, 4),
   inspector: boton(678, 4),
   red: boton(722, 4),
   despachoAGV1: boton(424, 450, 54, 44),
   despachoAGV2: boton(482, 450, 54, 44),
   controlador: boton(424, 496, 112, 44),
+  // Fase 2 (guía 5.6, docs/arte.md 13.3): panel de Markov (M) y exportar el Event Log (E), entre las fichas y los AGV.
+  markov: boton(364, 450, 56, 44),
+  log: boton(364, 496, 56, 44),
   // Barra de control fija (docs/GDD.md, sección 18.20), en y 400–446, justo encima de las fichas y las alertas:
   // el brazo a la izquierda (7 botones), las dos CNC a la derecha y los AGV en el centro de abajo (los 3 de arriba).
   // En el hueco del medio (x 428–596) se sigue viendo la punta de la planta con la base del AGV 2.

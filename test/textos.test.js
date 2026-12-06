@@ -47,20 +47,31 @@ test('la intro «Cómo jugar» tiene 6 líneas como máximo, usa la meta del tur
   assert.equal(lineas[0], 'Eres el jefe de turno: fabrica 6 piezas antes de 180 s.');
   const todo = lineas.join(' ');
   for (const palabra of ['abre la pinza', 'mete el bloque', 'H C T C R', 'traen metal', 'la mesa y el robot', 'se traba', 'verde = bien', 'amarillo = cuidado', 'rojo = trabado']) assert.ok(todo.includes(palabra), palabra);
-  for (const tecla of ['(Z, X)', '(A)', '(C)', '(E)', '(F, G)', '(Q, W)']) assert.ok(todo.includes(tecla), tecla);
+  for (const tecla of ['(Z, X)', '(A)', '(C)', '(S)', '(F, G)', '(Q, W)']) assert.ok(todo.includes(tecla), tecla);
 });
 
-test('las teclas de la ayuda y de la tabla de controles son las de la barra de control; 1, 2 y 4 son solo la velocidad', () => {
+test('las teclas de la ayuda y de la tabla de controles son las de la barra de control; 1, 2, 4 y 8 son solo la velocidad', () => {
   const ayuda = ATAJOS.map((a) => a[0]).join(' ');
   const tabla = CONTROLES.map((c) => c[1]).join(' | ');
   for (const v of VERBOS) {
     assert.ok(ayuda.includes(v.tecla), `la ayuda no muestra la tecla ${v.tecla} de ${v.verbo}`);
     assert.ok(tabla.includes(v.tecla), `la tabla de controles no muestra la tecla ${v.tecla}`);
   }
-  assert.ok(ATAJOS.some(([t, que]) => t === '1 · 2 · 4' && /velocidad/.test(que)));
-  assert.ok(CONTROLES.some(([que, teclas]) => /Velocidad/.test(que) && teclas === '1, 2 y 4'));
+  assert.ok(ATAJOS.some(([t, que]) => t === '1 · 2 · 4 · 8' && /velocidad/.test(que)));
+  assert.ok(CONTROLES.some(([que, teclas]) => /Velocidad/.test(que) && teclas === '1, 2, 4 y 8'));
   assert.equal(new Set(VERBOS.map((v) => v.tecla)).size, VERBOS.length); // ninguna tecla repetida
-  for (const v of VERBOS) assert.ok(!'12 4PIMHTR'.includes(v.tecla), `${v.tecla} choca con otra función`);
+  // P, I, N (silencio), M (panel de Markov), E (exportar el log), L (pantalla completa), H C T R (consola) y R (red).
+  for (const v of VERBOS) assert.ok(!'1248PINMELHTR'.includes(v.tecla), `${v.tecla} choca con otra función`);
+});
+
+test('Fase 2: M es el panel de Markov, E exporta el log, N silencia y S cierra la pinza (guía 5.6)', () => {
+  const ayuda = ATAJOS.map((a) => a.join(' ')).join(' | ');
+  assert.ok(ayuda.includes('M · E panel de Markov · exportar el log'));
+  assert.ok(ayuda.includes('P · I · N pausa · inspector · silencio'));
+  assert.ok(CONTROLES.some(([que, teclas]) => /Markov/.test(que) && teclas === 'M y E'));
+  assert.ok(CONTROLES.some(([que, teclas]) => /Silenciar/.test(que) && teclas.startsWith('N')));
+  assert.equal(VERBOS.find((v) => v.id === 'cerrar').tecla, 'S');
+  assert.ok(CONTROLES.length <= 17, 'la tabla de controles del título tiene sitio para 17 filas');
 });
 
 test('el AGV detenido dice qué espera', () => {

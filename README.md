@@ -46,7 +46,7 @@ La tecla **F** (fuerza una falla del husillo para probar la consola de reparaci�
 
 1. En el título: **Jugar**, **Tutorial** (Turno 0, paso a paso) o **Controles**. El título muestra tu mejor puntaje y tus logros (se guardan en el navegador).
 2. **Opera el brazo paso a paso** con la barra de abajo (cada botón y cada tecla dispara UN evento del autómata): **Ir a CNC 1** (Z) o
-   **Ir a CNC 2** (X), **Abrir pinza** (A), **Meter bloque** (C), **Cerrar pinza** (E; el brazo vuelve solo), y luego **Fresar** (F o G).
+   **Ir a CNC 2** (X), **Abrir pinza** (A), **Meter bloque** (C), **Cerrar pinza** (S; el brazo vuelve solo), y luego **Fresar** (F o G).
    Para descargar: ir (Z o X), abrir (A) y **Sacar pieza** (D), que suma +100. Verde = se puede, gris = ahora no (al pasar el mouse dice
    por qué), rojo = lo bloquea el supervisor (−15 puntos si insistes).
 3. Haz clic en una máquina para ver su **autómata**: grafo, estado iluminado, botones de cada evento y los últimos eventos. **Tab** cambia
@@ -64,7 +64,7 @@ La tecla **F** (fuerza una falla del husillo para probar la consola de reparaci�
 | Acción | Mouse y teclado | Táctil |
 |---|---|---|
 | Brazo: ir a CNC 1 / CNC 2 | **Z** / **X** | Botones de la barra |
-| Brazo: abrir pinza / meter bloque / sacar pieza / cerrar pinza | **A** / **C** / **D** / **E** | Botones de la barra |
+| Brazo: abrir pinza / meter bloque / sacar pieza / cerrar pinza | **A** / **C** / **D** / **S** | Botones de la barra |
 | Brazo: volver a reposo | **V** | Botón de la barra |
 | Fresar en CNC 1 / CNC 2 (en Falla: Reparar) | **F** / **G** | Botones de la barra |
 | Atender AGV 1 / AGV 2 | **Q** / **W** | Botones de la barra |
@@ -74,12 +74,13 @@ La tecla **F** (fuerza una falla del husillo para probar la consola de reparaci�
 | Ayuda: cómo jugar, teclas, controles y colores | **?** | Botón "?" |
 | Inspector (ecuación de estado y árbol de cobertura) | **I** | Botón "Insp." |
 | Vista de la red de Petri | **R** | Botón "Red" |
-| Velocidad x1, x2 y x4 | **1**, **2**, **4** | Botones x1, x2, x4 |
+| Velocidad x1, x2, x4 y x8 | **1**, **2**, **4**, **8** | Botones x1, x2, x4, x8 |
 | Consola de reparación | **H**, **C**, **T**, **R**, Retroceso, Enter | Botones de comandos |
 | Cerrar un panel | **Esc** | Botón X |
 | Mover y acercar la cámara | Arrastrar y rueda | Arrastrar y pellizco |
 | Pantalla completa | **L** | Botón ⛶ |
-| Silenciar, fps y demostración | **M**, **F1**, **F2** | Botón del altavoz |
+| Silenciar, fps y demostración | **N**, **F1**, **F2** | Botón del altavoz |
+| Panel de Markov (no pausa) y exportar el Event Log (Fase 2) | **M** y **E** | Botones «Markov» y «Log» |
 
 ## Estructura
 

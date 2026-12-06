@@ -19,11 +19,19 @@ export const PLANTA = { columnas: 12, filas: 10 };
 // Vértice superior de la celda (0, 0) en pantalla. La planta queda centrada en x = 480.
 export const ORIGEN = { x: 448, y: 90 };
 
-// Velocidades de simulación permitidas (teclas 1, 2 y 4 y botones x1, x2 y x4).
-export const VELOCIDADES = [1, 2, 4];
+// Velocidades de simulación permitidas (teclas 1, 2, 4 y 8 y botones x1, x2, x4 y x8). La x8 es de la Fase 2 (guía 5.6).
+export const VELOCIDADES = [1, 2, 4, 8];
 
 // Semilla del generador pseudoaleatorio (docs/GDD.md, sección 6).
 export const SEMILLA = 2026;
+
+// ---- Fase 2: Cadenas de Markov y Event Log (docs/modelo/markov.md, docs/log.md y GDD, sección 19) ----
+// Paso k de la cadena: 1 paso = 1 ciclo de fresado de 10 s de simulación (ficha D.2). En ms, como pide la guía (5.6).
+export const PASO_K_MS = 10000;
+// Semilla de las cadenas de Markov (la misma del juego, GDD sección 6).
+export const SEMILLA_MARKOV = 2026;
+// Fecha base de las marcas de tiempo del Event Log: marca = FECHA_BASE_LOG + tiempo de simulación (nunca la hora del computador).
+export const FECHA_BASE_LOG = '2026-01-01T06:00:00Z';
 
 // Paleta de 14 colores (docs/arte.md, sección 2). No se añaden colores fuera de esta tabla.
 export const COLORES = {

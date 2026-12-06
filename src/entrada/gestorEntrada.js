@@ -13,8 +13,8 @@ export const ACCIONES = {
   SOLICITAR_EVENTO: 'solicitarEvento', // {codigo, origen}: un botón del HUD pide un evento
   PAUSA: 'pausa', // tecla P
   INSPECTOR: 'inspector', // tecla I
-  VELOCIDAD: 'velocidad', // teclas 1, 2 y 4 y botones x1, x2 y x4: {valor}
-  CONTROL: 'control', // teclas Z, X, A, C, D, E, V, F, G, Q y W: {id, tecla: true}: UN evento del autómata por tecla
+  VELOCIDAD: 'velocidad', // teclas 1, 2, 4 y 8 y botones x1, x2, x4 y x8: {valor}
+  CONTROL: 'control', // teclas Z, X, A, C, D, S, V, F, G, Q y W: {id, tecla: true}: UN evento del autómata por tecla
   PESTANA: 'pestana', // tecla Tab: «Autómata» <-> «Acciones»
   CERRAR: 'cerrar', // tecla Esc
   FPS: 'fps', // tecla F1
@@ -22,7 +22,9 @@ export const ACCIONES = {
   AYUDA: 'ayuda', // tecla ?: controles y leyenda de colores
   PANTALLA_COMPLETA: 'pantallaCompleta', // tecla L: entra o sale de pantalla completa (F y G son «Fresar»)
   RED_PETRI: 'redPetri', // tecla R: vista de la red de Petri sobre la planta
-  SILENCIO: 'silencio', // tecla M: activa o desactiva los sonidos
+  SILENCIO: 'silencio', // tecla N: activa o desactiva los sonidos (era M; M es el panel de Markov en la Fase 2)
+  PANEL_MARKOV: 'panelMarkov', // tecla M: abre o cierra el panel de Markov (Fase 2, guía 5.6)
+  EXPORTAR_LOG: 'exportarLog', // tecla E: exporta el Event Log (Fase 2, guía 5.6; «Cerrar pinza» pasó a S)
   DEMO: 'demo', // tecla F2: modo demostración (el piloto juega solo); D es «Sacar pieza»
   PUNTERO: 'puntero', // el puntero se mueve: {x, y}
   ARRASTRE: 'arrastre', // arrastre con mouse o un dedo: {dx, dy}
@@ -142,7 +144,9 @@ export class GestorEntrada {
     if (k === 'p') this._emitir(ACCIONES.PAUSA);
     else if (k === 'i') this._emitir(ACCIONES.INSPECTOR);
     else if (k === 'r') this._emitir(ACCIONES.RED_PETRI);
-    else if (k === 'm') this._emitir(ACCIONES.SILENCIO);
+    else if (k === 'n') this._emitir(ACCIONES.SILENCIO);
+    else if (k === 'm') this._emitir(ACCIONES.PANEL_MARKOV);
+    else if (k === 'e') this._emitir(ACCIONES.EXPORTAR_LOG);
     else if (k === '?') this._emitir(ACCIONES.AYUDA);
     else if (k === 'l') this._emitir(ACCIONES.PANTALLA_COMPLETA);
     else if (k === 'Escape') this._emitir(ACCIONES.CERRAR);

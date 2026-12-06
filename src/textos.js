@@ -4,7 +4,7 @@
 // Tabla de controles (docs/GDD.md, sección 13): acción, mouse y teclado, táctil.
 export const CONTROLES = [
   ['Brazo: ir a CNC 1 o CNC 2', 'Z y X', 'Botones de la barra'],
-  ['Brazo: abrir y cerrar la pinza', 'A y E', 'Botones de la barra'],
+  ['Brazo: abrir y cerrar la pinza', 'A y S', 'Botones de la barra'],
   ['Brazo: meter bloque y sacar pieza', 'C y D', 'Botones de la barra'],
   ['Brazo: volver a reposo', 'V', 'Botón de la barra'],
   ['Fresar en CNC 1 o CNC 2 (en Falla: reparar)', 'F y G', 'Botones de la barra'],
@@ -12,14 +12,14 @@ export const CONTROLES = [
   ['Abrir el panel de una máquina (autómata)', 'Clic en la máquina', 'Toque en la máquina'],
   ['Cambiar entre «Autómata» y «Acciones»', 'Tab', 'Pestañas del panel'],
   ['Consola de reparación', 'H, C, T, R, Retroceso y Enter', 'Botones de comandos'],
-  ['Velocidad x1, x2 y x4', '1, 2 y 4', 'Botones x1, x2, x4'],
-  ['Pausa y menú', 'P', 'Botón de pausa'],
-  ['Ayuda', '?', 'Botón "?"'],
+  ['Velocidad x1, x2, x4 y x8', '1, 2, 4 y 8', 'Botones x1, x2, x4, x8'],
+  ['Pausa y menú, y ayuda', 'P y ?', 'Botones de pausa y "?"'],
+  ['Panel de Markov y exportar el log (Fase 2)', 'M y E', 'Botones «Markov» y «Log»'],
   ['Inspector (ecuación de estado y árbol)', 'I', 'Botón "Insp."'],
   ['Vista de la red de Petri', 'R', 'Botón "Red"'],
   ['Cerrar un panel', 'Esc', 'Botón X'],
   ['Mover y acercar la cámara', 'Arrastrar y rueda', 'Arrastrar y pellizco'],
-  ['Silenciar, pantalla completa y fps', 'M, L y F1', 'Botones del altavoz y ⛶'],
+  ['Silenciar, pantalla completa y fps', 'N, L y F1', 'Botones del altavoz y ⛶'],
 ];
 
 // Leyenda de colores: [color, significado]. El color se pinta con la paleta de config.js (clave de COLORES).
@@ -51,7 +51,7 @@ export const DESCRIPCION_MAQUINA = {
 export function introLineas(meta = 6) {
   return [
     `Eres el jefe de turno: fabrica ${meta} piezas antes de 180 s.`,
-    'Mueve el brazo a una CNC (Z, X), abre la pinza (A), mete el bloque (C), cierra (E), vuelve y fresa (F, G).',
+    'Mueve el brazo a una CNC (Z, X), abre la pinza (A), mete el bloque (C), cierra (S), vuelve y fresa (F, G).',
     'Si una CNC falla, repárala con H C T C R.',
     'Los AGV traen metal: necesitan la mesa y el robot. Atiéndelos a tiempo (Q, W).',
     'Si atiendes los 2 AGV a la vez, cada uno toma un recurso y la celda se traba.',
@@ -62,13 +62,14 @@ export function introLineas(meta = 6) {
 /** Atajos de teclado que se muestran en el botón «?». */
 export const ATAJOS = [
   ['Z · X', 'brazo: ir a CNC 1 · ir a CNC 2'],
-  ['A · E', 'abrir · cerrar la pinza'],
+  ['A · S', 'abrir · cerrar la pinza'],
   ['C · D', 'meter bloque · sacar pieza'],
   ['V', 'brazo: volver a reposo'],
   ['F · G', 'fresar (o reparar) CNC 1 · CNC 2'],
   ['Q · W', 'atender AGV 1 · AGV 2'],
-  ['1 · 2 · 4', 'velocidad x1 · x2 · x4'],
-  ['P · I · M', 'pausa · inspector · silencio'],
+  ['1 · 2 · 4 · 8', 'velocidad x1 · x2 · x4 · x8'],
+  ['P · I · N', 'pausa · inspector · silencio'],
+  ['M · E', 'panel de Markov · exportar el log'],
 ];
 
 /** Texto del radar al pasar el mouse. */
