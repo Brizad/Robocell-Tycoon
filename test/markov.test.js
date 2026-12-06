@@ -20,6 +20,7 @@ test('el JSON de la cadena es el de la ficha D.2 y el de Python', () => {
   assert.deepEqual(JSON_CADENA.pi0, PY.pi0);
   assert.equal(JSON_CADENA.pasoMs, PY.paso_s * 1000);
   assert.deepEqual(JSON_CADENA.eventosFase1, PY.eventosFase1);
+  JSON_CADENA.referenciaPython.pi5.forEach((x, j) => assert.ok(Math.abs(x - PY.transitorio['5'][j]) < 1e-9)); // la que muestra el panel
 });
 
 test('valida que P sea estocástica (cada fila suma 1 con tolerancia 1e-9)', () => {

@@ -79,6 +79,7 @@ export class GestorEntrada {
   _conectar() {
     const input = this.escena.input;
     input.addPointer(2); // permite hasta 3 punteros para el pellizco
+    input.mouse?.disableContextMenu(); // el clic derecho es del juego (panel de Markov de una CNC)
     input.on('pointerdown', this._alPulsar, this);
     input.on('pointermove', this._alMover, this);
     input.on('pointerup', this._alSoltar, this);
@@ -129,7 +130,8 @@ export class GestorEntrada {
     const g = this._gesto;
     this._gesto = null;
     this._distanciaPellizco = 0;
-    if (g && !g.movido) this._emitir(ACCIONES.SELECCIONAR, { x: p.x / RES, y: p.y / RES });
+    // Clic derecho (Fase 2, guía 5.7.3): abre el panel de Markov de la máquina de debajo.
+    if (g && !g.movido) this._emitir(ACCIONES.SELECCIONAR, { x: p.x / RES, y: p.y / RES, derecho: p.button === 2 });
   }
 
   _alRueda(_puntero, _objetos, _dx, dy) {

@@ -10,7 +10,7 @@
 // fichas y las alertas, «Atender AGV 1», «Atender AGV 2» y «Controlador de celda». Cada botón (y su tecla) dispara UN evento.
 // No hay textos de ayuda fijos: las explicaciones salen solo al pasar el mouse o tocar un botón.
 
-import { COLORES, TEXTO_HEX, PUNTOS, VELOCIDADES } from '../config.js';
+import { COLORES, TEXTO_HEX, PUNTOS, VELOCIDADES, UMBRAL_AVISO, PASOS_AVISO } from '../config.js';
 import { nombreMarcado } from '../sed/cobertura.js';
 import { dibujarFicha } from '../arte/tokens.js';
 import { ACCIONES } from '../entrada/gestorEntrada.js';
@@ -100,7 +100,27 @@ export class HUDGeneral extends Phaser.Scene {
     this.txtTiempo = this.add.text(z.x + 8, z.y + 15, '', ESTILO({ fontSize: '12px', fontStyle: 'bold' }));
     this.txtVelocidad = this.add.text(z.x + 8, z.y + 28, '', ESTILO({ fontSize: '9px', color: '#8794a3' }));
     // Fase 2: paso k de las cadenas de Markov, a la derecha del reloj (docs/arte.md, sección 13.3).
-    this.txtK = this.add.text(z.x + z.ancho - 6, z.y + 17, '', ESTILO({ fontStyle: 'bold', color: TEXTO_HEX.espera })).setOrigin(1, 0);
+    this.txtK = this.add.text(z.x + z.ancho - 6, z.y + 13, '', ESTILO({ fontStyle: 'bold', color: TEXTO_HEX.espera })).setOrigin(1, 0);
+    // Fase 2 (guía 5.7.3, punto 5): indicador de Markov, un cuadro de 12 px por CNC con el color de su herramienta. Parpadea en
+    // amarillo a 2 Hz si P(Ruptura en 3 pasos) ≥ umbral del GDD. Va en la línea de la velocidad (en la del turno no cabe
+    // con «Turno 0 · tutorial»). Clic: abre el panel de Markov en esa CNC.
+    this.indicadorMarkov = null;
+    if (this.celda.herramientas) {
+      const g = this.add.graphics().setDepth(5);
+      const cuadros = ['CNC1', 'CNC2'].map((cnc, i) => {
+        const r = { x: z.x + 86 + i * 15, y: z.y + 28, ancho: 11, alto: 11, cnc };
+        const zona = this.add.rectangle(r.x - 2, r.y - 2, 16, 16, 0, 0.001).setOrigin(0).setInteractive({ useHandCursor: true });
+        zona.on('pointerover', () => { this._sobre = { texto: this._tipMarkov(cnc) }; });
+        zona.on('pointerout', () => { this._sobre = null; });
+        zona.on('pointerup', () => {
+          const panel = this.scene.get('PanelMarkov');
+          if (panel.abierto) panel.elegirCNC(cnc);
+          else this.planta.abrirPanelMarkov?.(cnc);
+        });
+        return r;
+      });
+      this.indicadorMarkov = { g, cuadros };
+    }
     // F1: fps y tiempo de simulación, debajo del panel del turno y solo mientras está activo.
     this.txtFps = this.add
       .text(8, 104, '', ESTILO({ fontSize: '11px', color: TEXTO_HEX.espera, backgroundColor: 'rgba(22,27,34,0.8)', padding: { x: 5, y: 3 } }))
@@ -431,6 +451,40 @@ export class HUDGeneral extends Phaser.Scene {
     return r;
   }
 
+  /** Texto del indicador de Markov al pasar el mouse: "CNC 1 · herramienta: Desgaste_Medio · riesgo en 3 pasos 0,20". */
+  _tipMarkov(cnc) {
+    const h = this.celda.herramientas;
+    const r = h.riesgo(cnc, PASOS_AVISO);
+    const aviso = r >= UMBRAL_AVISO ? ' · ¡riesgo alto: cambia la herramienta!' : '';
+    return `${cnc === 'CNC1' ? 'CNC 1' : 'CNC 2'} · herramienta: ${h.estado(cnc)} · riesgo en ${PASOS_AVISO} pasos ${r.toFixed(2).replace('.', ',')}${aviso}`;
+  }
+
+  /** ¿Alguna herramienta llega al umbral del aviso? (lo leen las pruebas y el sonido). */
+  get avisoMarkov() {
+    const h = this.celda.herramientas;
+    return h ? ['CNC1', 'CNC2'].filter((c) => h.riesgo(c, PASOS_AVISO) >= UMBRAL_AVISO) : [];
+  }
+
+  _dibujarIndicadorMarkov() {
+    const ind = this.indicadorMarkov;
+    if (!ind) return;
+    const h = this.celda.herramientas;
+    const g = ind.g;
+    g.clear();
+    const encendido = Math.floor(this.time.now / 250) % 2 === 0; // 2 Hz: 250 ms encendido y 250 ms apagado
+    for (const r of ind.cuadros) {
+      const estado = h.estado(r.cnc);
+      const alerta = h.riesgo(r.cnc, PASOS_AVISO) >= UMBRAL_AVISO;
+      g.fillStyle(alerta && encendido ? COLORES.espera : colorHerramienta(estado), 1);
+      g.fillRect(r.x, r.y, r.ancho, r.alto);
+      g.lineStyle(1, COLORES.texto, 0.9).strokeRect(r.x, r.y, r.ancho, r.alto);
+      // Ícono reducido: la fresa (rota en Ruptura).
+      g.fillStyle(COLORES.panel, 1);
+      if (estado === 'Ruptura') { g.fillRect(r.x + 4, r.y + 2, 2, 3); g.fillRect(r.x + 6, r.y + 7, 2, 3); }
+      else g.fillRect(r.x + 5, r.y + 2, 2, estado === 'Desgaste_Medio' ? 6 : 8);
+    }
+  }
+
   /** Fase 2: posición (centro de arriba) del botón «Markov» o «Log». Lo usa la flecha del tutorial. */
   posicionBoton(clave) {
     const b = BOTONES[clave];
@@ -671,6 +725,7 @@ export class HUDGeneral extends Phaser.Scene {
     }
     this.txtVelocidad.setText(`Vel. x${r.velocidad}${r.enPausa ? ' · pausa' : ''}`);
     this.txtK.setText(`k = ${this.planta.markov?.k ?? 0}`);
+    this._dibujarIndicadorMarkov();
     this.txtPuntaje.setText(String(c.puntaje)).setColor(c.puntaje < 0 ? TEXTO_HEX.fallo : TEXTO_HEX.texto);
     this.txtPiezas.setText(tutorial ? `Piezas ${c.estadisticas.piezas}` : `Piezas ${c.estadisticas.piezas}/${c.turno.meta}`);
     this._dibujarObjetivo();

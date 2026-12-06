@@ -396,8 +396,7 @@ export class Planta extends Phaser.Scene {
     e.on(ACCIONES.PANEL_MARKOV, () => {
       const panel = this.scene.get('PanelMarkov');
       if (panel.abierto) return panel.cerrar();
-      if (this.celda.terminado || this.scene.get('HUDGeneral')?.enCuenta || inspector().abierto) return;
-      this.scene.launch('PanelMarkov');
+      this.abrirPanelMarkov();
     });
     e.on(ACCIONES.LISTA_LOG, () => {
       // Sección 5.7.5: lista de los últimos eventos del log (decisión F2-6).
@@ -454,10 +453,16 @@ export class Planta extends Phaser.Scene {
     });
 
     // Clic o toque: abre el HUD de la máquina bajo el puntero.
-    e.on(ACCIONES.SELECCIONAR, ({ x, y }) => {
+    e.on(ACCIONES.SELECCIONAR, ({ x, y, derecho }) => {
       if (this._bajoPanel(x, y)) return;
       const mundo = this.cameras.main.getWorldPoint(x * RES, y * RES);
       const m = this._entidadEn(mundo.x, mundo.y);
+      // Fase 2: clic derecho sobre una CNC abre el panel de Markov con la cadena de su herramienta.
+      if (derecho) {
+        if (m?.id.startsWith('CNC')) this.abrirPanelMarkov(m.id);
+        return;
+      }
+      if (m) this.scene.get('PanelMarkov').cerrar?.(); // el panel de la máquina ocuparía el mismo sitio
       if (!m) this.etiquetas.tocar(mundo.x, mundo.y); // toque sobre un lugar: muestra su etiqueta unos segundos
       else this.scene.get('HUDGeneral')?.explicar?.(DESCRIPCION_MAQUINA[m.id]); // toque sobre una máquina: su frase unos segundos
       if (m) this.sonidos.clic();
@@ -490,6 +495,16 @@ export class Planta extends Phaser.Scene {
    * abre el panel de la CNC con la consola H C T C R.
    * @returns {object|null} resultado de ejecutar el verbo, o null si ahora no se aceptan controles.
    */
+  /** Abre el panel de Markov (Fase 2), opcionalmente en la cadena de una CNC. No pausa la simulación. */
+  abrirPanelMarkov(cnc) {
+    const panel = this.scene.get('PanelMarkov');
+    if (!this.celda.herramientas) return;
+    if (panel.abierto) return cnc ? panel.elegirCNC(cnc) : undefined;
+    if (this.celda.terminado || this.scene.get('HUDGeneral')?.enCuenta || this.scene.get('Inspector').abierto) return;
+    this.scene.get('HUDMaquina').cerrar?.();
+    this.scene.launch('PanelMarkov', cnc ? { cnc } : {});
+  }
+
   pulsarControl(id, contexto = {}) {
     if (!this.juegoActivo()) return null;
     const r = ejecutar(this.celda, id, contexto);

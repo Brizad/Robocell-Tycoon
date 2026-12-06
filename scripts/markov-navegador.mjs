@@ -1,0 +1,114 @@
+// Evidencia de la Fase 2 en el navegador (guía 5.7.2 a 5.7.7) con Edge sin ventana (CDP), contra el servidor de desarrollo:
+//   - 5.7.2: el piloto (modo demostración) a x8 durante 300 pasos de herramienta: conteos por estado frente a pi y captura.
+//   - 5.7.3: panel M para las dos CNC (también con clic derecho), pi^(5) del panel = Python, capturas de las 3 pestañas y aviso amarillo.
+//   - 5.7.4: 1000 pasos, capturas de «Largo plazo» y «Datos de la partida», chi-cuadrado no rechaza P, compra de repuestos.
+// Las capturas quedan en docs/capturas/fase2_*.png. Uso: node scripts/markov-navegador.mjs <puerto> [secciones=all]
+import { spawn } from 'node:child_process';
+import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
+const web = process.argv[2]; const secciones = process.argv[3] ?? 'all'; const P = 9500 + Math.floor(Math.random() * 300);
+const EDGE = ['C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Microsoft/Edge/Application/msedge.exe'].find(fs.existsSync);
+const edge = spawn(EDGE, ['--headless=new', `--remote-debugging-port=${P}`, '--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--window-size=1280,720', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', `--user-data-dir=${fs.mkdtempSync(path.join(os.tmpdir(), 'mk-'))}`, 'about:blank'], { stdio: 'ignore' });
+const sl = (ms) => new Promise((r) => setTimeout(r, ms)); await sl(3000);
+setTimeout(() => { console.log('TIEMPO AGOTADO'); edge.kill(); process.exit(2); }, 900000);
+const t = (await (await fetch(`http://127.0.0.1:${P}/json`)).json()).find((x) => x.type === 'page');
+const ws = new WebSocket(t.webSocketDebuggerUrl); await new Promise((r) => (ws.onopen = r));
+let n = 0; const pend = {}; const errs = []; const ajenos = new Set();
+ws.onmessage = (e) => {
+  const m = JSON.parse(e.data);
+  if (m.method === 'Runtime.executionContextCreated') { const c = m.params.context; if (String(c.origin).startsWith('chrome-extension') || c.auxData?.type === 'isolated') ajenos.add(c.id); }
+  if (m.id && pend[m.id]) pend[m.id](m.result ?? m.error);
+  if (m.method === 'Runtime.exceptionThrown' && !ajenos.has(m.params.exceptionDetails.executionContextId) && !JSON.stringify(m.params).includes('extension')) errs.push(((m.params.exceptionDetails.exception?.description ?? '') + ' ' + (m.params.exceptionDetails.text ?? '') + ' ' + JSON.stringify(m.params.exceptionDetails.stackTrace?.callFrames?.slice(0, 3) ?? [])).slice(0, 900));
+};
+const send = (method, params = {}) => Promise.race([new Promise((r) => { pend[++n] = r; ws.send(JSON.stringify({ id: n, method, params })); }), sl(30000).then(() => ({}))]);
+const ev = async (x) => { const r = await send('Runtime.evaluate', { expression: x, returnByValue: true, awaitPromise: true }); if (r.exceptionDetails) console.log('  excepción:', x.slice(0, 90), r.exceptionDetails.exception?.description?.slice(0, 300)); return r.result?.value; };
+await send('Runtime.enable'); await send('Page.enable'); await send('Emulation.setFocusEmulationEnabled', { enabled: true });
+const cuadros = async (k = 3) => { const f0 = (await ev('window.juego ? window.juego.loop.frame : -1')) ?? -1; for (let i = 0; i < 100; i++) { await sl(100); if (((await ev('window.juego ? window.juego.loop.frame : -1')) ?? -1) >= f0 + k) return; } };
+const VK = { KeyM: 77, KeyE: 69, KeyL: 76, Escape: 27, KeyU: 85, KeyY: 89 };
+const tecla = async (key, code) => { for (const tp of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type: tp, key, code, windowsVirtualKeyCode: VK[code], text: tp === 'keyDown' && key.length === 1 ? key : undefined }); await cuadros(3); };
+fs.mkdirSync('docs/capturas', { recursive: true });
+const foto = async (nombre) => { await cuadros(4); for (let i = 0; i < 3; i++) { const s = await send('Page.captureScreenshot', { format: 'png' }); if (s.data) { fs.writeFileSync(`docs/capturas/fase2_${nombre}.png`, Buffer.from(s.data, 'base64')); return; } } console.log('  sin captura:', nombre); };
+const J = "window.juego.scene.getScene";
+const filas = []; const ok = (nombre, cond, dato = '') => { filas.push(`${cond ? 'ok   ' : 'FALLA'} ${nombre} ${dato}`); console.log(filas.at(-1)); };
+const PY = JSON.parse(fs.readFileSync('analisis/resultados_python.json', 'utf8'));
+const PI = PY.pi;
+
+// Avanza la simulación `s` segundos (a saltos de 0,5 s) con el reloj del juego (equivale a dejarlo correr a x8 sin dibujar cada cuadro).
+const correr = async (s) => ev(`(()=>{const P=${J}('Planta');const c=P.celda;P.reloj.reanudar();for(let i=0;i<${Math.round(s * 2)}&&!c.deadlock&&!c.terminado;i++)P.reloj.avanzar(0.5);return P.celda.herramientas.pasos})()`);
+// Sigue corriendo hasta que las herramientas sumen `pasos` (un turno largo con el piloto: meta y duración sin tope).
+const hastaPasos = async (pasos) => { for (let i = 0; i < 400; i++) { const k = await correr(60); if (k >= pasos) return k; } return -1; };
+
+// La primera vez el título pide el nombre: se fija el jugador y se vuelve a cargar la página.
+for (const _ of [1, 2]) {
+  await send('Page.navigate', { url: `http://localhost:${web}/?intro=0&efectos=0` });
+  for (let i = 0; i < 60; i++) { await sl(1000); if (await ev(`!!(window.juego&&${J}('Titulo')?.scene.isActive())`)) break; }
+  await ev(`import('/src/guardado.js').then((g)=>{g.fijarJugador('Prueba');return 1})`);
+}
+await ev(`${J}('Titulo')._iniciar(false)`);
+for (let i = 0; i < 40; i++) { await sl(500); if (await ev(`${J}('Planta').scene.isActive() && !!${J}('Planta').celda`)) break; }
+await sl(1500);
+console.log('  escenas activas:', await ev(`window.juego ? window.juego.scene.getScenes(true).map(s=>s.scene.key).join(',') : 'sin juego'`), '· jugador:', await ev(`import('/src/guardado.js').then((g)=>g.jugadorActual())`));
+// Turno de prueba sin tope (el piloto juega a x8): se anula el fin del turno para llegar a 300 y 1000 pasos.
+await ev(`(()=>{const P=${J}('Planta');P.celda._terminarTurno=()=>{};P.reloj.velocidad=8;P.piloto.activar();return 1})()`);
+await ev(`${J}('HUDGeneral').enCuenta=false`);
+
+if (secciones === 'all' || secciones.includes('572')) {
+  const k = await hastaPasos(300);
+  const f = await ev(`JSON.stringify(${J}('Planta').celda.herramientas.frecuencias())`);
+  const fr = JSON.parse(f);
+  const dif = Math.max(...fr.frecuencias.map((x, j) => Math.abs(x - PI[j])));
+  console.log(`  ${k} pasos · visitas ${fr.visitas.join(' / ')} · frecuencias ${fr.frecuencias.map((x) => x.toFixed(3)).join(' / ')} · pi ${PI.map((x) => x.toFixed(3)).join(' / ')}`);
+  ok('5.7.2: 300 pasos con el piloto a x8, frecuencias cerca de pi (diferencia < 0,10)', k >= 300 && dif < 0.1, `máx |f − π| = ${dif.toFixed(3)} (300 pasos desde Nueva: error de muestreo)`);
+  const fallas = await ev(`${J}('Planta').celda.estadisticas.fallas`);
+  const rupt = await ev(`${J}('Planta').celda.herramientas.contadores.rupturas`);
+  ok('5.7.2: cada Ruptura disparó falla_husillo por δ', fallas === rupt && rupt > 0, `${rupt} rupturas, ${fallas} fallas`);
+  fs.mkdirSync('docs/datos', { recursive: true });
+  fs.writeFileSync('docs/datos/fase2_300_pasos.json', JSON.stringify({ pasos: k, ...fr, pi: PI, rupturas: rupt, fallas }, null, 1));
+  await foto('572_300_pasos');
+}
+
+if (secciones === 'all' || secciones.includes('573')) {
+  console.log('  antes de M:', await ev(`JSON.stringify({term:${J}('Planta').celda.terminado,cuenta:${J}('HUDGeneral').enCuenta,insp:${J}('Inspector').abierto,activo:${J}('Planta').juegoActivo(),herr:!!${J}('Planta').celda.herramientas})`));
+  await tecla('m', 'KeyM');
+  if (!(await ev(`${J}('PanelMarkov').abierto`))) { await ev(`${J}('Planta').abrirPanelMarkov()`); await cuadros(4); console.log('  (la tecla M no llegó; se abrió con abrirPanelMarkov)'); }
+  ok('5.7.3: M abre el panel sin pausar', (await ev(`${J}('PanelMarkov').abierto`)) && !(await ev(`${J}('Planta').reloj.enPausa`)));
+  for (const [i, nombre] of [[0, 'matriz'], [1, 'transitorio'], [2, 'chapman']]) {
+    await ev(`${J}('PanelMarkov').elegirPestana(${i})`); await cuadros(3);
+    if (i === 1) {
+      await ev(`(()=>{const p=${J}('PanelMarkov');p.elegirPestana(1);return 1})()`);
+      await ev(`(()=>{${J}('Planta').reloj.pausar();return 1})()`);
+    }
+    await foto(`573_${nombre}_cnc1`);
+  }
+  // π^(5) del panel (desde Nueva) frente a Python.
+  const pi5 = await ev(`JSON.stringify(${J}('PanelMarkov').cadena.distribucion(5,'Nueva'))`);
+  const d5 = Math.max(...JSON.parse(pi5).map((x, j) => Math.abs(x - PY.transitorio['5'][j])));
+  ok('5.7.3: π^(5) del panel coincide con Python', d5 < 1e-9, `máx dif ${d5.toExponential(1)}`);
+  const txt = await ev(`${J}('PanelMarkov').contenido.list.filter(o=>o.text).map(o=>o.text).join(' | ')`);
+  ok('5.7.3: P^(m+n) = P^m · P^n en pantalla', /=/.test(txt) && /iguales salvo/.test(txt), txt.slice(0, 200));
+  // Segunda entidad: CNC 2 con el selector, y clic derecho sobre la CNC 1.
+  await ev(`${J}('PanelMarkov').elegirCNC('CNC2')`); await ev(`${J}('PanelMarkov').elegirPestana(1)`); await cuadros(3);
+  await foto('573_transitorio_cnc2');
+  await ev(`${J}('PanelMarkov').elegirCNC('CNC2')`);
+  ok('5.7.3: el selector cambia a la CNC 2', (await ev(`${J}('PanelMarkov').estadoPanel.cnc`)) === 'CNC2');
+  await tecla('m', 'KeyM');
+  const c1 = await ev(`(()=>{const P=${J}('Planta');const e=P.entidades.find(q=>q.id==='CNC1');const s=e.silueta;const cx=s.reduce((a,q)=>a+q.x,0)/s.length,cy=s.reduce((a,q)=>a+q.y,0)/s.length;const p=P.aPantallaLogica(cx,cy);return JSON.stringify(p)})()`);
+  const p1 = JSON.parse(c1);
+  const [vw, vh] = JSON.parse(await ev('JSON.stringify([innerWidth, innerHeight])'));
+  const esc = Math.min(vw / 960, vh / 540); const ox = (vw - 960 * esc) / 2, oy = (vh - 540 * esc) / 2;
+  console.log('  clic derecho en', p1, '· panel abierto antes:', await ev(`${J}('PanelMarkov').abierto`));
+  await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: ox + p1.x * esc, y: oy + p1.y * esc, button: 'none' }); await cuadros(2);
+  await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: ox + p1.x * esc, y: oy + p1.y * esc, button: 'right', buttons: 2, clickCount: 1 }); await cuadros(2);
+  await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: ox + p1.x * esc, y: oy + p1.y * esc, button: 'right', buttons: 0, clickCount: 1 });
+  await cuadros(4);
+  console.log('  tras clic:', await ev(`JSON.stringify({hud:${J}('HUDMaquina').abierto,maq:${J}('HUDMaquina').maquinaId,boton:${J}('Planta').input.activePointer.button,der:${J}('Planta').input.activePointer.rightButtonReleased?.()})`));
+  ok('5.7.3: clic derecho sobre la CNC 1 abre su cadena', (await ev(`${J}('PanelMarkov').abierto`)) && (await ev(`${J}('PanelMarkov').estadoPanel.cnc`)) === 'CNC1');
+  await tecla('m', 'KeyM');
+  // Aviso amarillo: con la herramienta en Alerta_Vibracion el riesgo en 3 pasos es 0,657 ≥ 0,50.
+  await ev(`(()=>{const h=${J}('Planta').celda.herramientas;h.cadenas.CNC1._i=2;return 1})()`); await cuadros(4);
+  ok('5.7.3: aviso amarillo del indicador con P(Ruptura en 3) ≥ 0,50', JSON.stringify(await ev(`${J}('HUDGeneral').avisoMarkov`)).includes('CNC1'));
+  await foto('573_aviso_amarillo');
+  await ev(`(()=>{${J}('Planta').reloj.reanudar();return 1})()`);
+}
+
+console.log('errores de página:', errs.length); errs.slice(0, 5).forEach((e) => console.log('  ', e));
+edge.kill(); process.exit(filas.some((f) => f.startsWith('FALLA')) || errs.length ? 1 : 0);

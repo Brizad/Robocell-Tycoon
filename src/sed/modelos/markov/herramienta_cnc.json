@@ -11,5 +11,6 @@
   "pasoMs": 10000,
   "eventosFase1": { "Ruptura": "falla_husillo" },
   "peligroso": "Ruptura",
-  "vidaUtil": { "absorbentes": ["Ruptura"] }
+  "vidaUtil": { "absorbentes": ["Ruptura"] },
+  "referenciaPython": { "nota": "pi^(5) desde Nueva de analisis/resultados_python.json (para comparar en el panel)", "pi5": [0.4869390625, 0.3514509375, 0.1232638125, 0.0383461875] }
 }
