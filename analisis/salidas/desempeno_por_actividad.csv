@@ -1,0 +1,8 @@
+concept:name,casos,servicio_medio,espera_media,espera_total
+Descargar_CNC,300,0.052,0.071,21.183
+Cargar_CNC,300,0.051,0.05,15.883
+Fresar,300,0.161,0.035,11.35
+Transportar_AGV,209,0.169,0.003,0.583
+Inspeccionar,300,0.05,0.001,0.367
+Despachar,300,0.033,0.0,0.0
+Recibir_chasis,209,0.0,0.0,0.0

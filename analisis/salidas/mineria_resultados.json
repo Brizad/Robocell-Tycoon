@@ -1,0 +1,505 @@
+{
+  "graphviz": false,
+  "base": {
+    "log": "C:/Users/braya/OneDrive/9. NOVENO SEMESTRE/MODELADO DISCRETO/CORTE 3 JUEGO/analisis/logs/entrega/base.csv",
+    "casos": 300,
+    "eventos": 1958,
+    "variantes": [
+      {
+        "casos": 194,
+        "traza": "Recibir_chasis -> Transportar_AGV -> Cargar_CNC -> Fresar -> Descargar_CNC -> Inspeccionar -> Despachar"
+      },
+      {
+        "casos": 86,
+        "traza": "Cargar_CNC -> Fresar -> Descargar_CNC -> Inspeccionar -> Despachar"
+      },
+      {
+        "casos": 15,
+        "traza": "Recibir_chasis -> Transportar_AGV -> Cargar_CNC -> Fresar -> Cargar_CNC -> Fresar -> Descargar_CNC -> Inspeccionar -> Despachar"
+      },
+      {
+        "casos": 5,
+        "traza": "Cargar_CNC -> Fresar -> Cargar_CNC -> Fresar -> Descargar_CNC -> Inspeccionar -> Despachar"
+      }
+    ],
+    "descubrimiento": {
+      "DFG": {
+        "actividades": 7,
+        "arcos": 10,
+        "retrabajo": true
+      },
+      "Alpha": {
+        "transiciones": 7,
+        "lugares": 7,
+        "arcos": 13,
+        "solida": false
+      },
+      "Heuristic": {
+        "actividades": 7,
+        "arcos": 7
+      },
+      "Inductive": {
+        "arbol": "->( X( tau, ->( 'Recibir_chasis', 'Transportar_AGV' ) ), 'Cargar_CNC', *( 'Fresar', tau ), 'Descargar_CNC', 'Inspeccionar', 'Despachar' )",
+        "transiciones": 7,
+        "silenciosas": 2,
+        "lugares": 8,
+        "arcos": 18,
+        "solida": true
+      }
+    },
+    "conformidad": {
+      "fitness_tokens": 0.9508,
+      "trazas_que_ajustan_tokens_pct": 64.67,
+      "fitness_alineamientos": 0.9453,
+      "precision": 1.0,
+      "casos_con_desvio": 106,
+      "casos_con_desvio_pct": 35.33,
+      "tipos_de_desvio": [
+        {
+          "movimientos": [
+            "modelo:Recibir_chasis",
+            "modelo:Transportar_AGV"
+          ],
+          "casos": 86
+        },
+        {
+          "movimientos": [
+            "log:Cargar_CNC",
+            "log:Fresar"
+          ],
+          "casos": 15
+        },
+        {
+          "movimientos": [
+            "log:Cargar_CNC",
+            "log:Fresar",
+            "modelo:Recibir_chasis",
+            "modelo:Transportar_AGV"
+          ],
+          "casos": 5
+        }
+      ],
+      "desvio_mas_frecuente": {
+        "movimientos": [
+          "modelo:Recibir_chasis",
+          "modelo:Transportar_AGV"
+        ],
+        "casos": 86,
+        "causa": "sin chasis (decisión del jugador y ritmo de los AGV): el brazo cargó un bloque cuando la cola de chasis estaba vacía, porque los AGV traen metal más despacio de lo que fresan las 2 CNC o porque una entrega se atendió tarde (bloqueo AGV–robot de la Fase 1); faltan Recibir_chasis y Transportar_AGV (docs/log.md, sección 4)"
+      },
+      "casos_explicados": [
+        {
+          "caso": "PZA-0001",
+          "traza": [
+            "Cargar_CNC",
+            "Fresar",
+            "Descargar_CNC",
+            "Inspeccionar",
+            "Despachar"
+          ],
+          "fitness": 0.8333,
+          "movimientos": [
+            "solo en el modelo: Recibir_chasis",
+            "solo en el modelo: Transportar_AGV"
+          ],
+          "causa": "sin chasis (decisión del jugador y ritmo de los AGV): el brazo cargó un bloque cuando la cola de chasis estaba vacía, porque los AGV traen metal más despacio de lo que fresan las 2 CNC o porque una entrega se atendió tarde (bloqueo AGV–robot de la Fase 1); faltan Recibir_chasis y Transportar_AGV (docs/log.md, sección 4)"
+        },
+        {
+          "caso": "PZA-0023",
+          "traza": [
+            "Recibir_chasis",
+            "Transportar_AGV",
+            "Cargar_CNC",
+            "Fresar",
+            "Cargar_CNC",
+            "Fresar",
+            "Descargar_CNC",
+            "Inspeccionar",
+            "Despachar"
+          ],
+          "fitness": 0.875,
+          "movimientos": [
+            "solo en el log: Cargar_CNC",
+            "solo en el log: Fresar"
+          ],
+          "causa": "Fresar repetido: el primer fresado terminó con la herramienta en Ruptura (falla_husillo por δ); la pieza quedó en retrabajo y se volvió a cargar y fresar (estado de Markov)"
+        },
+        {
+          "caso": "PZA-0056",
+          "traza": [
+            "Cargar_CNC",
+            "Fresar",
+            "Cargar_CNC",
+            "Fresar",
+            "Descargar_CNC",
+            "Inspeccionar",
+            "Despachar"
+          ],
+          "fitness": 0.7143,
+          "movimientos": [
+            "solo en el modelo: Recibir_chasis",
+            "solo en el modelo: Transportar_AGV",
+            "solo en el log: Fresar",
+            "solo en el log: Cargar_CNC"
+          ],
+          "causa": "sin chasis (decisión del jugador y ritmo de los AGV): el brazo cargó un bloque cuando la cola de chasis estaba vacía, porque los AGV traen metal más despacio de lo que fresan las 2 CNC o porque una entrega se atendió tarde (bloqueo AGV–robot de la Fase 1); faltan Recibir_chasis y Transportar_AGV (docs/log.md, sección 4); Fresar repetido: el primer fresado terminó con la herramienta en Ruptura (falla_husillo por δ); la pieza quedó en retrabajo y se volvió a cargar y fresar (estado de Markov)"
+        }
+      ]
+    },
+    "desempeno": {
+      "por_actividad": [
+        {
+          "concept:name": "Descargar_CNC",
+          "casos": 300,
+          "servicio_medio": 0.052,
+          "espera_media": 0.071,
+          "espera_total": 21.183
+        },
+        {
+          "concept:name": "Cargar_CNC",
+          "casos": 300,
+          "servicio_medio": 0.051,
+          "espera_media": 0.05,
+          "espera_total": 15.883
+        },
+        {
+          "concept:name": "Fresar",
+          "casos": 300,
+          "servicio_medio": 0.161,
+          "espera_media": 0.035,
+          "espera_total": 11.35
+        },
+        {
+          "concept:name": "Transportar_AGV",
+          "casos": 209,
+          "servicio_medio": 0.169,
+          "espera_media": 0.003,
+          "espera_total": 0.583
+        },
+        {
+          "concept:name": "Inspeccionar",
+          "casos": 300,
+          "servicio_medio": 0.05,
+          "espera_media": 0.001,
+          "espera_total": 0.367
+        },
+        {
+          "concept:name": "Despachar",
+          "casos": 300,
+          "servicio_medio": 0.033,
+          "espera_media": 0.0,
+          "espera_total": 0.0
+        },
+        {
+          "concept:name": "Recibir_chasis",
+          "casos": 209,
+          "servicio_medio": 0.0,
+          "espera_media": 0.0,
+          "espera_total": 0.0
+        }
+      ],
+      "cuello_de_botella": "Descargar_CNC",
+      "espera_cuello_min": 21.183,
+      "ciclo_medio_min": 0.644,
+      "ciclo_max_min": 1.333,
+      "uso_recursos_min": {
+        "Brazo": 32.13,
+        "AGV_1": 30.28,
+        "CNC_1": 28.79,
+        "Inspector": 25.0,
+        "CNC_2": 22.66,
+        "AGV_2": 5.1
+      },
+      "recurso_mas_cargado": "Brazo",
+      "uso_mas_cargado_min": 32.13,
+      "duracion_log_min": 70.433,
+      "casos_por_turno_180s": 12.778
+    },
+    "ficha_D2": {
+      "piezas_que_repiten_fresar": 20,
+      "pct_repiten_fresar": 6.67,
+      "fresados": 320,
+      "fresados_con_ruptura": 20,
+      "pct_fresados_con_ruptura": 6.25,
+      "pi_ruptura_pct": 6.45,
+      "minutos_perdidos_por_ruptura": 4.583,
+      "espera_total_antes_de_fresar_min": 11.35,
+      "espera_total_log_min": 49.366,
+      "pct_espera_total_explicada_por_ruptura": 9.28,
+      "casos_sin_chasis": 91,
+      "transportes": 209,
+      "transportes_con_espera_agv_robot": 104,
+      "espera_agv_robot_min": 4.033
+    }
+  },
+  "mejorado": {
+    "log": "C:/Users/braya/OneDrive/9. NOVENO SEMESTRE/MODELADO DISCRETO/CORTE 3 JUEGO/analisis/logs/entrega/mejorado.csv",
+    "casos": 300,
+    "eventos": 1902,
+    "variantes": [
+      {
+        "casos": 198,
+        "traza": "Recibir_chasis -> Transportar_AGV -> Cargar_CNC -> Fresar -> Descargar_CNC -> Inspeccionar -> Despachar"
+      },
+      {
+        "casos": 100,
+        "traza": "Cargar_CNC -> Fresar -> Descargar_CNC -> Inspeccionar -> Despachar"
+      },
+      {
+        "casos": 1,
+        "traza": "Recibir_chasis -> Transportar_AGV -> Cargar_CNC -> Fresar -> Cargar_CNC -> Fresar -> Descargar_CNC -> Inspeccionar -> Despachar"
+      },
+      {
+        "casos": 1,
+        "traza": "Cargar_CNC -> Fresar -> Cargar_CNC -> Fresar -> Descargar_CNC -> Inspeccionar -> Despachar"
+      }
+    ],
+    "descubrimiento": {
+      "DFG": {
+        "actividades": 7,
+        "arcos": 10,
+        "retrabajo": true
+      },
+      "Alpha": {
+        "transiciones": 7,
+        "lugares": 7,
+        "arcos": 13,
+        "solida": false
+      },
+      "Heuristic": {
+        "actividades": 7,
+        "arcos": 6
+      },
+      "Inductive": {
+        "arbol": "->( X( tau, ->( 'Recibir_chasis', 'Transportar_AGV' ) ), 'Cargar_CNC', *( 'Fresar', tau ), 'Descargar_CNC', 'Inspeccionar', 'Despachar' )",
+        "transiciones": 7,
+        "silenciosas": 2,
+        "lugares": 8,
+        "arcos": 18,
+        "solida": true
+      }
+    },
+    "conformidad": {
+      "fitness_tokens": 0.9532,
+      "trazas_que_ajustan_tokens_pct": 66.0,
+      "fitness_alineamientos": 0.9485,
+      "precision": 1.0,
+      "casos_con_desvio": 102,
+      "casos_con_desvio_pct": 34.0,
+      "tipos_de_desvio": [
+        {
+          "movimientos": [
+            "modelo:Recibir_chasis",
+            "modelo:Transportar_AGV"
+          ],
+          "casos": 100
+        },
+        {
+          "movimientos": [
+            "log:Cargar_CNC",
+            "log:Fresar"
+          ],
+          "casos": 1
+        },
+        {
+          "movimientos": [
+            "log:Cargar_CNC",
+            "log:Fresar",
+            "modelo:Recibir_chasis",
+            "modelo:Transportar_AGV"
+          ],
+          "casos": 1
+        }
+      ],
+      "desvio_mas_frecuente": {
+        "movimientos": [
+          "modelo:Recibir_chasis",
+          "modelo:Transportar_AGV"
+        ],
+        "casos": 100,
+        "causa": "sin chasis (decisión del jugador y ritmo de los AGV): el brazo cargó un bloque cuando la cola de chasis estaba vacía, porque los AGV traen metal más despacio de lo que fresan las 2 CNC o porque una entrega se atendió tarde (bloqueo AGV–robot de la Fase 1); faltan Recibir_chasis y Transportar_AGV (docs/log.md, sección 4)"
+      },
+      "casos_explicados": [
+        {
+          "caso": "PZA-0001",
+          "traza": [
+            "Cargar_CNC",
+            "Fresar",
+            "Descargar_CNC",
+            "Inspeccionar",
+            "Despachar"
+          ],
+          "fitness": 0.8333,
+          "movimientos": [
+            "solo en el modelo: Recibir_chasis",
+            "solo en el modelo: Transportar_AGV"
+          ],
+          "causa": "sin chasis (decisión del jugador y ritmo de los AGV): el brazo cargó un bloque cuando la cola de chasis estaba vacía, porque los AGV traen metal más despacio de lo que fresan las 2 CNC o porque una entrega se atendió tarde (bloqueo AGV–robot de la Fase 1); faltan Recibir_chasis y Transportar_AGV (docs/log.md, sección 4)"
+        },
+        {
+          "caso": "PZA-0164",
+          "traza": [
+            "Recibir_chasis",
+            "Transportar_AGV",
+            "Cargar_CNC",
+            "Fresar",
+            "Cargar_CNC",
+            "Fresar",
+            "Descargar_CNC",
+            "Inspeccionar",
+            "Despachar"
+          ],
+          "fitness": 0.875,
+          "movimientos": [
+            "solo en el log: Cargar_CNC",
+            "solo en el log: Fresar"
+          ],
+          "causa": "Fresar repetido: el primer fresado terminó con la herramienta en Ruptura (falla_husillo por δ); la pieza quedó en retrabajo y se volvió a cargar y fresar (estado de Markov)"
+        },
+        {
+          "caso": "PZA-0200",
+          "traza": [
+            "Cargar_CNC",
+            "Fresar",
+            "Cargar_CNC",
+            "Fresar",
+            "Descargar_CNC",
+            "Inspeccionar",
+            "Despachar"
+          ],
+          "fitness": 0.7143,
+          "movimientos": [
+            "solo en el modelo: Recibir_chasis",
+            "solo en el modelo: Transportar_AGV",
+            "solo en el log: Cargar_CNC",
+            "solo en el log: Fresar"
+          ],
+          "causa": "sin chasis (decisión del jugador y ritmo de los AGV): el brazo cargó un bloque cuando la cola de chasis estaba vacía, porque los AGV traen metal más despacio de lo que fresan las 2 CNC o porque una entrega se atendió tarde (bloqueo AGV–robot de la Fase 1); faltan Recibir_chasis y Transportar_AGV (docs/log.md, sección 4); Fresar repetido: el primer fresado terminó con la herramienta en Ruptura (falla_husillo por δ); la pieza quedó en retrabajo y se volvió a cargar y fresar (estado de Markov)"
+        }
+      ]
+    },
+    "desempeno": {
+      "por_actividad": [
+        {
+          "concept:name": "Descargar_CNC",
+          "casos": 300,
+          "servicio_medio": 0.052,
+          "espera_media": 0.082,
+          "espera_total": 24.533
+        },
+        {
+          "concept:name": "Cargar_CNC",
+          "casos": 300,
+          "servicio_medio": 0.052,
+          "espera_media": 0.037,
+          "espera_total": 11.157
+        },
+        {
+          "concept:name": "Fresar",
+          "casos": 300,
+          "servicio_medio": 0.166,
+          "espera_media": 0.036,
+          "espera_total": 10.8
+        },
+        {
+          "concept:name": "Inspeccionar",
+          "casos": 300,
+          "servicio_medio": 0.05,
+          "espera_media": 0.002,
+          "espera_total": 0.45
+        },
+        {
+          "concept:name": "Transportar_AGV",
+          "casos": 199,
+          "servicio_medio": 0.17,
+          "espera_media": 0.002,
+          "espera_total": 0.433
+        },
+        {
+          "concept:name": "Despachar",
+          "casos": 300,
+          "servicio_medio": 0.033,
+          "espera_media": 0.0,
+          "espera_total": 0.0
+        },
+        {
+          "concept:name": "Recibir_chasis",
+          "casos": 199,
+          "servicio_medio": 0.0,
+          "espera_media": 0.0,
+          "espera_total": 0.0
+        }
+      ],
+      "cuello_de_botella": "Descargar_CNC",
+      "espera_cuello_min": 24.533,
+      "ciclo_medio_min": 0.626,
+      "ciclo_max_min": 0.8,
+      "uso_recursos_min": {
+        "Brazo": 31.35,
+        "AGV_1": 29.85,
+        "CNC_1": 27.08,
+        "Inspector": 25.0,
+        "CNC_2": 23.06,
+        "AGV_2": 4.05
+      },
+      "recurso_mas_cargado": "Brazo",
+      "uso_mas_cargado_min": 31.35,
+      "duracion_log_min": 67.1,
+      "casos_por_turno_180s": 13.413
+    },
+    "ficha_D2": {
+      "piezas_que_repiten_fresar": 2,
+      "pct_repiten_fresar": 0.67,
+      "fresados": 302,
+      "fresados_con_ruptura": 2,
+      "pct_fresados_con_ruptura": 0.66,
+      "pi_ruptura_pct": 6.45,
+      "minutos_perdidos_por_ruptura": 0.39,
+      "espera_total_antes_de_fresar_min": 10.8,
+      "espera_total_log_min": 47.373,
+      "pct_espera_total_explicada_por_ruptura": 0.82,
+      "casos_sin_chasis": 101,
+      "transportes": 199,
+      "transportes_con_espera_agv_robot": 103,
+      "espera_agv_robot_min": 4.05
+    }
+  },
+  "comparacion": [
+    {
+      "indicador": "Tiempo de ciclo medio (min)",
+      "base": 0.644,
+      "mejorado": 0.626,
+      "cambio_pct": -2.8
+    },
+    {
+      "indicador": "Espera total en el cuello de botella del base, Descargar_CNC (min)",
+      "base": 21.183,
+      "mejorado": 24.533,
+      "cambio_pct": 15.81
+    },
+    {
+      "indicador": "Casos cerrados por turno de 180 s",
+      "base": 12.778,
+      "mejorado": 13.413,
+      "cambio_pct": 4.97
+    },
+    {
+      "indicador": "Fitness contra el modelo normativo (alineamientos)",
+      "base": 0.9453,
+      "mejorado": 0.9485,
+      "cambio_pct": 0.34
+    },
+    {
+      "indicador": "Uso del recurso más cargado del base, Brazo (min)",
+      "base": 32.13,
+      "mejorado": 31.35,
+      "cambio_pct": -2.43
+    },
+    {
+      "indicador": "Piezas que repiten Fresar",
+      "base": 20,
+      "mejorado": 2,
+      "cambio_pct": -90.0
+    }
+  ]
+}

@@ -1,0 +1,109 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<pnml>
+  <net id="RoboCell normativo (ficha D.2)" type="http://www.pnml.org/version-2009/grammar/pnmlcoremodel">
+    <name>
+      <text>RoboCell normativo (ficha D.2)</text>
+    </name>
+    <page id="n0">
+      <place id="p1_tras_Recibir_chasis">
+        <name>
+          <text>p1_tras_Recibir_chasis</text>
+        </name>
+      </place>
+      <place id="p6_tras_Inspeccionar">
+        <name>
+          <text>p6_tras_Inspeccionar</text>
+        </name>
+      </place>
+      <place id="inicio">
+        <name>
+          <text>inicio</text>
+        </name>
+        <initialMarking>
+          <text>1</text>
+        </initialMarking>
+      </place>
+      <place id="p4_tras_Fresar">
+        <name>
+          <text>p4_tras_Fresar</text>
+        </name>
+      </place>
+      <place id="p3_tras_Cargar_CNC">
+        <name>
+          <text>p3_tras_Cargar_CNC</text>
+        </name>
+      </place>
+      <place id="p2_tras_Transportar_AGV">
+        <name>
+          <text>p2_tras_Transportar_AGV</text>
+        </name>
+      </place>
+      <place id="p5_tras_Descargar_CNC">
+        <name>
+          <text>p5_tras_Descargar_CNC</text>
+        </name>
+      </place>
+      <place id="fin">
+        <name>
+          <text>fin</text>
+        </name>
+      </place>
+      <transition id="t_Cargar_CNC">
+        <name>
+          <text>Cargar_CNC</text>
+        </name>
+      </transition>
+      <transition id="t_Despachar">
+        <name>
+          <text>Despachar</text>
+        </name>
+      </transition>
+      <transition id="t_Recibir_chasis">
+        <name>
+          <text>Recibir_chasis</text>
+        </name>
+      </transition>
+      <transition id="t_Transportar_AGV">
+        <name>
+          <text>Transportar_AGV</text>
+        </name>
+      </transition>
+      <transition id="t_Descargar_CNC">
+        <name>
+          <text>Descargar_CNC</text>
+        </name>
+      </transition>
+      <transition id="t_Fresar">
+        <name>
+          <text>Fresar</text>
+        </name>
+      </transition>
+      <transition id="t_Inspeccionar">
+        <name>
+          <text>Inspeccionar</text>
+        </name>
+      </transition>
+      <arc id="2180047413056" source="inicio" target="t_Recibir_chasis"/>
+      <arc id="2180048560416" source="t_Transportar_AGV" target="p2_tras_Transportar_AGV"/>
+      <arc id="2180047409216" source="t_Recibir_chasis" target="p1_tras_Recibir_chasis"/>
+      <arc id="2180048554656" source="p2_tras_Transportar_AGV" target="t_Cargar_CNC"/>
+      <arc id="2180048909952" source="t_Inspeccionar" target="p6_tras_Inspeccionar"/>
+      <arc id="2180049144576" source="p6_tras_Inspeccionar" target="t_Despachar"/>
+      <arc id="2180010633616" source="p1_tras_Recibir_chasis" target="t_Transportar_AGV"/>
+      <arc id="2180046496176" source="t_Cargar_CNC" target="p3_tras_Cargar_CNC"/>
+      <arc id="2180047563728" source="p3_tras_Cargar_CNC" target="t_Fresar"/>
+      <arc id="2180047563344" source="t_Fresar" target="p4_tras_Fresar"/>
+      <arc id="2180047101328" source="p4_tras_Fresar" target="t_Descargar_CNC"/>
+      <arc id="2180008107024" source="t_Descargar_CNC" target="p5_tras_Descargar_CNC"/>
+      <arc id="2180046543888" source="p5_tras_Descargar_CNC" target="t_Inspeccionar"/>
+      <arc id="2180049144624" source="t_Despachar" target="fin"/>
+    </page>
+    <finalmarkings>
+      <marking>
+        <place idref="fin">
+          <text>1</text>
+        </place>
+      </marking>
+    </finalmarkings>
+  </net>
+</pnml>
