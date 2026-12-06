@@ -76,16 +76,34 @@ Nada de esta lista está programado. Cada fila dice quién decide y qué se hizo
 |---|---|---|---|
 | F2-H2 | **Hallazgo H2: batería del AGV** | El documento de revisión del docente (`Lab2_Mineria_Procesos_Detalle_y_Revision.pdf`, sección 4.3, hallazgo H2) señala que la tabla 5.1 de la guía describe la evaluación U4 de RoboCell como «Desgaste de herramienta CNC (…) y batería de AGV», pero la ficha D.2 solo define la cadena de desgaste: no hay estados, matriz ni valores de referencia para la batería. Opciones del documento: agregar la cadena de batería a D.2 con su P y su clasificación, o quitar «y batería de AGV» de la tabla 5.1. **La decisión corresponde al docente.** | **No se implementa.** Solo existe la cadena `Herramienta_CNC` (`docs/modelo/markov.md`). Si el docente agrega la cadena, se formula y valida primero en `analisis/markov_validacion.py` (sección 5.2) y después se programa |
 
-### Pendiente del equipo
+### Decididas por el equipo (prompt 34)
 
-| N.º | Pregunta | Opciones (la primera es la propuesta) | Dónde |
+| N.º | Pregunta | Decisión | Dónde se aplica |
 |---|---|---|---|
-| F2-1 | ¿Cómo aparece el AGV en el log si no transporta piezas? | A: segundo log de entregas `ENT-0001` (Llegar_entrega → Transportar_AGV → Descargar_AGV). B: ligar cada entrega con el bloque siguiente (relación inventada). C: AGV fuera del log | `docs/log.md` 8.1 |
-| F2-2 | Inspeccionar y Despachar no existen en el juego | A: el caso termina en Descargar_CNC (normativo de 4 actividades). B: agregar una estación de inspección (cambia modelo y GDD) | `docs/log.md` 8.2 |
-| F2-3 | ¿Qué pasa con la pieza tras una Ruptura? | A: el caso termina en Desechar_pieza (`c i x r`, como el modelo). B: la misma pieza se recarga y aparece Fresar repetido | `docs/log.md` 8.3 |
-| F2-4 | ¿Cuándo avanza k? | A: cada 10 s de simulación (la herramienta se desgasta aunque la CNC no fresa; la Ruptura queda pendiente). B: solo por cada 10 s de fresado de esa CNC | `docs/modelo/markov.md` §10 |
-| F2-5 | ¿La cadena reemplaza la probabilidad de falla por turno (10, 15, 20 %)? | Sí en los turnos (hay que recalibrar el balance de 18.20) o solo en un modo Fase 2 | `docs/modelo/markov.md` §10, GDD 19.3 |
-| F2-6 | Tecla L: la guía la pide para la lista del log y hoy es pantalla completa | Propuesta: pantalla completa a K | GDD 19.5 |
-| F2-7 | Reloj del paso k: la guía pide un `Phaser.Time.TimerEvent` en la escena Planta | Se usa el reloj de simulación del núcleo (`src/sed/estocastico.js`): no depende de los fps, respeta la pausa, las velocidades y el reintento, y funciona sin dibujar (lo necesita la simulación acelerada de 5.7.6). Confirmar si el docente acepta esta forma | GDD 19.6, `src/sed/estocastico.js` |
-| F2-8 | Valores que la ficha no fija | Umbral del aviso amarillo 0,50; puntajes +30 y −10; logros L7 a L10 | GDD 19.4, 19.9 y 19.10 |
-| F2-9 | Colores de los estados de la herramienta | Verde, amarillo, naranja y magenta (Ruptura), con ícono siempre; el amarillo de la Fase 1 no pasa la banda de luminosidad del validador de colores | `docs/arte.md` 13 |
+| F2-1 | ¿Cómo aparece el AGV en el log? | El caso es la PIEZA; no hay log aparte. Cada entrega descargada deja un chasis en una cola FIFO de la telemetría; al cargar una CNC la pieza toma el chasis más antiguo y su traza empieza con Recibir_chasis y Transportar_AGV (AGV_1 o AGV_2, tiempos reales). Sin chasis, empieza en Cargar_CNC (desvío válido) | `docs/log.md`, `src/telemetria/registrador.js` |
+| F2-2 | Inspeccionar y Despachar | Pasos automáticos tras Descargar_CNC (Inspector, 3 s y 2 s) con una mesa de inspección animada. Solo telemetría: la pieza cuenta para la meta al descargarse | `docs/log.md`, `src/entidades/Piezas.js` |
+| F2-3 | La pieza tras una Ruptura | Retrabajo: la próxima carga de esa CNC la toma primero y se fresa otra vez (Fresar repetido). Si sufre otra Ruptura: Desechar_pieza | `docs/log.md` |
+| F2-4 | ¿Cuándo avanza k? | La cadena de cada CNC avanza 1 paso por fresado (1 paso = 1 ciclo de 10 s). Si el paso cae en Ruptura, falla_husillo se dispara por δ durante ese fresado. El contador k del HUD cuenta pasos de 10 s de simulación | `docs/modelo/markov.md`, GDD 19 |
+| F2-5 | ¿La cadena reemplaza la probabilidad de falla por turno? | Sí. Se rebalancea con `scripts/balance.mjs` | `src/config.js` (`TURNOS_FASE2`), GDD 19 |
+| F2-6 | Tecla L | Pantalla completa pasa a K; L abre la lista del log | `src/entrada/gestorEntrada.js` |
+| F2-7 | Reloj del paso k | Se acepta el reloj de simulación en lugar del temporizador de Phaser; se justifica en el informe | `src/sed/estocastico.js`, `docs/informe.md` |
+| F2-8 | Valores que la ficha no fija | Aceptados: aviso amarillo con P(Ruptura en 3 pasos) ≥ 0,50, +30 y −10 por el cambio preventivo y los logros L7 a L10 | `src/config.js`, GDD 19 |
+| F2-9 | Colores de los estados | Los de `docs/arte.md` 13 | `src/arte/herramienta.js` |
+
+### Decisiones que tomó el agente sin preguntar (prompt 34, trabajo nocturno): revisar
+
+Se eligió lo más fiel a la guía y a la ficha D.2. Cada fila dice qué se hizo; si el equipo no está de acuerdo, se cambia en el lugar
+indicado.
+
+| N.º | Tema | Qué se decidió | Por qué |
+|---|---|---|---|
+| F2-A1 | Momento del cambio de estado | La cadena muestrea el paso al **iniciar** el fresado (orden fijo, reproducible con la semilla) y el nuevo estado se **aplica** al terminar el ciclo (`f`) o en el instante de la ruptura (`x`). Mientras fresa, el ícono muestra el estado con que empezó | El paso es el ciclo de fresado completo; así la ruptura ocurre «durante ese fresado» |
+| F2-A2 | Después de una Ruptura | El estado sigue en Ruptura hasta el siguiente fresado de esa CNC, cuyo paso es Ruptura → Nueva (p = 1, fila de P). Así la fracción de fresados que terminan en Ruptura es exactamente π_Ruptura | Respeta P sin pasos extra; el panel lo muestra |
+| F2-A3 | Cambio preventivo | Solo en Alerta_Vibracion y con la CNC sin fresar. Teclas **Y** (CNC 1) y **U** (CNC 2), botón en la barra junto a «Fresar» y en la pestaña «Acciones» del panel de la CNC. Programa el cambio: el siguiente paso de esa cadena es Nueva sin sortear y la pieza no se pierde. Ese paso forzado no entra en el conteo n_ij (no es una transición de P) | Ficha D.2: «la herramienta pasa a Nueva al siguiente paso y no se pierde la pieza» |
+| F2-A4 | Puntaje −10 | Como el botón solo se habilita en Alerta_Vibracion, el −10 (cambio en Nueva o Desgaste_Medio) no puede ocurrir. Queda en `PUNTOS_FASE2` por si se habilita después | Decisión 8 del equipo y decisión A2 del prompt 34 se contradicen; se respetó «habilitado solo en Alerta_Vibracion» |
+| F2-A5 | Estado de las herramientas entre turnos | Se conserva durante la partida (son las mismas herramientas); el turno 1 empieza con π^(0) = Nueva. El tutorial usa su propia cadena | Con herramientas nuevas en cada turno casi no habría rupturas (P(Ruptura en 5) = 0,085) |
+| F2-A6 | Semilla de la cadena | Generador aparte con `SEMILLA_MARKOV` (2026) para las cadenas; el de la Fase 1 sigue decidiendo el instante de la falla (2 a 8 s) | La secuencia de estados no depende de los otros sorteos |
+| F2-A7 | Dimensionamiento | Herramientas de repuesto: lugar `Repuestos` de una red de mantenimiento aparte (`src/sed/modelos/red_repuestos.json`) que se compone con la de la Fase 1 por los eventos compartidos (reset y cambio preventivo). Cada turno empieza con 2; comprar uno cuesta 20 puntos; cada cambio de herramienta consume uno; sin repuesto, la reparación sigue funcionando (Fase 1 intacta) pero cuesta −40 (herramienta de emergencia) y el cambio preventivo queda gris | Guía 5.7.4: «la compra se refleja en la red de Petri como tokens de recurso», sin tocar la red original ni sus pruebas |
+| F2-A8 | Lifecycle en el CSV | Una fila por actividad con `complete` (las dos marcas en la misma fila); el XES lleva `start` y `complete` | Columnas fijas de la guía 5.7.6 |
+| F2-A9 | Inspección fuera del turno | Si el turno termina justo al descargar (meta cumplida), la inspección y el despacho de esa pieza se registran igual con sus 3 s y 2 s | Son pasos automáticos que no dependen del jugador |
+| F2-A10 | Modo rápido | Un turno de producción continuo con los parámetros del turno 2 sin meta, el piloto automático del modo demostración y repuestos sin límite, hasta 300 casos cerrados | Guía 5.7.6: «política automática del GDD» |
