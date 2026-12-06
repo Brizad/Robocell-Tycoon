@@ -10,6 +10,7 @@ import { Celda } from '../sed/celda.js';
 import { Piloto } from '../sed/piloto.js';
 import { ejecutar } from '../sed/controles.js';
 import { Racha } from '../sed/racha.js';
+import { crearAleatorio } from '../sed/aleatorio.js';
 import { MotorEstocastico } from '../sed/estocastico.js';
 import { Rotulos } from '../entidades/Rotulos.js';
 import { Escenario } from '../entidades/Escenario.js';
@@ -259,7 +260,8 @@ export class Planta extends Phaser.Scene {
   /** Guarda el resultado de la partida en "Mejores puntajes" (una fila por partida: reintentar la actualiza). Nunca en el tutorial. */
   _guardarPuntaje(puntaje) {
     if (this.partida.tutorial) return;
-    this.partida.idGuardado ??= `${Date.now().toString(36)}-${Math.floor(Math.random() * 1e6).toString(36)}`;
+    // Identificador de la fila de «Mejores puntajes» (no afecta a la partida). Sin Math.random(): generador con semilla (guía 5.7.1).
+    this.partida.idGuardado ??= `${Date.now().toString(36)}-${crearAleatorio(Date.now() >>> 0).enteroEntre(0, 1e6).toString(36)}`;
     registrarPuntaje({ id: this.partida.idGuardado, nombre: this.jugador, puntaje, turno: this.partida.turno + 1 });
   }
 

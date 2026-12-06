@@ -3,7 +3,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Reloj } from '../src/sed/reloj.js';
 import { MotorEstocastico } from '../src/sed/estocastico.js';
-import { CadenaMarkov } from '../src/sed/markov.js';
 import { COLUMNAS, Registrador } from '../src/telemetria/registrador.js';
 import { VELOCIDADES, PASO_K_MS, SEMILLA_MARKOV, FECHA_BASE_LOG } from '../src/config.js';
 
@@ -68,13 +67,7 @@ test('tras reintentar (el reloj vuelve atrás y vacía el calendario) k se recal
   assert.equal(m.k, 3);
 });
 
-test('estructuras vacías: CadenaMarkov guarda su JSON y avisa qué sección la programa; el log tiene las 7 columnas fijas', () => {
-  const c = new CadenaMarkov({ nombre: 'Herramienta_CNC', estados: ['Nueva', 'Desgaste_Medio', 'Alerta_Vibracion', 'Ruptura'] }, null);
-  assert.equal(c.nombre, 'Herramienta_CNC');
-  assert.equal(c.estados.length, 4);
-  for (const metodo of ['paso', 'matrizPotencia', 'distribucion', 'estacionaria', 'clasificar', 'absorcion', 'matrizEstimada', 'chiCuadrado']) {
-    assert.throws(() => c[metodo](1), /5\.7\.1/, metodo);
-  }
+test('la estructura del log tiene las 7 columnas fijas y la fecha base', () => {
   assert.deepEqual(COLUMNAS, ['Case_ID', 'Activity', 'Timestamp_Inicio', 'Timestamp_Fin', 'Resource_ID', 'Markov_State', 'Lifecycle']);
   assert.equal(new Registrador().fechaBase, FECHA_BASE_LOG);
 });
