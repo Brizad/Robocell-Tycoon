@@ -424,10 +424,10 @@ export class Planta extends Phaser.Scene {
     e.on(ACCIONES.AYUDA, alternarAyuda);
     this.events.on('ayuda', alternarAyuda);
     e.on(ACCIONES.VELOCIDAD, ({ valor }) => this.reloj.cambiarVelocidad(valor));
-    // Barra de control: cada tecla (Z, X, A, C, D, S, V, F, G, Q, W) dispara UN evento del autómata, igual que su botón.
-    e.on(ACCIONES.CONTROL, ({ id }) => {
-      // Con la consola de reparación abierta, la C es un símbolo de la palabra (no «Meter bloque»).
-      if (id === 'meter' && hud().consolaAbierta) return;
+    // Barra de control: cada tecla (Q, W, R, A, S, D, F, G, Z, X, C, V) dispara UN evento del autómata, igual que su botón.
+    e.on(ACCIONES.CONTROL, ({ id, letra }) => {
+      // Con la consola de reparación abierta, H, C, T y R son símbolos de la palabra (C no es «Volver» ni R «Reparar»).
+      if (letra && 'hctr'.includes(letra) && hud().consolaAbierta) return;
       this.scene.get('HUDGeneral')?.pulsarControl?.(id);
     });
     e.on(ACCIONES.PESTANA, () => {
@@ -468,9 +468,7 @@ export class Planta extends Phaser.Scene {
       if (!this.sonidos.alternarSilencio()) this.sonidos.clic();
     });
     e.on(ACCIONES.RED_PETRI, () => {
-      // Con la consola de reparación abierta, R es el comando de reset: no abre la vista.
-      const h = hud();
-      if (h.consolaAbierta) return;
+      // Tecla B o botón «Red» (R es «Reparar» y, con la consola abierta, el comando de reset).
       this.vistaRed.alternar();
     });
     // Tecla O (GDD 19.13): Modo juego <-> Modo análisis. Solo cambia lo que se ve.

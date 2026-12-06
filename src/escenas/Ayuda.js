@@ -1,10 +1,11 @@
 // Ayuda corta (docs/GDD.md, secciones 18.13 y 18.19). Dos páginas:
-//  - «Cómo jugar»: la intro de 6 líneas y los atajos de teclado. Es la que sale antes del turno 1 y al pulsar "?".
+//  - «Cómo jugar»: la intro de 6 líneas, un dibujo del teclado (3 filas, en el orden de la pantalla) y las demás teclas. Es la
+//    que sale antes del turno 1 y al pulsar "?".
 //  - «Controles y colores»: la tabla de controles y la leyenda de colores y del radar.
 // Se abre con "?" o desde el menú de pausa. Mientras está abierta (si no viene del menú) la simulación queda en pausa.
 
 import { COLORES, TEXTO_HEX, TURNOS } from '../config.js';
-import { CONTROLES, LEYENDA, LEYENDA_RADAR, ATAJOS, introLineas } from '../textos.js';
+import { CONTROLES, LEYENDA, LEYENDA_RADAR, ATAJOS, TECLADO, introLineas } from '../textos.js';
 import { camaraLogica } from './camara.js';
 import { resaltable } from './resaltar.js';
 
@@ -71,18 +72,41 @@ export class Ayuda extends Phaser.Scene {
       y += t.height + 9;
     });
     y += 2;
-    this._texto(capa, x, y, 'Teclas (cada una dispara un solo evento)', { fontSize: '14px', fontStyle: 'bold', color: TEXTO_HEX.espera });
+    this._texto(capa, x, y, 'Teclas en el orden de la pantalla (cada una dispara un solo evento)', { fontSize: '14px', fontStyle: 'bold', color: TEXTO_HEX.espera });
     y += 24;
+    const alto = this._teclado(capa, x, y);
+    // Las demás teclas, a la derecha del teclado.
+    const xd = x + 500;
     ATAJOS.forEach(([tecla, que], i) => {
-      const cx = x + (i % 2) * 410;
-      const cy = y + Math.floor(i / 2) * 28;
-      const caja = this.add.rectangle(cx, cy, 78, 24, COLORES.banda).setOrigin(0).setStrokeStyle(1, COLORES.texto, 0.7);
+      const cy = y + i * (alto / ATAJOS.length);
+      const caja = this.add.rectangle(xd, cy, 92, 20, COLORES.banda).setOrigin(0).setStrokeStyle(1, COLORES.texto, 0.7);
       capa.add(caja);
-      this._texto(capa, cx + 39, cy + 12, tecla, { fontSize: '12px', fontStyle: 'bold' }).setOrigin(0.5);
-      this._texto(capa, cx + 88, cy + 5, que, { fontSize: '13px' });
+      this._texto(capa, xd + 46, cy + 10, tecla, { fontSize: '11px', fontStyle: 'bold' }).setOrigin(0.5);
+      this._texto(capa, xd + 100, cy + 3, que, { fontSize: '12px' });
     });
-    y += Math.ceil(ATAJOS.length / 2) * 28 + 4;
+    y += alto + 6;
     this._texto(capa, x, y, 'Haz clic en una máquina para ver su autómata. Verde = se puede, gris = ahora no, rojo = lo bloquea el supervisor (−15).', { fontSize: '12px', color: '#8794a3' });
+  }
+
+  /**
+   * Dibujo simple del teclado: las filas Q W E R, A S D F G y Z X C V, corridas como en un teclado real, con lo que hace cada
+   * tecla. Las del brazo en gris, las de las CNC en el gris de las máquinas, las de los AGV en el de los AGV y E (log) en azul.
+   * @returns {number} alto del dibujo.
+   */
+  _teclado(capa, x, y) {
+    const ANCHO = 88, ALTO = 38, HUECO = 6;
+    const color = (letra) => ('FGRV'.includes(letra) ? COLORES.maquina : 'QW'.includes(letra) ? COLORES.agv : letra === 'E' ? COLORES.mantenimiento : COLORES.banda);
+    TECLADO.forEach((fila, i) => {
+      const fy = y + i * (ALTO + HUECO);
+      fila.forEach(([letra, que], j) => {
+        const fx = x + i * 22 + j * (ANCHO + HUECO); // cada fila un poco a la derecha, como en el teclado
+        const tecla = this.add.rectangle(fx, fy, ANCHO, ALTO, color(letra), 0.55).setOrigin(0).setStrokeStyle(1.5, COLORES.texto, 0.8);
+        capa.add(tecla);
+        this._texto(capa, fx + 6, fy + 3, letra, { fontSize: '15px', fontStyle: 'bold' });
+        this._texto(capa, fx + 6, fy + 21, que, { fontSize: '11px' });
+      });
+    });
+    return TECLADO.length * (ALTO + HUECO) - HUECO;
   }
 
   /** Página «Controles y colores»: tabla de controles y leyenda de colores y del radar. */

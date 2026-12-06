@@ -1,4 +1,4 @@
-// Piloto automático del modo demostración (tecla D). Hace de jugador: una acción por turno de decisión.
+// Piloto automático del modo demostración (tecla F2). Hace de jugador: una acción por turno de decisión.
 // Solo usa la API pública de la Celda (evaluar y solicitar), así que todo pasa por δ y por la red de Petri.
 //
 // Reglas de orden seguro:

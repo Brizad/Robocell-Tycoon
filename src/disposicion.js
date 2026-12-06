@@ -27,27 +27,29 @@ export const BOTONES = {
   pausa: boton(634, 4),
   inspector: boton(678, 4),
   red: boton(722, 4),
-  despachoAGV1: boton(424, 450, 54, 44),
-  despachoAGV2: boton(482, 450, 54, 44),
+  // Orden de la pantalla (sección 19.14): el AGV 2 (a la izquierda en la planta) antes que el AGV 1.
+  despachoAGV2: boton(424, 450, 54, 44),
+  despachoAGV1: boton(482, 450, 54, 44),
   controlador: boton(424, 496, 112, 44),
   // Fase 2 (guía 5.6, docs/arte.md 13.3): panel de Markov (M) y exportar el Event Log (E), entre las fichas y los AGV.
   markov: boton(364, 450, 56, 44),
   log: boton(364, 496, 56, 44),
   // Barra de control fija (docs/GDD.md, sección 18.20), en y 400–446, justo encima de las fichas y las alertas:
-  // el brazo a la izquierda (7 botones), las dos CNC a la derecha y los AGV en el centro de abajo (los 3 de arriba).
+  // el brazo a la izquierda (6 botones), las dos CNC a la derecha y los AGV en el centro de abajo (los 3 de arriba).
   // En el hueco del medio (x 428–596) se sigue viendo la punta de la planta con la base del AGV 2.
-  ir1: boton(8, 400, 56, 46),
-  ir2: boton(68, 400, 56, 46),
-  abrir: boton(128, 400, 56, 46),
-  meter: boton(188, 400, 56, 46),
-  sacar: boton(248, 400, 56, 46),
-  cerrar: boton(308, 400, 56, 46),
-  volver: boton(368, 400, 56, 46),
-  // Fase 2 (guía 5.7.2): cada «Fresar» cede 50 px al botón del cambio preventivo de su herramienta (teclas Y y U).
-  fresar1: boton(600, 400, 124, 46),
-  herr1: boton(728, 400, 46, 46),
-  fresar2: boton(778, 400, 124, 46),
-  herr2: boton(906, 400, 46, 46),
+  // Orden de la pantalla (sección 19.14): la CNC 2 (a la izquierda en la planta) antes que la CNC 1. «Meter o sacar» (D) es un
+  // solo botón: dice «Meter bloque» o «Sacar pieza» según el estado de la CNC.
+  ir2: boton(8, 400, 66, 46),
+  ir1: boton(78, 400, 66, 46),
+  abrir: boton(148, 400, 66, 46),
+  pieza: boton(218, 400, 66, 46),
+  cerrar: boton(288, 400, 66, 46),
+  volver: boton(358, 400, 66, 46),
+  // Fase 2 (guía 5.7.2): cada «Fresar» cede 50 px al botón del cambio preventivo de su herramienta (tecla V).
+  fresar2: boton(600, 400, 124, 46),
+  herr2: boton(728, 400, 46, 46),
+  fresar1: boton(778, 400, 124, 46),
+  herr1: boton(906, 400, 46, 46),
   // Modos de vista (docs/GDD.md, sección 19.13): «Modo análisis (O)» / «Modo juego (O)», bajo el radar y siempre visible.
   modo: boton(886, 52, 66, 44),
 };
@@ -60,7 +62,7 @@ export const BOTON_MODO_ALTERNO = { x: 422, y: 52 };
 
 // Botón de la barra de control de cada verbo (ids de src/sed/controles.js).
 export const BOTON_DE_VERBO = {
-  ir1: 'ir1', ir2: 'ir2', abrir: 'abrir', meter: 'meter', sacar: 'sacar', cerrar: 'cerrar', volver: 'volver',
+  ir1: 'ir1', ir2: 'ir2', abrir: 'abrir', pieza: 'pieza', cerrar: 'cerrar', volver: 'volver',
   fresar1: 'fresar1', fresar2: 'fresar2', agv1: 'despachoAGV1', agv2: 'despachoAGV2', herr1: 'herr1', herr2: 'herr2',
 };
 

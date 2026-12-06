@@ -248,16 +248,22 @@ El inspector (tecla I) muestra el progreso de cada logro.
 
 ## 13. Controles
 
+Teclas en el **orden de la pantalla** desde la sección 19.14: en la planta la CNC 2 y el AGV 2 están a la izquierda, así que sus
+teclas también van a la izquierda (Z, F y Q).
+
 | Acción | Mouse | Teclado | Táctil |
 |---|---|---|---|
 | Abrir el HUD de una máquina | Clic en la máquina | — | Toque en la máquina |
 | Disparar un evento controlable | Clic en su botón (pestaña «Autómata» o «Acciones») | — | Toque en su botón |
-| Brazo: ir a CNC 1 / CNC 2 (m, tr_ir) | Botón de la barra de control | **Z** / **X** | Botón de la barra |
-| Brazo: abrir pinza (a) / meter bloque (c) / sacar pieza (d) / cerrar pinza (e) | Botón de la barra | **A** / **C** / **D** / **S** (era E; Fase 2) | Botón de la barra |
-| Brazo: volver (m, tr_volver) | Botón de la barra | **V** | Botón de la barra |
-| Fresar en CNC 1 / CNC 2 (i); en Falla, «Reparar» | Botón de la barra | **F** / **G** | Botón de la barra |
-| Atender AGV 1 / AGV 2 (v, t1a o t2a) | Botón de la barra | **Q** / **W** | Botón de la barra |
-| Pausa | Botón de pausa | **P** | Botón de pausa |
+| Brazo: ir a CNC 2 / CNC 1 (m, tr_ir) | Botón de la barra de control | **Z** / **X** | Botón de la barra |
+| Brazo: abrir pinza (a) / cerrar pinza (e) | Botón de la barra | **A** / **S** | Botón de la barra |
+| Brazo: meter bloque (c) si la CNC está Libre o sacar pieza (d) si está Terminado (nunca los dos a la vez) | Botón «Meter / Sacar» de la barra | **D** | Botón de la barra |
+| Brazo: volver (m, tr_volver) | Botón de la barra | **C** | Botón de la barra |
+| Fresar en CNC 2 / CNC 1 (i); en Falla el botón dice «Reparar» | Botón de la barra | **F** / **G** | Botón de la barra |
+| Reparar: abrir la consola de la CNC en Falla (si son 2, la CNC 2) | Botón «Reparar» | **R** | Botón «Reparar» |
+| Cambio preventivo de la herramienta (Fase 2): la de la CNC que atiende el brazo; en reposo, la que vibra (CNC 2 primero) | Botón de la herramienta de cada CNC | **V** | Botón de la herramienta |
+| Atender AGV 2 / AGV 1 (v, t2a o t1a) | Botón de la barra | **Q** / **W** | Botón de la barra |
+| Pausa | Botón de pausa | **P** o **Espacio** | Botón de pausa |
 | Inspector | Botón del inspector | **I** | Botón del inspector |
 | Velocidad x1, x2, x4 y x8 (x8: Fase 2) | Botones de velocidad | **1**, **2**, **4**, **8** | Botones de velocidad |
 | Cambiar entre «Autómata» y «Acciones» en el panel | Pestañas del panel | **Tab** | Pestañas del panel |
@@ -265,11 +271,11 @@ El inspector (tecla I) muestra el progreso de cada logro.
 | Consola de reparación: símbolos | Botones H, C, T, R | **H**, **C**, **T**, **R** | Botones H, C, T, R |
 | Consola de reparación: enviar | Botón Enviar | **Enter** | Botón Enviar |
 | Contador de fps | — | **F1** | — |
-| Pantalla completa | Botón ⛶ | **L** | Botón ⛶ |
+| Pantalla completa | Botón ⛶ | **K** (era L) | Botón ⛶ |
 | Silenciar o activar los sonidos | Botón del altavoz | **N** (era M; Fase 2) | Botón del altavoz |
 | Panel de Markov, no pausa (Fase 2) | Botón «Markov» | **M** | Botón «Markov» |
 | Exportar el Event Log (Fase 2) | Botón «Log» | **E** | Botón «Log» |
-| Vista de la red de Petri | Botón "Red" | **R** | Botón "Red" |
+| Vista de la red de Petri | Botón "Red" | **B** (era R; R es «Reparar» desde 19.14) | Botón "Red" |
 | Modo demostración (el piloto juega solo) | — | **F2** | — |
 | Mover la cámara | Arrastrar con el botón izquierdo | — | Arrastrar con un dedo |
 | Acercar y alejar | Rueda del mouse | — | Pellizco con dos dedos |
@@ -715,7 +721,7 @@ eventos reales del autómata, uno por uno, y todos quedan en el historial del HU
 **D. Tutorial:** pasa de 17 a 12 pasos y usa los botones nuevos: abrir la CNC 1, «Cargar bloque», ver la pestaña «Autómata»,
 «Fresar», «Sacar pieza», despachar el AGV 1 y provocar el interbloqueo con Q y W. Sigue avanzando con el estado real del modelo.
 
-### 18.20 Controles paso a paso, entregas de metal y dificultad
+### 18.20 Controles paso a paso, entregas de metal y dificultad (las teclas se reordenaron en 19.14)
 Objetivo: un juego de **coordinación y velocidad** para adultos que juegan videojuegos: el jugador opera el brazo entre las 2 CNC paso
 a paso, fresa, repara y atiende los AGV sin trabar la celda. **No cambian** los autómatas, la red de Petri, los JSON de `src/sed/modelos/`,
 δ, el supervisor, los valores de puntaje (sección 8), el radar, el inspector ni las zonas del HUD de la sección 14.
@@ -940,7 +946,7 @@ no cambia, así que las pruebas de la Fase 1 siguen pasando. Las herramientas de
 |---|---|---|
 | Abrir o cerrar el panel de Markov (no pausa) | **M** (clic derecho en una CNC: su cadena) | Botón «Markov» (abajo, junto a las alertas); X del panel |
 | Cambiar de pestaña y mover n | Clic en la pestaña; deslizador o botones − y + | Tocar la pestaña y arrastrar el deslizador |
-| Cambio preventivo de la herramienta | **Y** (CNC 1) y **U** (CNC 2), solo en Alerta_Vibracion | Botón de la herramienta en la barra, junto a «Fresar», y en la pestaña «Acciones» de la CNC |
+| Cambio preventivo de la herramienta | **V** (era Y y U; 19.14), solo en Alerta_Vibracion | Botón de la herramienta en la barra, junto a «Fresar», y en la pestaña «Acciones» de la CNC |
 | Exportar el Event Log | **E** abre el menú CSV / XES con la casilla «Solo casos cerrados» | Botón «Log» (muestra los casos cerrados) |
 | Ver los últimos 10 eventos del log | **L** | Botón «Ver últimos 10 eventos» del menú del botón Log (F2-A28) |
 | Mapa de calor de las esperas | **H** (con la consola abierta, H es parte de la palabra) | — |
@@ -1063,3 +1069,48 @@ puntaje, las piezas, el paso k y la secuencia del log).
   incluye el botón del modo.
 - Código: `src/vista.js` (sin Phaser), `textoAlerta` en `src/textos.js`, `textoTooltipJuego` en `src/sed/controles.js`,
   `modoVistaGuardado` y `guardarModoVista` en `src/guardado.js`; pruebas en `test/vista.test.js`.
+
+### 19.14 Teclas en el orden de la pantalla
+
+Las teclas siguen el **orden de la pantalla**: lo que está a la izquierda en la planta va a la izquierda en el teclado. Posiciones
+verificadas en el código (`src/config.js` y `aPantalla` de `src/iso/proyeccion.js`): la **CNC 2** está en x = 352 y la **CNC 1** en
+x = 480; el **AGV 2** recorre x 512–544 y el **AGV 1** x 608–736. `test/teclas.test.js` lo comprueba.
+
+**No se mueven las teclas que exige la guía:** 1, 2, 4, 8, P, I, M, E, L, F1, Esc, y H C T R + Enter dentro de la consola de
+reparación. Tampoco cambian las reglas, los modelos, el puntaje ni el log, y **cada tecla sigue disparando UN solo evento**.
+
+```text
+ Fila de arriba   [Q Atender AGV 2] [W Atender AGV 1] [E Exportar log] [R Reparar]
+ Fila del medio     [A Abrir pinza] [S Cerrar pinza] [D Meter o sacar] [F Fresar CNC 2] [G Fresar CNC 1]
+ Fila de abajo        [Z Ir a CNC 2] [X Ir a CNC 1] [C Volver] [V Herramienta]
+
+ Además: Espacio o P = pausa · O = modo de vista · N = silenciar · K = pantalla completa · B = red de Petri
+         1 2 4 8 = velocidad · M = Markov · L = lista del log · H = calor · I = inspector · ? = ayuda · Esc = cerrar
+```
+
+| Tecla | Antes | Ahora |
+|---|---|---|
+| Z / X | Ir a CNC 1 / CNC 2 | Ir a **CNC 2** / **CNC 1** |
+| D | Sacar pieza | **Meter o sacar**: dispara `cargar` si la CNC que atiende el brazo está Libre y `descargar` si está Terminado. Nunca están los dos habilitados a la vez (cargar pide Libre y descargar Terminado), así que sigue siendo un solo evento |
+| C | Meter bloque | **Volver** a reposo (con la consola abierta, C es una letra de la palabra) |
+| V | Volver | **Cambio preventivo** de la herramienta de la CNC que atiende el brazo; con el brazo en reposo, la que está en Alerta_Vibracion (si son las dos, la CNC 2, a la izquierda) |
+| F / G | Fresar CNC 1 / CNC 2 | Fresar **CNC 2** / **CNC 1** (en Falla, el botón dice «Reparar») |
+| R | Vista de la red de Petri | **Reparar**: abre la consola de la CNC en Falla (si son 2, la de la izquierda). No es un evento del autómata. Dentro de la consola R sigue siendo «reset» |
+| Q / W | Atender AGV 1 / AGV 2 | Atender **AGV 2** / **AGV 1** |
+| Y / U | Herramienta de CNC 1 / CNC 2 | Libres (las dos herramientas van con V) |
+| B | — | Vista de la red de Petri (era R) |
+| Espacio | — | Pausa (además de P) |
+
+- **Barra de control:** de izquierda a derecha como en la pantalla: Ir a CNC 2 (Z), Ir a CNC 1 (X), Abrir pinza (A), Meter / Sacar
+  (D), Cerrar pinza (S), Volver (C); Atender AGV 2 (Q) antes que AGV 1 (W); CNC 2 · Fresar (F) y su herramienta (V) antes que
+  CNC 1 · Fresar (G) y su herramienta (V). «Meter bloque» y «Sacar pieza» son un solo botón cuyo rótulo cambia según la CNC (los
+  6 botones del brazo pasan de 56 a 66 px de ancho). Cada botón muestra su tecla en la esquina. En el panel de cada máquina
+  (pestaña «Acciones») siguen «Meter bloque» y «Sacar pieza» por separado, los dos con la D.
+- **Consola de reparación abierta:** H, C, T y R son letras de la palabra; C no es «Volver», R no es «Reparar» y H no abre el mapa
+  de calor.
+- **Ayuda (?):** la página «Cómo jugar» tiene un dibujo del teclado con las 3 filas (corridas como en un teclado real) y, al lado,
+  las demás teclas. La tabla de controles del título, la intro «Cómo jugar», los tooltips, las alertas («cámbiala con V») y el
+  tutorial usan las teclas nuevas; los textos del tutorial toman la tecla de `src/sed/controles.js`, así no quedan desfasados.
+- Código: `TECLAS_VERBO`, `BARRA`, `CONTEXTUALES` y `resolver` en `src/sed/controles.js`; `TECLADO` y `ATAJOS` en `src/textos.js`.
+  Pruebas en `test/teclas.test.js` (posiciones, distribución, D con 300 s del piloto sin que «Meter» y «Sacar» estén habilitados a
+  la vez, V y R con una y dos CNC) y en `scripts/juego-navegador.mjs` (teclas reales en el navegador).

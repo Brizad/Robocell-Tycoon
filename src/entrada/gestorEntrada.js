@@ -2,34 +2,34 @@
 // Las demás capas escuchan acciones y nunca leen el dispositivo directamente.
 
 import { RES, VELOCIDADES } from '../config.js';
-import { VERBOS, PREVENTIVOS } from '../sed/controles.js';
+import { TECLAS_VERBO } from '../sed/controles.js';
 
-// Tecla de cada verbo de la barra de control: z → 'ir1', a → 'abrir'... (docs/GDD.md, sección 18.20).
-// Fase 2: Y y U, cambio preventivo de la herramienta de la CNC 1 y la CNC 2 (lista aparte, src/sed/controles.js).
-const TECLA_VERBO = new Map([...VERBOS, ...PREVENTIVOS].map((v) => [v.tecla.toLowerCase(), v.id]));
+// Tecla de cada verbo de la barra de control, en el orden de la pantalla (docs/GDD.md, sección 19.14): z → 'ir2' (CNC 2, a la
+// izquierda), x → 'ir1', d → 'pieza' (meter o sacar), v → 'herr' (herramienta), r → 'reparar'... Ver src/sed/controles.js.
+const TECLA_VERBO = new Map(Object.entries(TECLAS_VERBO));
 
 /** Nombres de las acciones que emite el gestor. */
 export const ACCIONES = {
   SELECCIONAR: 'seleccionar', // clic o toque: {x, y} en coordenadas de pantalla del juego
   SOLICITAR_EVENTO: 'solicitarEvento', // {codigo, origen}: un botón del HUD pide un evento
-  PAUSA: 'pausa', // tecla P
+  PAUSA: 'pausa', // teclas P y Espacio
   INSPECTOR: 'inspector', // tecla I
   VELOCIDAD: 'velocidad', // teclas 1, 2, 4 y 8 y botones x1, x2, x4 y x8: {valor}
-  CONTROL: 'control', // teclas Z, X, A, C, D, S, V, F, G, Q y W: {id, tecla: true}: UN evento del autómata por tecla
+  CONTROL: 'control', // teclas Q, W, R, A, S, D, F, G, Z, X, C y V: {id, tecla: true, letra}: UN evento por tecla (R abre la consola)
   PESTANA: 'pestana', // tecla Tab: «Autómata» <-> «Acciones»
   CERRAR: 'cerrar', // tecla Esc
   FPS: 'fps', // tecla F1
   FORZAR_FALLA: 'forzarFalla', // tecla F3: solo en desarrollo, fuerza falla_husillo en la CNC que fresa
   AYUDA: 'ayuda', // tecla ?: controles y leyenda de colores
   PANTALLA_COMPLETA: 'pantallaCompleta', // tecla K: entra o sale de pantalla completa (F y G son «Fresar»; L es la lista del log)
-  RED_PETRI: 'redPetri', // tecla R: vista de la red de Petri sobre la planta
+  RED_PETRI: 'redPetri', // tecla B: vista de la red de Petri sobre la planta (R es «Reparar» desde la sección 19.14)
   SILENCIO: 'silencio', // tecla N: activa o desactiva los sonidos (era M; M es el panel de Markov en la Fase 2)
   PANEL_MARKOV: 'panelMarkov', // tecla M: abre o cierra el panel de Markov (Fase 2, guía 5.6)
   EXPORTAR_LOG: 'exportarLog', // tecla E: exporta el Event Log (Fase 2, guía 5.6; «Cerrar pinza» pasó a S)
   LISTA_LOG: 'listaLog', // tecla L: lista de los últimos eventos del log (Fase 2, guía 5.7.5; decisión F2-6)
   MAPA_CALOR: 'mapaCalor', // tecla H: mapa de calor de las esperas sobre el piso (Fase 2, guía 5.8)
   MODO_VISTA: 'modoVista', // tecla O: Modo juego <-> Modo análisis (solo cambia lo que se ve; docs/GDD.md, sección 19.13)
-  DEMO: 'demo', // tecla F2: modo demostración (el piloto juega solo); D es «Sacar pieza»
+  DEMO: 'demo', // tecla F2: modo demostración (el piloto juega solo); D es «Meter o sacar»
   PUNTERO: 'puntero', // el puntero se mueve: {x, y}
   ARRASTRE: 'arrastre', // arrastre con mouse o un dedo: {dx, dy}
   ZOOM: 'zoom', // rueda o pellizco: {factor}
@@ -148,8 +148,11 @@ export class GestorEntrada {
     const k = tecla.length === 1 ? tecla.toLowerCase() : tecla;
     if (evento.ctrlKey || evento.metaKey || evento.altKey) return; // atajos del navegador
     if (k === 'p') this._emitir(ACCIONES.PAUSA);
-    else if (k === 'i') this._emitir(ACCIONES.INSPECTOR);
-    else if (k === 'r') this._emitir(ACCIONES.RED_PETRI);
+    else if (k === ' ') {
+      evento.preventDefault(); // el Espacio no desplaza la página
+      if (!evento.repeat) this._emitir(ACCIONES.PAUSA);
+    } else if (k === 'i') this._emitir(ACCIONES.INSPECTOR);
+    else if (k === 'b') this._emitir(ACCIONES.RED_PETRI);
     else if (k === 'n') this._emitir(ACCIONES.SILENCIO);
     else if (k === 'm') this._emitir(ACCIONES.PANEL_MARKOV);
     else if (k === 'e') this._emitir(ACCIONES.EXPORTAR_LOG);
@@ -174,7 +177,7 @@ export class GestorEntrada {
     } else if (tecla.length === 1 && VELOCIDADES.includes(Number(tecla))) this._emitir(ACCIONES.VELOCIDAD, { valor: Number(tecla) });
     else if (TECLA_VERBO.has(k)) {
       if (evento.repeat) return; // mantener la tecla pulsada no repite el evento
-      this._emitir(ACCIONES.CONTROL, { id: TECLA_VERBO.get(k), tecla: true });
+      this._emitir(ACCIONES.CONTROL, { id: TECLA_VERBO.get(k), tecla: true, letra: k });
     }
   }
 }

@@ -5,29 +5,79 @@
 
 import { TIEMPOS } from '../config.js';
 
+// Teclas en el ORDEN DE LA PANTALLA (docs/GDD.md, sección 19.14): en la planta la CNC 2 está a la izquierda (x 352) y la CNC 1 a
+// la derecha (x 480); el AGV 2 a la izquierda (x 512–544) y el AGV 1 a la derecha (x 608–736). Lo de la izquierda en pantalla va
+// a la izquierda en el teclado: Z = ir a CNC 2, X = ir a CNC 1, F = fresar CNC 2, G = fresar CNC 1, Q = AGV 2, W = AGV 1.
+/** Izquierda a derecha en la pantalla (lo usan las teclas que eligen una CNC: R y V). */
+export const CNC_EN_PANTALLA = ['CNC2', 'CNC1'];
+
 /** Verbos de la barra de control: grupo, texto, tecla, y código y nombre del evento del autómata. */
 export const VERBOS = [
-  { id: 'ir1', grupo: 'BRAZO', verbo: 'Ir a CNC 1', tecla: 'Z', codigo: 'm', nombre: 'mover' },
-  { id: 'ir2', grupo: 'BRAZO', verbo: 'Ir a CNC 2', tecla: 'X', codigo: 'm', nombre: 'mover' },
+  { id: 'ir2', grupo: 'BRAZO', verbo: 'Ir a CNC 2', tecla: 'Z', codigo: 'm', nombre: 'mover' },
+  { id: 'ir1', grupo: 'BRAZO', verbo: 'Ir a CNC 1', tecla: 'X', codigo: 'm', nombre: 'mover' },
   { id: 'abrir', grupo: 'BRAZO', verbo: 'Abrir pinza', tecla: 'A', codigo: 'a', nombre: 'abrir_mandril' },
-  { id: 'meter', grupo: 'BRAZO', verbo: 'Meter bloque', tecla: 'C', codigo: 'c', nombre: 'cargar' },
+  { id: 'meter', grupo: 'BRAZO', verbo: 'Meter bloque', tecla: 'D', codigo: 'c', nombre: 'cargar' },
   { id: 'sacar', grupo: 'BRAZO', verbo: 'Sacar pieza', tecla: 'D', codigo: 'd', nombre: 'descargar' },
   { id: 'cerrar', grupo: 'BRAZO', verbo: 'Cerrar pinza', tecla: 'S', codigo: 'e', nombre: 'cerrar_mandril' },
-  { id: 'volver', grupo: 'BRAZO', verbo: 'Volver', tecla: 'V', codigo: 'm', nombre: 'mover' },
-  { id: 'fresar1', grupo: 'CNC1', verbo: 'Fresar', tecla: 'F', codigo: 'i', nombre: 'iniciar_fresado' },
-  { id: 'fresar2', grupo: 'CNC2', verbo: 'Fresar', tecla: 'G', codigo: 'i', nombre: 'iniciar_fresado' },
-  { id: 'agv1', grupo: 'AGV', verbo: 'Atender AGV 1', tecla: 'Q', codigo: 'v', nombre: 'reservar' },
-  { id: 'agv2', grupo: 'AGV', verbo: 'Atender AGV 2', tecla: 'W', codigo: 'v', nombre: 'reservar' },
+  { id: 'volver', grupo: 'BRAZO', verbo: 'Volver', tecla: 'C', codigo: 'm', nombre: 'mover' },
+  { id: 'fresar2', grupo: 'CNC2', verbo: 'Fresar', tecla: 'F', codigo: 'i', nombre: 'iniciar_fresado' },
+  { id: 'fresar1', grupo: 'CNC1', verbo: 'Fresar', tecla: 'G', codigo: 'i', nombre: 'iniciar_fresado' },
+  { id: 'agv2', grupo: 'AGV', verbo: 'Atender AGV 2', tecla: 'Q', codigo: 'v', nombre: 'reservar' },
+  { id: 'agv1', grupo: 'AGV', verbo: 'Atender AGV 1', tecla: 'W', codigo: 'v', nombre: 'reservar' },
 ];
 /**
- * Fase 2 (guía 5.7.2): cambio preventivo de la herramienta de cada CNC. Lista aparte de VERBOS (la barra de la Fase 1 no cambia):
- * un botón junto a «Fresar» y una tecla por CNC (Y y U, libres en la Fase 1). Es un evento controlable de la cadena, no del autómata.
+ * Fase 2 (guía 5.7.2): cambio preventivo de la herramienta de cada CNC. Lista aparte de VERBOS: un botón junto a «Fresar» de cada
+ * CNC y la tecla V (la CNC que atiende el brazo o, con el brazo en reposo, la que vibra). Es un evento controlable de la cadena.
  */
 export const PREVENTIVOS = [
-  { id: 'herr1', grupo: 'CNC1', verbo: 'Herramienta', tecla: 'Y', codigo: 'h', nombre: 'cambio_preventivo' },
-  { id: 'herr2', grupo: 'CNC2', verbo: 'Herramienta', tecla: 'U', codigo: 'h', nombre: 'cambio_preventivo' },
+  { id: 'herr2', grupo: 'CNC2', verbo: 'Herramienta', tecla: 'V', codigo: 'h', nombre: 'cambio_preventivo' },
+  { id: 'herr1', grupo: 'CNC1', verbo: 'Herramienta', tecla: 'V', codigo: 'h', nombre: 'cambio_preventivo' },
 ];
-const POR_ID = new Map([...VERBOS, ...PREVENTIVOS].map((v) => [v.id, v]));
+/**
+ * Verbos que eligen su evento según el estado (una tecla, UN evento: nunca hay dos habilitados a la vez).
+ *  - pieza (D): «Meter bloque» (cargar) si la CNC que atiende el brazo está Libre, «Sacar pieza» (descargar) si está Terminado.
+ *  - herr (V): cambio preventivo de la CNC que atiende el brazo; con el brazo en reposo, la que está en Alerta_Vibracion
+ *    (si son las dos, la de la izquierda en pantalla: CNC 2).
+ *  - reparar (R): abre la consola de la CNC en Falla (si son las dos, la de la izquierda). No es un evento del autómata.
+ */
+export const CONTEXTUALES = [
+  { id: 'pieza', grupo: 'BRAZO', verbo: 'Meter o sacar', tecla: 'D' },
+  { id: 'herr', grupo: 'CNC', verbo: 'Herramienta', tecla: 'V' },
+  { id: 'reparar', grupo: 'CNC', verbo: 'Reparar', tecla: 'R' },
+];
+/** Tecla → verbo. Fila de arriba Q W (E) R, del medio A S D F G, de abajo Z X C V (E es exportar el log, guía 5.6). */
+export const TECLAS_VERBO = { q: 'agv2', w: 'agv1', r: 'reparar', a: 'abrir', s: 'cerrar', d: 'pieza', f: 'fresar2', g: 'fresar1', z: 'ir2', x: 'ir1', c: 'volver', v: 'herr' };
+/** Botones de la barra de control, de izquierda a derecha como en la pantalla. */
+export const BARRA = ['ir2', 'ir1', 'abrir', 'pieza', 'cerrar', 'volver', 'agv2', 'agv1', 'fresar2', 'herr2', 'fresar1', 'herr1'];
+const POR_ID = new Map([...VERBOS, ...PREVENTIVOS, ...CONTEXTUALES].map((v) => [v.id, v]));
+/** Tecla de un verbo (para los textos del tutorial y la ayuda). */
+export const teclaDe = (id) => POR_ID.get(id)?.tecla ?? '';
+
+/**
+ * Verbo concreto al que lleva un verbo según el contexto (pieza, herr o reparar), o null si ahora no lleva a ninguno.
+ * Los demás verbos se devuelven tal cual.
+ */
+export function resolver(celda, id) {
+  const c = celda;
+  if (id === 'pieza') return c.atendida && c.estado(c.atendida) === 'Terminado' ? 'sacar' : 'meter';
+  if (id === 'herr') {
+    if (c.atendida) return `herr${c.atendida.slice(3)}`;
+    const vibra = CNC_EN_PANTALLA.find((cnc) => c.herramientas?.estado(cnc) === 'Alerta_Vibracion');
+    return vibra ? `herr${vibra.slice(3)}` : null;
+  }
+  if (id === 'reparar') {
+    const falla = CNC_EN_PANTALLA.find((cnc) => c.estado(cnc) === 'Falla');
+    return falla ? `fresar${falla.slice(3)}` : null;
+  }
+  return id;
+}
+const SIN_DESTINO = {
+  herr: {
+    simple: 'Ninguna herramienta vibra: no hay nada que cambiar (con el brazo en una CNC, V cambia la de esa CNC).',
+    formal: 'cambio_preventivo solo está habilitado en Alerta_Vibracion y ninguna herramienta está en ese estado.',
+  },
+  reparar: { simple: 'Ninguna CNC está en Falla: no hay nada que reparar.', formal: 'La consola de reparación solo se abre con una CNC en Falla.' },
+};
 const MOTIVO_PREVENTIVO = {
   sin_cadena: 'Esta partida no usa la cadena de Markov.',
   fresando: 'La CNC está fresando: cambia la herramienta cuando termine el ciclo.',
@@ -41,7 +91,7 @@ const estado = (q) => q.replace(/_/g, ' ');
 /** Verbos que van en el panel de cada máquina (pestaña «Acciones»): solo los eventos de SU autómata. */
 export function verbosDe(maquina) {
   if (maquina === 'CNC1' || maquina === 'CNC2') return ['meter', `fresar${maquina.slice(3)}`, 'sacar'];
-  if (maquina === 'BRAZO') return ['ir1', 'ir2', 'abrir', 'meter', 'sacar', 'cerrar', 'volver'];
+  if (maquina === 'BRAZO') return ['ir2', 'ir1', 'abrir', 'meter', 'sacar', 'cerrar', 'volver']; // orden de la pantalla
   return [`agv${maquina.slice(3)}`];
 }
 
@@ -71,6 +121,14 @@ export function progresoFresado(celda, cnc) {
  *   maquina?:string, evento?:string, opciones?:object, cnc?:string, fresando?:boolean}}
  */
 export function describir(celda, id, contexto = {}) {
+  const ctx = CONTEXTUALES.find((x) => x.id === id);
+  if (ctx) {
+    if (celda.terminado || celda.deadlock) return { ...describir(celda, 'ir1'), ...ctx };
+    const real = resolver(celda, id);
+    if (!real) return { ...ctx, tipo: 'gris', tip: SIN_DESTINO[id].simple, razon: SIN_DESTINO[id] };
+    // Mismo resultado que el verbo concreto (evento, color y razón), con la tecla y el id del verbo de contexto.
+    return { ...describir(celda, real, contexto), id, tecla: ctx.tecla, real };
+  }
   const v = POR_ID.get(id);
   if (!v) throw new Error(`Verbo desconocido: ${id}`);
   const c = celda;
@@ -116,7 +174,7 @@ export function describir(celda, id, contexto = {}) {
       const evento = id === 'meter' ? 'cargar' : 'descargar';
       const necesita = id === 'meter' ? 'Libre' : 'Terminado';
       const cnc = contexto.cnc ?? c.atendida;
-      if (!cnc) return gris('El brazo no está en ninguna CNC: muévelo primero con «Ir a CNC 1» o «Ir a CNC 2».', { razon: razones(c, { evento, motivo: 'sin_cnc' }) });
+      if (!cnc) return gris('El brazo no está en ninguna CNC: muévelo primero con «Ir a CNC 2» (Z) o «Ir a CNC 1» (X).', { razon: razones(c, { evento, motivo: 'sin_cnc' }) });
       if (c.atendida !== cnc) {
         return gris(c.atendida ? `El brazo atiende a la ${NOMBRE[c.atendida]}, no a esta CNC.` : 'El brazo debe estar frente a esta CNC: muévelo con «Ir a CNC».', {
           cnc, razon: razones(c, { evento, cnc, motivo: c.atendida ? 'otra_cnc' : 'sin_cnc' }),
@@ -134,7 +192,7 @@ export function describir(celda, id, contexto = {}) {
     case 'fresar2': {
       const cnc = `CNC${id.slice(6)}`;
       const q = c.estado(cnc);
-      if (q === 'Falla') return { ...base, verbo: 'Reparar', cnc, tipo: 'reparar', tip: `La ${NOMBRE[cnc]} está en Falla: abre su consola y escribe H C T C R y Enter.` };
+      if (q === 'Falla') return { ...base, verbo: 'Reparar', cnc, tipo: 'reparar', tip: `La ${NOMBRE[cnc]} está en Falla: abre su consola (R) y escribe H C T C R y Enter.` };
       if (q === 'Fresando') {
         return gris('Fresando: el evento f · fin_fresado lo dispara el reloj a los 10 s (no es controlable).', {
           cnc, fresando: true,

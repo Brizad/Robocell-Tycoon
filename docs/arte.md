@@ -241,7 +241,7 @@ Distribución del panel de una CNC, de arriba hacia abajo:
 | Arriba izquierda | x 8–124, y 8–48 | Reloj (s restantes; rojo y parpadeando en los últimos 30 s), turno y velocidad. A su derecha, los botones de pantalla completa, ayuda y altavoz (x 126–258) y x1, x2 y x4 (x 258–390) |
 | Arriba centro | x 394–630, y 8–48 | Puntaje (18 px; negativo en rojo) y barra de objetivo: "Piezas 2/5", barra de progreso y "quedan N s". Debajo (y 52–86) las tarjetas de pedidos de 118 px: "AGV 1 espera · 12 s". Junto al radar: botones de pausa e inspector (x 634–766) |
 | Arriba derecha | x 770–952, y 8–48 | Radar del Árbol de Cobertura |
-| Barra de control | y 400–446 | Brazo (7 botones de 56 × 46 px, x 8–424) a la izquierda y «Fresar» de cada CNC (174 × 46 px, x 600–952) a la derecha, con la tecla en una esquinita, luz de estado y barra de progreso; en el hueco del medio se ve la punta de la planta. Los AGV (x 424–536) y el Controlador siguen abajo, entre las fichas y las alertas |
+| Barra de control | y 400–446 | Brazo (6 botones de 66 × 46 px, x 8–424, en el orden de la pantalla: CNC 2 antes que CNC 1; GDD 19.14) a la izquierda y «Fresar» de cada CNC con su herramienta (x 600–952, CNC 2 primero) a la derecha, con la tecla en una esquinita, luz de estado y barra de progreso; en el hueco del medio se ve la punta de la planta. Los AGV (x 424–536) y el Controlador siguen abajo, entre las fichas y las alertas |
 | Abajo izquierda | x 8–420, y 450–532 | Fichas por lugar: p1..p9 (y p10), cada una con su forma y color a 14 px, el contador m/k y el nombre del lugar |
 | Abajo derecha | x 540–952, y 450–532 | Alertas. En el hueco central (x 424–536) van "Despachar AGV1", "Despachar AGV2" y "Controlador de celda" |
 
@@ -303,7 +303,7 @@ La velocidad del recorrido se ajusta para que dure exactamente 4 s de simulació
   semitransparente (`#161b22` al 85 %) con el nombre, las fichas m/k y las transiciones en conflicto. Los rótulos cortos Mesa, S1, S2,
   D1 y D2 quedan siempre visibles sobre un fondo oscuro semitransparente (70 %).
 - **Alertas:** se dibujan en la escena de más arriba (x 540–952, y 450–532); ningún panel las tapa.
-- **Vista "Red de Petri"** (tecla R o botón "Red", azul de mantenimiento cuando está activa): la planta se oscurece un 55 %.
+- **Vista "Red de Petri"** (tecla B o botón "Red", azul de mantenimiento cuando está activa): la planta se oscurece un 55 %.
   Lugares: círculo de 30 px con borde blanco (con fichas) o gris (vacío) y su identificador (p1…p10) encima. Transiciones: barra de
   34 × 9 px con borde claro y su nombre a la derecha. Arcos con flecha de 1,5 px. Colores de las barras (y de sus arcos): negra
   (no habilitada), verde `#2e9e5b` (habilitada), naranja `#f08a24` (conflicto) y roja `#d64545` (bloqueada en deadlock).

@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { Celda } from '../src/sed/celda.js';
-import { VERBOS, describir, ejecutar, verbosDe, progresoFresado, textoTooltip } from '../src/sed/controles.js';
+import { VERBOS, BARRA, describir, ejecutar, verbosDe, progresoFresado, textoTooltip } from '../src/sed/controles.js';
 import { Racha } from '../src/sed/racha.js';
 import { Reloj } from '../src/sed/reloj.js';
 import { crearAleatorio } from '../src/sed/aleatorio.js';
@@ -26,10 +26,10 @@ function nueva(extra = {}) {
   return { reloj, celda, automatas, tipo };
 }
 
-test('la barra tiene los 11 verbos con sus teclas: Z X A C D E V para el brazo, F G para las CNC y Q W para los AGV', () => {
+test('los 11 verbos con sus teclas en el orden de la pantalla: Z X A D S C para el brazo, F G para las CNC y Q W para los AGV', () => {
   assert.deepEqual(VERBOS.map((v) => `${v.verbo} (${v.tecla})`), [
-    'Ir a CNC 1 (Z)', 'Ir a CNC 2 (X)', 'Abrir pinza (A)', 'Meter bloque (C)', 'Sacar pieza (D)', 'Cerrar pinza (S)', 'Volver (V)',
-    'Fresar (F)', 'Fresar (G)', 'Atender AGV 1 (Q)', 'Atender AGV 2 (W)',
+    'Ir a CNC 2 (Z)', 'Ir a CNC 1 (X)', 'Abrir pinza (A)', 'Meter bloque (D)', 'Sacar pieza (D)', 'Cerrar pinza (S)', 'Volver (C)',
+    'Fresar (F)', 'Fresar (G)', 'Atender AGV 2 (Q)', 'Atender AGV 1 (W)',
   ]);
   assert.deepEqual(VERBOS.filter((v) => v.grupo === 'BRAZO').length, 7);
 });
@@ -111,7 +111,7 @@ test('atender los dos AGV a la vez traba la celda; con el radar en amarillo el s
 test('en el panel de una CNC solo van sus eventos (c, i, d); en el del brazo los suyos; en el del AGV el suyo', () => {
   assert.deepEqual(verbosDe('CNC1'), ['meter', 'fresar1', 'sacar']);
   assert.deepEqual(verbosDe('CNC2'), ['meter', 'fresar2', 'sacar']);
-  assert.deepEqual(verbosDe('BRAZO'), ['ir1', 'ir2', 'abrir', 'meter', 'sacar', 'cerrar', 'volver']);
+  assert.deepEqual(verbosDe('BRAZO'), ['ir2', 'ir1', 'abrir', 'meter', 'sacar', 'cerrar', 'volver']);
   assert.deepEqual(verbosDe('AGV2'), ['agv2']);
   // «Meter bloque» en el panel de la CNC 2 con el brazo en la CNC 1: gris, dice dónde está el brazo.
   const { reloj, celda } = nueva();
@@ -123,7 +123,8 @@ test('en el panel de una CNC solo van sus eventos (c, i, d); en el del brazo los
 });
 
 test('la barra de control cabe en 960 × 540, con botones de 44 px o más, sin tapar las fichas, las alertas ni el panel de máquina', () => {
-  for (const v of VERBOS) {
+  for (const id of BARRA) {
+    const v = { id };
     const b = BOTONES[BOTON_DE_VERBO[v.id]];
     assert.ok(b, `sin botón para ${v.id}`);
     assert.ok(b.ancho >= 44 && b.alto >= 44, `${v.id} mide ${b.ancho}x${b.alto}`);
@@ -134,7 +135,7 @@ test('la barra de control cabe en 960 × 540, con botones de 44 px o más, sin t
     }
   }
   // El hueco del medio deja ver la punta de la planta (la base del AGV 2).
-  assert.ok(BOTONES.volver.x + BOTONES.volver.ancho <= 428 && BOTONES.fresar1.x >= 596);
+  assert.ok(BOTONES.volver.x + BOTONES.volver.ancho <= 428 && BOTONES.fresar2.x >= 596);
 });
 
 test('la racha cuenta piezas seguidas sin errores, se reinicia con un error y NO cambia el puntaje', () => {

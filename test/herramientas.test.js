@@ -148,8 +148,8 @@ test('reintentar desde el último marcado verde restaura también las cadenas (m
   assert.equal(herramientas.pasos, pasosSnap);
 });
 
-test('las teclas Y y U del cambio preventivo están en una lista aparte y no chocan con la Fase 1', () => {
-  assert.deepEqual(PREVENTIVOS.map((p) => p.tecla), ['Y', 'U']);
+test('la tecla V del cambio preventivo (los dos botones) está en una lista aparte y no choca con la Fase 1', () => {
+  assert.deepEqual(PREVENTIVOS.map((p) => p.tecla), ['V', 'V']);
   const teclas = new Set(VERBOS.map((v) => v.tecla));
   for (const p of PREVENTIVOS) assert.equal(teclas.has(p.tecla), false);
   assert.deepEqual(verbosFase2De('CNC2'), ['herr2']);

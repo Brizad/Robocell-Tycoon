@@ -11,7 +11,7 @@
 // No hay textos de ayuda fijos: las explicaciones salen solo al pasar el mouse o tocar un botón.
 // Modos de vista (docs/GDD.md, sección 19.13; tecla O y botón «Modo análisis (O)» / «Modo juego (O)» bajo el radar): en Modo juego
 // se esconden el panel de fichas p1–p10, el contador k, el indicador de Markov, los nombres del radar (M0, M1…) y los botones
-// Markov, Log, Insp. y Red; el radar queda como un solo círculo de color. Las teclas M, I, E, L y R funcionan en los dos modos.
+// Markov, Log, Insp. y Red; el radar queda como un solo círculo de color. Las teclas M, I, E, L y B funcionan en los dos modos.
 
 import { COLORES, TEXTO_HEX, PUNTOS, VELOCIDADES, UMBRAL_AVISO, PASOS_AVISO } from '../config.js';
 import { nombreMarcado } from '../sed/cobertura.js';
@@ -20,7 +20,7 @@ import { ACCIONES } from '../entrada/gestorEntrada.js';
 import { Alertas } from '../entidades/Alertas.js';
 import { camaraLogica } from './camara.js';
 import { avisoTurno, tarjetaTurno, TIP_RADAR, etiquetasEntregas, cuentaEntrega } from '../textos.js';
-import { VERBOS, PREVENTIVOS, describir, progresoFresado, textoTooltip, textoTooltipJuego } from '../sed/controles.js';
+import { VERBOS, PREVENTIVOS, CONTEXTUALES, BARRA, resolver, describir, progresoFresado, textoTooltip, textoTooltipJuego } from '../sed/controles.js';
 import { MODO_ANALISIS, textoBotonModo, TIP_MODO, TIP_RADAR_JUEGO } from '../vista.js';
 import { dibujarHerramienta, colorHerramienta } from '../arte/herramienta.js';
 import { aspectoDe } from '../arte/estados.js';
@@ -487,10 +487,10 @@ export class HUDGeneral extends Phaser.Scene {
     VELOCIDADES.forEach((v, i) => {
       this.botonesVelocidad[v] = this._boton(BOTONES[`vel${v}`].x, BOTONES[`vel${v}`].y, BOTON_TACTIL, BOTON_TACTIL, `x${v}`, emitir(ACCIONES.VELOCIDAD, { valor: v }), `Velocidad de la simulación x${v} (tecla ${v})`);
     });
-    this.botonPausa = this._boton(BOTONES.pausa.x, BOTONES.pausa.y, BOTON_TACTIL, BOTON_TACTIL, '', emitir(ACCIONES.PAUSA), 'Pausa y menú (P): continuar, reiniciar el turno, ayuda, sonido y título');
+    this.botonPausa = this._boton(BOTONES.pausa.x, BOTONES.pausa.y, BOTON_TACTIL, BOTON_TACTIL, '', emitir(ACCIONES.PAUSA), 'Pausa y menú (P o Espacio): continuar, reiniciar el turno, ayuda, sonido y título');
     this.iconoPausa = this.add.graphics();
     this.botonInspector = this._boton(BOTONES.inspector.x, BOTONES.inspector.y, BOTON_TACTIL, BOTON_TACTIL, 'Insp.', emitir(ACCIONES.INSPECTOR), 'Inspector (I): ecuación de estado y árbol de cobertura; pausa la simulación', { fuente: '10px', activa: () => this.enAnalisis });
-    this.botonRed = this._boton(BOTONES.red.x, BOTONES.red.y, BOTON_TACTIL, BOTON_TACTIL, 'Red', emitir(ACCIONES.RED_PETRI), 'Red de Petri (R): muestra las fichas y las transiciones sobre la planta', { fuente: '11px', activa: () => this.enAnalisis });
+    this.botonRed = this._boton(BOTONES.red.x, BOTONES.red.y, BOTON_TACTIL, BOTON_TACTIL, 'Red', emitir(ACCIONES.RED_PETRI), 'Red de Petri (B): muestra las fichas y las transiciones sobre la planta', { fuente: '11px', activa: () => this.enAnalisis });
     this.botonAyuda = this._boton(BOTONES.ayuda.x, BOTONES.ayuda.y, BOTON_TACTIL, BOTON_TACTIL, '?', emitir(ACCIONES.AYUDA), 'Ayuda: cómo se juega, atajos, controles y colores (?)', { fuente: '22px' });
     this.botonSilencio = this._boton(BOTONES.silencio.x, BOTONES.silencio.y, BOTON_TACTIL, BOTON_TACTIL, '', emitir(ACCIONES.SILENCIO), () => (this.planta.sonidos.silenciado ? 'Activar el sonido (N)' : 'Silenciar el sonido (N)'));
     this.iconoSilencio = this.add.graphics();
@@ -556,13 +556,14 @@ export class HUDGeneral extends Phaser.Scene {
 
   _barraControl() {
     const ROTULO = {
-      ir1: 'Ir a\nCNC 1', ir2: 'Ir a\nCNC 2', abrir: 'Abrir\npinza', meter: 'Meter\nbloque', sacar: 'Sacar\npieza', cerrar: 'Cerrar\npinza', volver: 'Volver',
+      ir1: 'Ir a\nCNC 1', ir2: 'Ir a\nCNC 2', abrir: 'Abrir\npinza', pieza: 'Meter\nbloque', cerrar: 'Cerrar\npinza', volver: 'Volver',
       fresar1: 'CNC 1', fresar2: 'CNC 2', agv1: 'Atender\nAGV 1', agv2: 'Atender\nAGV 2',
     };
-    this.add.text(BOTONES.ir1.x, BOTONES.ir1.y - 11, 'BRAZO', ESTILO({ fontSize: '8px', fontStyle: 'bold', color: '#8794a3' }));
+    this.add.text(BOTONES.ir2.x, BOTONES.ir2.y - 11, 'BRAZO', ESTILO({ fontSize: '8px', fontStyle: 'bold', color: '#8794a3' }));
     this.controles = {};
-    // Fase 2: junto a cada «Fresar», el cambio preventivo de la herramienta de esa CNC (Y y U).
-    const verbos = this.celda.herramientas ? [...VERBOS, ...PREVENTIVOS] : VERBOS;
+    // De izquierda a derecha como en la pantalla (sección 19.14). Fase 2: junto a cada «Fresar», el botón de su herramienta (V).
+    const porId = new Map([...VERBOS, ...PREVENTIVOS, ...CONTEXTUALES].map((v) => [v.id, v]));
+    const verbos = BARRA.filter((id) => this.celda.herramientas || !id.startsWith('herr')).map((id) => porId.get(id));
     for (const v of verbos) {
       const { x, y, ancho, alto } = BOTONES[BOTON_DE_VERBO[v.id]];
       const cnc = v.id.startsWith('fresar');
@@ -617,7 +618,8 @@ export class HUDGeneral extends Phaser.Scene {
    * @returns {object|null} resultado de ejecutar el verbo, o null si el juego no acepta controles ahora.
    */
   pulsarControl(id, origen = 'tecla') {
-    const b = this.controles[id];
+    // Las teclas R y V eligen su botón según el estado (R: «Reparar» de la CNC en Falla; V: la herramienta que toca).
+    const b = this.controles[id] ?? this.controles[resolver(this.celda, id)];
     const r = this.planta.pulsarControl(id);
     if (!b || !r) return r;
     this._hundir(b, true);
@@ -689,6 +691,7 @@ export class HUDGeneral extends Phaser.Scene {
         b.texto.setColor(activo || d.fresando ? TEXTO_HEX.texto : '#8794a3');
         b.tecla.setAlpha(activo ? 1 : 0.6);
         if (b.cnc) b.texto.setText(`CNC ${b.id.slice(6)} · ${d.fresando ? 'Fresando' : d.verbo}`);
+        if (b.id === 'pieza') b.texto.setText(d.real === 'sacar' ? 'Sacar\npieza' : 'Meter\nbloque');
       }
       if (b.herr) {
         // Ícono de la herramienta de esa CNC (mismo dibujo que en la planta), un poco más chico para dejar ver la tecla.

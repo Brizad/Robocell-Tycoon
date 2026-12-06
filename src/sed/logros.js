@@ -40,7 +40,7 @@ export const LOGROS_FASE2 = [
   {
     id: 'mantenimiento_a_tiempo', nombre: 'Mantenimiento a tiempo', descripcion: '3 cambios preventivos en Alerta_Vibracion en un mismo turno.',
     significa: 'Leíste la cadena de Markov y cambiaste la herramienta antes de que se rompiera.',
-    comoSeGana: 'En un mismo turno, cambia 3 veces una herramienta en Alerta de vibración (botones Y y U).',
+    comoSeGana: 'En un mismo turno, cambia 3 veces una herramienta en Alerta de vibración (tecla V o el botón de la herramienta).',
   },
   {
     id: 'cero_rupturas', nombre: 'Cero rupturas', descripcion: 'Gana un turno sin que ninguna herramienta entre en Ruptura.',

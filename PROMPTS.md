@@ -952,3 +952,56 @@ M, I, E y L funcionan en los dos modos. El tutorial empieza en Modo juego y su �
 la ayuda, la intro y la tabla de controles mencionan O; el último modo se guarda por jugador. `scripts/modos-navegador.mjs` juega el
 mismo turno con el piloto en los dos modos y da el mismo puntaje, el mismo paso k y la misma secuencia del log. Sin solapes en los
 dos modos a 960 × 540 y a 844 × 390. Detalle en `docs/GDD.md` §19.13; decisiones MV-1 a MV-7 en `docs/decisiones_por_confirmar.md`.
+
+## Prompt 36 · Funcionó (con decisiones anotadas)
+
+*Teclas en el orden de la pantalla: lo que está a la izquierda en la planta va a la izquierda en el teclado. No se mueven las teclas
+de la guía ni cambian las reglas, los modelos, el puntaje o el log.*
+
+Fecha: 2026-12-06
+
+```text
+Reordena las teclas para que sean cómodas y sigan el ORDEN DE LA PANTALLA (lo que
+está a la izquierda en pantalla va a la izquierda en el teclado). En pantalla la
+CNC 2 está a la izquierda y la CNC 1 a la derecha; el AGV 2 a la izquierda y el
+AGV 1 a la derecha. Verifica esas posiciones en el código antes de asignar.
+
+NO muevas las teclas que exige la guía: 1, 2, 4, 8, P, I, M, E, L, F1, Esc, y
+H C T R + Enter dentro de la consola de reparación. No cambies reglas, modelos,
+puntaje ni el log. Cada tecla sigue disparando UN solo evento.
+
+Nueva distribución:
+- Fila de arriba: Q = atender AGV 2, W = atender AGV 1, E = exportar (guía),
+  R = abrir la consola de la CNC que esté en Falla (si hay 2, la de la
+  izquierda primero; dentro de la consola R sigue siendo "reset").
+- Fila del medio: A = abrir pinza, S = cerrar pinza, D = meter o sacar según
+  el estado (dispara cargar si la CNC está Libre o descargar si está
+  Terminado; nunca están las dos habilitadas a la vez, así que sigue siendo un
+  solo evento), F = fresar CNC 2, G = fresar CNC 1.
+- Fila de abajo: Z = ir a CNC 2, X = ir a CNC 1, C = volver a reposo,
+  V = cambio preventivo de la herramienta (de la CNC frente a la que está el
+  brazo; si el brazo está en reposo, la que esté en Alerta_Vibracion, izquierda
+  primero).
+- Espacio = pausa (además de P). O = cambiar de modo. N = silenciar.
+  K = pantalla completa.
+- En la barra de control, ordena los botones también de izquierda a derecha
+  como en pantalla (CNC 2 antes que CNC 1, AGV 2 antes que AGV 1) y muestra la
+  tecla en cada botón.
+
+Actualiza: barra de control, tooltips, tutorial, ayuda (?), "Cómo jugar",
+controles en el GDD y README. Agrega en la ayuda un dibujo simple del teclado
+con las 3 filas. Corre npm test y los scripts de navegador (tutorial, solapes,
+teclas al azar), regenera el ZIP de la Fase 2, commit "Teclas en orden de
+pantalla" y push.
+```
+
+Resultado: posiciones verificadas en el código (CNC 2 en x = 352 y CNC 1 en x = 480; AGV 2 en x 512–544 y AGV 1 en x 608–736) y
+nueva distribución Q W E R · A S D F G · Z X C V, más Espacio (pausa), O, N y K. D elige «Meter bloque» o «Sacar pieza» según la CNC
+(un solo evento: nunca están los dos habilitados, comprobado con 300 s del piloto); V cambia la herramienta de la CNC que atiende el
+brazo o, en reposo, la que vibra (CNC 2 primero); R abre la consola de la CNC en Falla (CNC 2 primero). La vista de la red de Petri
+pasó de R a **B** (decisión TK-1). La barra va de izquierda a derecha como la pantalla, con un solo botón «Meter / Sacar», y cada
+botón muestra su tecla. La ayuda (?) tiene un dibujo del teclado con las 3 filas. El tutorial toma las teclas de
+`src/sed/controles.js`. Pruebas: `npm test` (230, con `test/teclas.test.js`), `juego-navegador` (teclas reales y el tutorial
+completo), solapes en 960 × 540 y en el celular, teclas al azar (juego, tutorial y flujos) y modos: sin fallas; el turno del piloto da
+el mismo puntaje y el mismo log que antes. Detalle en `docs/GDD.md` §19.14; decisiones TK-1 a TK-6 en
+`docs/decisiones_por_confirmar.md`.

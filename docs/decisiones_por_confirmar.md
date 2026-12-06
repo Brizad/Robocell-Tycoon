@@ -141,3 +141,14 @@ indicado.
 | MV-5 | Rótulos al pasar el mouse | En Modo juego AGV 1, AGV 2, S1, S2, D1, D2, Entrada y Piezas terminadas se esconden y aparecen al pasar el mouse (o al tocar); la etiqueta de cada lugar dice solo el sitio, sin pN ni m/k | La consigna deja fijos solo CNC 1, CNC 2, Brazo y Mesa |
 | MV-6 | Entre turnos y por jugador | El modo se guarda por jugador (`modoVista` en localStorage, con try/catch) y se conserva entre turnos; el tutorial empieza siempre en Modo juego (si se pulsa O dentro del tutorial y se reintenta, se respeta) | La consigna pide recordar el último modo, y que el tutorial empiece en Modo juego |
 | MV-7 | Pruebas de navegador antiguas | `juego-`, `markov-` y `movil-navegador.mjs` fijan Modo análisis al empezar, porque revisan el HUD completo de la guía; `modos-navegador.mjs` prueba los dos modos | Así siguen probando lo mismo que antes |
+
+### Teclas en el orden de la pantalla (prompt 36, GDD 19.14): revisar
+
+| N.º | Tema | Qué se decidió | Por qué |
+|---|---|---|---|
+| TK-1 | Vista de la red de Petri | Pasa de R a **B** (R es «Reparar» fuera de la consola) | La consigna no dice dónde va la red. B queda en la fila de abajo, junto a V, y no es letra de la consola (H C T R), así que no hace falta protegerla con la consola abierta |
+| TK-2 | Un solo botón «Meter / Sacar» | La barra junta «Meter bloque» y «Sacar pieza» en un botón (D) cuyo rótulo cambia según la CNC; los 6 botones del brazo pasan de 56 a 66 px | Una tecla = un botón. En el panel de cada máquina siguen los dos por separado (los dos con la D) |
+| TK-3 | V con el brazo en una CNC sin alerta | V cambia la herramienta de la CNC que atiende el brazo aunque la otra vibre; si la suya no vibra, el botón queda gris y explica por qué | Es lo que pide la consigna («la de la CNC frente a la que está el brazo»). Los dos botones de herramienta de la barra siguen disponibles con el mouse o el dedo |
+| TK-4 | R sin ninguna CNC en Falla | R queda gris («Ninguna CNC está en Falla») y no dispara nada | Igual que cualquier botón gris |
+| TK-5 | Letras de la consola | Con la consola abierta, C (Volver) y R (Reparar) se ignoran fuera de la consola, como ya pasaba con la C (Meter) y la H (calor) | Dentro de la consola son letras de la palabra (guía) |
+| TK-6 | Y y U | Quedan libres | Las dos herramientas van con V |

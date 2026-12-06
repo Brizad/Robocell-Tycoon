@@ -2,22 +2,23 @@
 // Los AGV traen ENTREGAS DE METAL: ningún texto visible usa las palabras "pedido" ni "cliente".
 
 // Tabla de controles (docs/GDD.md, sección 13): acción, mouse y teclado, táctil.
+// Las teclas siguen el ORDEN DE LA PANTALLA (sección 19.14): la CNC 2 y el AGV 2 están a la izquierda en la planta.
 export const CONTROLES = [
-  ['Brazo: ir a CNC 1 o CNC 2', 'Z y X', 'Botones de la barra'],
+  ['Brazo: ir a CNC 2 o CNC 1', 'Z y X', 'Botones de la barra'],
   ['Brazo: abrir y cerrar la pinza', 'A y S', 'Botones de la barra'],
-  ['Brazo: meter bloque y sacar pieza', 'C y D', 'Botones de la barra'],
-  ['Brazo: volver a reposo', 'V', 'Botón de la barra'],
-  ['Cambiar la herramienta de CNC 1 o CNC 2 (Fase 2)', 'Y y U', 'Botones de la barra'],
-  ['Fresar en CNC 1 o CNC 2 (en Falla: reparar)', 'F y G', 'Botones de la barra'],
-  ['Atender AGV 1 o AGV 2', 'Q y W', 'Botones de la barra'],
+  ['Brazo: meter bloque o sacar pieza (según la CNC)', 'D', 'Botón «Meter / Sacar» de la barra'],
+  ['Brazo: volver a reposo', 'C', 'Botón de la barra'],
+  ['Fresar en CNC 2 o CNC 1', 'F y G', 'Botones de la barra'],
+  ['Reparar: abre la consola de la CNC en Falla', 'R', 'Botón «Reparar» (el de «Fresar»)'],
+  ['Cambiar la herramienta (Fase 2)', 'V', 'Botón de la herramienta de cada CNC'],
+  ['Atender AGV 2 o AGV 1', 'Q y W', 'Botones de la barra'],
   ['Abrir el panel de una máquina (autómata)', 'Clic en la máquina', 'Toque en la máquina'],
   ['Cambiar entre «Autómata» y «Acciones»', 'Tab', 'Pestañas del panel'],
   ['Consola de reparación', 'H, C, T, R, Retroceso y Enter', 'Botones de comandos'],
   ['Velocidad x1, x2, x4 y x8', '1, 2, 4 y 8', 'Botones x1, x2, x4, x8'],
-  ['Pausa y menú, y ayuda', 'P y ?', 'Botones de pausa y "?"'],
+  ['Pausa y menú, y ayuda', 'P o Espacio, y ?', 'Botones de pausa y "?"'],
   ['Markov, exportar, lista, calor y modo de vista', 'M, E, L, H y O', 'Botones «Markov», «Log» y «Modo»'],
-  ['Inspector (ecuación de estado y árbol)', 'I', 'Botón "Insp."'],
-  ['Vista de la red de Petri', 'R', 'Botón "Red"'],
+  ['Inspector y vista de la red de Petri', 'I y B', 'Botones "Insp." y "Red"'],
   ['Mover y acercar la cámara', 'Arrastrar y rueda', 'Arrastrar y pellizco'],
   ['Silenciar, pantalla completa, fps y cerrar panel', 'N, K, F1 y Esc', 'Altavoz, ⛶ y botón X'],
 ];
@@ -40,8 +41,8 @@ export const LEYENDA_RADAR = [
 
 /** Una frase corta de lo que hace cada máquina (se muestra al pasar el mouse o al tocar). */
 export const DESCRIPCION_MAQUINA = {
-  CNC1: 'CNC 1: fresa los bloques (10 s). Clic para ver su autómata. Fresar: tecla F.',
-  CNC2: 'CNC 2: fresa los bloques (10 s). Clic para ver su autómata. Fresar: tecla G.',
+  CNC1: 'CNC 1: fresa los bloques (10 s). Clic para ver su autómata. Fresar: tecla G.',
+  CNC2: 'CNC 2: fresa los bloques (10 s). Clic para ver su autómata. Fresar: tecla F.',
   BRAZO: 'Brazo robótico: mete los bloques y saca las piezas de las CNC, un paso a la vez.',
   AGV1: 'AGV 1: trae metal. Para descargarlo necesita la MESA y el ROBOT al mismo tiempo.',
   AGV2: 'AGV 2: trae metal. Para descargarlo necesita la MESA y el ROBOT al mismo tiempo.',
@@ -51,26 +52,32 @@ export const DESCRIPCION_MAQUINA = {
 export function introLineas(meta = 6) {
   return [
     `Eres el jefe de turno: fabrica ${meta} piezas antes de 180 s.`,
-    'Mueve el brazo a una CNC (Z, X), abre la pinza (A), mete el bloque (C), cierra (S), vuelve y fresa (F, G).',
-    'Si una CNC falla, repárala con H C T C R.',
+    'Mueve el brazo a una CNC (Z, X), abre la pinza (A), mete el bloque (D), cierra (S) y fresa (F, G).',
+    'Si una CNC falla, pulsa R y escribe H C T C R. Las teclas siguen la pantalla: lo de la izquierda, a la izquierda.',
     'Los AGV traen metal: necesitan la mesa y el robot. Atiéndelos a tiempo (Q, W).',
     'Si atiendes los 2 AGV a la vez, cada uno toma un recurso y la celda se traba.',
     'Radar: verde = bien, amarillo = cuidado, rojo = trabado. Con O ves la teoría (red de Petri, radar y Markov).',
   ];
 }
 
-/** Atajos de teclado que se muestran en el botón «?». */
+/**
+ * Dibujo del teclado de la ayuda («Cómo jugar»): las 3 filas de letras, de izquierda a derecha, con lo que hace cada tecla.
+ * Mismo orden que la pantalla: CNC 2 y AGV 2 (a la izquierda en la planta) van a la izquierda. E es exportar el log (guía 5.6).
+ */
+export const TECLADO = [
+  [['Q', 'Atender AGV 2'], ['W', 'Atender AGV 1'], ['E', 'Exportar log'], ['R', 'Reparar']],
+  [['A', 'Abrir pinza'], ['S', 'Cerrar pinza'], ['D', 'Meter o sacar'], ['F', 'Fresar CNC 2'], ['G', 'Fresar CNC 1']],
+  [['Z', 'Ir a CNC 2'], ['X', 'Ir a CNC 1'], ['C', 'Volver'], ['V', 'Herramienta']],
+];
+
+/** Las demás teclas, junto al dibujo del teclado en el botón «?». */
 export const ATAJOS = [
-  ['Z · X', 'brazo: ir a CNC 1 · ir a CNC 2'],
-  ['A · S', 'abrir · cerrar la pinza'],
-  ['C · D', 'meter bloque · sacar pieza'],
-  ['V', 'brazo: volver a reposo'],
-  ['F · G', 'fresar (o reparar) CNC 1 · CNC 2'],
-  ['Q · W', 'atender AGV 1 · AGV 2'],
+  ['Espacio · P', 'pausa y menú'],
   ['1 · 2 · 4 · 8', 'velocidad x1 · x2 · x4 · x8'],
-  ['P · I · N · O', 'pausa · inspector · silencio · modo juego o análisis'],
-  ['M · E · L · H', 'Markov · exportar · lista · calor'],
-  ['Y · U', 'cambiar herramienta CNC 1 · CNC 2'],
+  ['M · L · H', 'Markov · lista del log · calor'],
+  ['I · B', 'inspector · red de Petri'],
+  ['O · N · K', 'modo juego o análisis · silencio · pantalla'],
+  ['? · Esc', 'ayuda · cerrar'],
 ];
 
 /** Texto del radar al pasar el mouse. */
@@ -196,7 +203,7 @@ export function razonRadarAmarillo(radar) {
 // ---- Alertas en los dos modos de vista (docs/GDD.md, sección 19.13) ----
 
 const NOMBRE_MAQUINA = { CNC1: 'CNC 1', CNC2: 'CNC 2', BRAZO: 'brazo', AGV1: 'AGV 1', AGV2: 'AGV 2' };
-const TECLA_HERRAMIENTA = { CNC1: 'Y', CNC2: 'U' };
+const TECLA_HERRAMIENTA = { CNC1: 'V', CNC2: 'V' }; // V: la herramienta que vibra (sección 19.14)
 
 /** Frase simple de un rechazo del supervisor según el evento que se pidió (Modo juego: sin fórmulas). */
 function bloqueoSimple(evento, cnc) {

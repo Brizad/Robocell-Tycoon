@@ -1,4 +1,4 @@
-// Vista "Red de Petri" (tecla R y botón "Red"): dibuja la red sobre la planta (docs/GDD.md, sección 18.4).
+// Vista "Red de Petri" (tecla B y botón "Red"; R es «Reparar» desde la sección 19.14): dibuja la red sobre la planta (docs/GDD.md, sección 18.4).
 //  - Cada lugar es un círculo sobre su objeto, con sus fichas y su contador m/k (las dibuja FichasPlanta en el mismo sitio).
 //  - Cada transición es una barra negra en su estación, con su nombre.
 //  - Arcos con flecha lugar → transición (Pre) y transición → lugar (Post).

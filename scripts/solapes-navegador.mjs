@@ -18,11 +18,13 @@ setTimeout(() => { console.log('TIEMPO AGOTADO'); edge.kill(); process.exit(2); 
 const t = (await (await fetch(`http://127.0.0.1:${P}/json`)).json()).find((x) => x.type === 'page');
 const ws = new WebSocket(t.webSocketDebuggerUrl);
 await new Promise((r) => (ws.onopen = r));
-let n = 0; const pend = {}; const errs = [];
+let n = 0; const pend = {}; const errs = []; const ajenos = new Set();
 ws.onmessage = (e) => {
   const m = JSON.parse(e.data);
+  // Contextos de extensiones del perfil de Edge (AdBlock lanza errores propios al navegar): no son del juego.
+  if (m.method === 'Runtime.executionContextCreated') { const c = m.params.context; if (String(c.origin).startsWith('chrome-extension') || c.auxData?.type === 'isolated') ajenos.add(c.id); }
   if (m.id && pend[m.id]) pend[m.id](m.result ?? m.error);
-  if (m.method === 'Runtime.exceptionThrown' && !JSON.stringify(m.params).includes('extension')) errs.push((m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text) + ' ' + JSON.stringify(m.params.exceptionDetails.stackTrace?.callFrames?.slice(0, 4).map((f) => `${f.functionName}@${f.url.split('/').pop()}:${f.lineNumber}`) ?? []));
+  if (m.method === 'Runtime.exceptionThrown' && !ajenos.has(m.params.exceptionDetails.executionContextId) && !JSON.stringify(m.params).includes('extension')) errs.push((m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text) + ' ' + JSON.stringify(m.params.exceptionDetails.stackTrace?.callFrames?.slice(0, 4).map((f) => `${f.functionName}@${f.url.split('/').pop()}:${f.lineNumber}`) ?? []));
   if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') errs.push('consola: ' + JSON.stringify(m.params.args).slice(0, 300));
 };
 const send = (method, params = {}) => Promise.race([new Promise((r) => { pend[++n] = r; ws.send(JSON.stringify({ id: n, method, params })); }), sl(20000).then(() => ({}))]);

@@ -12,31 +12,33 @@
  *   panelMarkov: el panel de Markov está abierto, exportado: veces que se descargó el Event Log}.
  * minimo: milisegundos que el mensaje se queda aunque la condición ya se cumpla (para pasos que solo informan).
  */
+import { teclaDe as T } from './controles.js';
+
 /** Fase 2: estado inicial de las herramientas en el tutorial (la de la CNC 2 en Alerta_Vibracion para practicar el cambio). */
 export const ESTADOS_TUTORIAL = { CNC1: 'Nueva', CNC2: 'Alerta_Vibracion' };
 
 export const PASOS = [
-  { id: 'ir', mensaje: 'Manda el brazo a la CNC 1: pulsa «Ir a CNC 1» (tecla Z).', objetivo: { tipo: 'barra', clave: 'ir1' }, evento: ['BRAZO', 'mover'] },
+  { id: 'ir', mensaje: `Manda el brazo a la CNC 1: pulsa «Ir a CNC 1» (tecla ${T('ir1')}).`, objetivo: { tipo: 'barra', clave: 'ir1' }, evento: ['BRAZO', 'mover'] },
   { id: 'llegar', mensaje: 'El brazo viaja 2 s. Espera a que llegue.', objetivo: { tipo: 'ninguno' }, evento: ['BRAZO', 'llegar'] },
-  { id: 'abrir', mensaje: 'Abre la pinza (A).', objetivo: { tipo: 'barra', clave: 'abrir' }, evento: ['BRAZO', 'abrir_mandril'] },
-  { id: 'meter', mensaje: 'Mete el bloque (C).', objetivo: { tipo: 'barra', clave: 'meter' }, evento: ['CNC1', 'cargar'] },
-  { id: 'cerrar', mensaje: 'Cierra la pinza (S). El brazo vuelve solo a reposo.', objetivo: { tipo: 'barra', clave: 'cerrar' }, evento: ['BRAZO', 'cerrar_mandril'] },
-  { id: 'fresar', mensaje: 'Fresa en la CNC 1 (F).', objetivo: { tipo: 'barra', clave: 'fresar1' }, evento: ['CNC1', 'iniciar_fresado'] },
+  { id: 'abrir', mensaje: `Abre la pinza (${T('abrir')}).`, objetivo: { tipo: 'barra', clave: 'abrir' }, evento: ['BRAZO', 'abrir_mandril'] },
+  { id: 'meter', mensaje: `Mete el bloque (${T('pieza')}).`, objetivo: { tipo: 'barra', clave: 'pieza' }, evento: ['CNC1', 'cargar'] },
+  { id: 'cerrar', mensaje: `Cierra la pinza (${T('cerrar')}). El brazo vuelve solo a reposo.`, objetivo: { tipo: 'barra', clave: 'cerrar' }, evento: ['BRAZO', 'cerrar_mandril'] },
+  { id: 'fresar', mensaje: `Fresa en la CNC 1 (${T('fresar1')}).`, objetivo: { tipo: 'barra', clave: 'fresar1' }, evento: ['CNC1', 'iniciar_fresado'] },
   { id: 'panel', mensaje: 'Mientras fresa (10 s), haz clic en la CNC 1: su panel muestra el autómata.', objetivo: { tipo: 'maquina', id: 'CNC1' }, hecho: (c, x) => x.hud === 'CNC1' || c.estado('CNC1') !== 'Fresando' },
   { id: 'esperar', mensaje: 'Espera a que termine de fresar. El nodo iluminado es el estado actual.', objetivo: { tipo: 'ninguno' }, evento: ['CNC1', 'fin_fresado'] },
-  { id: 'ir2', mensaje: 'Pieza lista. Manda el brazo otra vez a la CNC 1 (Z).', objetivo: { tipo: 'barra', clave: 'ir1' }, evento: ['BRAZO', 'mover'] },
-  { id: 'abrir2', mensaje: 'Cuando llegue, abre la pinza (A).', objetivo: { tipo: 'barra', clave: 'abrir' }, evento: ['BRAZO', 'abrir_mandril'] },
-  { id: 'sacar', mensaje: 'Saca la pieza (D). ¡Son 100 puntos!', objetivo: { tipo: 'barra', clave: 'sacar' }, evento: ['CNC1', 'descargar'] },
+  { id: 'ir2', mensaje: `Pieza lista. Manda el brazo otra vez a la CNC 1 (${T('ir1')}).`, objetivo: { tipo: 'barra', clave: 'ir1' }, evento: ['BRAZO', 'mover'] },
+  { id: 'abrir2', mensaje: `Cuando llegue, abre la pinza (${T('abrir')}).`, objetivo: { tipo: 'barra', clave: 'abrir' }, evento: ['BRAZO', 'abrir_mandril'] },
+  { id: 'sacar', mensaje: `Saca la pieza (${T('pieza')}). ¡Son 100 puntos!`, objetivo: { tipo: 'barra', clave: 'pieza' }, evento: ['CNC1', 'descargar'] },
   // Fase 2 (guía 5.8): estado de la herramienta, cambio preventivo, panel de Markov y exportación del log. En el tutorial la
   // herramienta de la CNC 2 empieza en Alerta_Vibracion para practicar el cambio.
   { id: 'herramienta', mensaje: 'Fase 2: el círculo junto a cada CNC es su herramienta. La de la CNC 2 vibra (naranja).', objetivo: { tipo: 'maquina', id: 'CNC2' }, minimo: 3500, hecho: () => true },
-  { id: 'preventivo', mensaje: 'Cámbiala antes de que se rompa: «Herramienta» de la CNC 2 (U). +30 puntos.', objetivo: { tipo: 'barra', clave: 'herr2' }, hecho: (c) => c.bitacora.some((e) => e.tipo === 'preventivo') },
+  { id: 'preventivo', mensaje: `Cámbiala antes de que se rompa: «Herramienta» de la CNC 2 (${T('herr')}). +30 puntos.`, objetivo: { tipo: 'barra', clave: 'herr2' }, hecho: (c) => c.bitacora.some((e) => e.tipo === 'preventivo') },
   { id: 'markov', mensaje: 'Pulsa M: el panel de Markov muestra la matriz P y el riesgo de Ruptura.', objetivo: { tipo: 'hud', clave: 'markov' }, hecho: (c, x) => !!x.panelMarkov },
   { id: 'exportar', mensaje: 'Pulsa E y elige CSV o XES: descarga el Event Log de la partida.', objetivo: { tipo: 'hud', clave: 'log' }, hecho: (c, x) => (x.exportado ?? 0) > 0 },
-  { id: 'agv', mensaje: 'Llegó metal. Atiende el AGV 1 (Q).', objetivo: { tipo: 'barra', clave: 'agv1' }, evento: ['AGV1', 'reservar'] },
+  { id: 'agv', mensaje: `Llegó metal. Atiende el AGV 1 (${T('agv1')}).`, objetivo: { tipo: 'barra', clave: 'agv1' }, evento: ['AGV1', 'reservar'] },
   { id: 'ciclo', mensaje: 'El AGV descarga con la mesa y el robot. Mira el radar: amarillo y otra vez verde.', objetivo: { tipo: 'ninguno' }, evento: ['AGV1', 'fin_descarga'] },
-  { id: 'deadlock1', mensaje: 'Ahora traba la celda a propósito. Atiende el AGV 1 (Q)…', objetivo: { tipo: 'barra', clave: 'agv1' }, evento: ['AGV1', 'reservar'] },
-  { id: 'deadlock2', mensaje: '…y sin esperar, atiende el AGV 2 (W). Cada uno toma un recurso.', objetivo: { tipo: 'barra', clave: 'agv2' }, hecho: (c) => c.deadlock },
+  { id: 'deadlock1', mensaje: `Ahora traba la celda a propósito. Atiende el AGV 1 (${T('agv1')})…`, objetivo: { tipo: 'barra', clave: 'agv1' }, evento: ['AGV1', 'reservar'] },
+  { id: 'deadlock2', mensaje: `…y sin esperar, atiende el AGV 2 (${T('agv2')}). Cada uno toma un recurso.`, objetivo: { tipo: 'barra', clave: 'agv2' }, hecho: (c) => c.deadlock },
   // Último paso (GDD 19.13): el tutorial se juega en Modo juego; al final invita a ver la teoría con O.
   { id: 'fin', mensaje: '¡Celda trabada! Radar en rojo. Presiona O para ver la teoría (red de Petri, radar y Markov).', objetivo: { tipo: 'ninguno' }, hecho: () => false },
 ];

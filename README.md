@@ -62,19 +62,24 @@ La tecla **F** (fuerza una falla del husillo para probar la consola de reparaci�
 
 ## Controles
 
+Las teclas siguen el **orden de la pantalla**: la CNC 2 y el AGV 2 están a la izquierda en la planta, así que sus teclas van a la
+izquierda (Z, F, Q). Filas: **Q W E R** · **A S D F G** · **Z X C V** (dibujo en la ayuda **?** y en `docs/GDD.md` §19.14).
+
 | Acción | Mouse y teclado | Táctil |
 |---|---|---|
-| Brazo: ir a CNC 1 / CNC 2 | **Z** / **X** | Botones de la barra |
-| Brazo: abrir pinza / meter bloque / sacar pieza / cerrar pinza | **A** / **C** / **D** / **S** | Botones de la barra |
-| Brazo: volver a reposo | **V** | Botón de la barra |
-| Fresar en CNC 1 / CNC 2 (en Falla: Reparar) | **F** / **G** | Botones de la barra |
-| Atender AGV 1 / AGV 2 | **Q** / **W** | Botones de la barra |
+| Brazo: ir a CNC 2 / CNC 1 | **Z** / **X** | Botones de la barra |
+| Brazo: abrir pinza / cerrar pinza | **A** / **S** | Botones de la barra |
+| Brazo: meter bloque (CNC Libre) o sacar pieza (CNC Terminado) | **D** | Botón «Meter / Sacar» de la barra |
+| Brazo: volver a reposo | **C** | Botón de la barra |
+| Fresar en CNC 2 / CNC 1 | **F** / **G** | Botones de la barra |
+| Reparar: abre la consola de la CNC en Falla | **R** | Botón «Reparar» (el de «Fresar») |
+| Atender AGV 2 / AGV 1 | **Q** / **W** | Botones de la barra |
 | Ver el autómata de una máquina | Clic en la máquina | Toque en la máquina |
 | Cambiar entre «Autómata» y «Acciones» | **Tab** | Pestañas del panel |
-| Pausa y menú (Continuar, Reiniciar turno, Ayuda, Sonido, Título) | **P** | Botón de pausa |
+| Pausa y menú (Continuar, Reiniciar turno, Ayuda, Sonido, Título) | **P** o **Espacio** | Botón de pausa |
 | Ayuda: cómo jugar, teclas, controles y colores | **?** | Botón "?" |
 | Inspector (ecuación de estado y árbol de cobertura) | **I** | Botón "Insp." |
-| Vista de la red de Petri | **R** | Botón "Red" |
+| Vista de la red de Petri | **B** | Botón "Red" |
 | Velocidad x1, x2, x4 y x8 | **1**, **2**, **4**, **8** | Botones x1, x2, x4, x8 |
 | Consola de reparación | **H**, **C**, **T**, **R**, Retroceso, Enter | Botones de comandos |
 | Cerrar un panel | **Esc** | Botón X |
@@ -82,7 +87,7 @@ La tecla **F** (fuerza una falla del husillo para probar la consola de reparaci�
 | Pantalla completa | **K** (en la Fase 1 era L) | Botón ⛶ |
 | Silenciar, fps y demostración | **N**, **F1**, **F2** | Botón del altavoz |
 | Panel de Markov (no pausa; Fase 2) | **M** o clic derecho en una CNC | Botón «Markov» |
-| Cambio preventivo de la herramienta, solo en Alerta_Vibracion (Fase 2) | **Y** (CNC 1) y **U** (CNC 2) | Botón de la herramienta junto a «Fresar» |
+| Cambio preventivo de la herramienta, solo en Alerta_Vibracion (Fase 2) | **V** (la CNC que atiende el brazo; en reposo, la que vibra) | Botón de la herramienta junto a «Fresar» |
 | Exportar el Event Log en CSV o XES (Fase 2) | **E** | Botón «Log» |
 | Últimos 10 eventos del log (Fase 2) | **L** | Menú del botón «Log» → «Ver últimos 10 eventos» |
 | Mapa de calor de las esperas (Fase 2) | **H** | — |

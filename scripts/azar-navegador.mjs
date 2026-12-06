@@ -66,7 +66,7 @@ const ev = async (x) => (await enviar('Runtime.evaluate', { expression: x, retur
 await enviar('Runtime.enable');
 await enviar('Log.enable');
 await enviar('Emulation.setDeviceMetricsOverride', { width: Number(ancho), height: Number(alto), deviceScaleFactor: 1, mobile: false });
-await enviar('Emulation.setFocusEmulationEnabled', { enabled: true });
+await enviar('Emulation.setFocusEmulationEnabled', { enabled: true }); await enviar('Page.setDownloadBehavior', { behavior: 'deny' }); // el log exportado no se guarda en Descargas
 await enviar('Page.bringToFront');
 await enviar('Page.navigate', { url: `http://localhost:${web}/${process.env.AZAR_EFECTOS === '1' ? '?intro=0' : '?efectos=0&intro=0'}` });
 await dormir(10000);
@@ -87,7 +87,7 @@ const VK = (code) => (/^Key[A-Z]$/.test(code) ? code.charCodeAt(3) : /^Digit\d$/
 const tecla = async (k, code) => {
   for (const t of ['keyDown', 'keyUp']) await enviar('Input.dispatchKeyEvent', { type: t, key: k, code, windowsVirtualKeyCode: VK(code), text: t === 'keyDown' && k.length === 1 ? k : undefined });
 };
-const TECLAS = [['p', 'KeyP'], ['Escape', 'Escape'], ['Escape', 'Escape'], ['i', 'KeyI'], ['r', 'KeyR'], ['m', 'KeyM'], ['n', 'KeyN'], ['e', 'KeyE'], ['s', 'KeyS'], ['8', 'Digit8'], ['1', 'Digit1'], ['2', 'Digit2'], [' ', 'Space'], [' ', 'Space'], ['Tab', 'Tab'], ['q', 'KeyQ'], ['w', 'KeyW'], ['v', 'KeyV'], ['Escape', 'Escape'], ['h', 'KeyH'], ['c', 'KeyC'], ['t', 'KeyT'], ['Enter', 'Enter'], ['Backspace', 'Backspace'], ['F1', 'F1'], ['?', 'Slash'], ['f', 'KeyF']];
+const TECLAS = [['p', 'KeyP'], ['Escape', 'Escape'], ['Escape', 'Escape'], ['i', 'KeyI'], ['r', 'KeyR'], ['b', 'KeyB'], ['o', 'KeyO'], ['m', 'KeyM'], ['n', 'KeyN'], ['e', 'KeyE'], ['s', 'KeyS'], ['8', 'Digit8'], ['1', 'Digit1'], ['2', 'Digit2'], [' ', 'Space'], [' ', 'Space'], ['Tab', 'Tab'], ['q', 'KeyQ'], ['w', 'KeyW'], ['v', 'KeyV'], ['a', 'KeyA'], ['d', 'KeyD'], ['g', 'KeyG'], ['z', 'KeyZ'], ['x', 'KeyX'], ['l', 'KeyL'], ['Escape', 'Escape'], ['h', 'KeyH'], ['c', 'KeyC'], ['t', 'KeyT'], ['Enter', 'Enter'], ['Backspace', 'Backspace'], ['F1', 'F1'], ['?', 'Slash'], ['f', 'KeyF']];
 const SIN_PAUSA = process.env.AZAR_SIN_PAUSA === '1';
 let semilla = 12345;
 const azar = () => ((semilla = (semilla * 1664525 + 1013904223) % 4294967296) / 4294967296);
@@ -113,7 +113,20 @@ if (modo === 'tutorial') {
   await clic(480, 220); await dormir(800); // el primer paso: abrir el HUD de la CNC 1
   const pasos = [];
   for (const [m, e, o, espera] of [['BRAZO', 'mover', { objetivo: 'CNC1' }, 3], ['BRAZO', 'abrir_mandril', {}, 0], ['CNC1', 'cargar', {}, 0], ['BRAZO', 'cerrar_mandril', {}, 5], ['CNC1', 'iniciar_fresado', {}, 11],
-    ['BRAZO', 'mover', { objetivo: 'CNC1' }, 3], ['BRAZO', 'abrir_mandril', {}, 0], ['CNC1', 'descargar', {}, 0], ['AGV1', 'reservar', {}, 11], ['AGV1', 'reservar', {}, 0], ['AGV2', 'reservar', {}, 0]]) {
+    ['BRAZO', 'mover', { objetivo: 'CNC1' }, 3], ['BRAZO', 'abrir_mandril', {}, 0], ['CNC1', 'descargar', {}, 0], ['FASE2', '', {}, 0], ['AGV1', 'reservar', {}, 11], ['AGV1', 'reservar', {}, 0], ['AGV2', 'reservar', {}, 0]]) {
+    if (m === 'FASE2') {
+      // Pasos de la Fase 2 con teclas reales (sección 19.14): V cambia la herramienta que vibra (CNC 2, brazo en reposo), M abre y
+      // cierra el panel de Markov y el botón «CSV» del menú del log (E) exporta.
+      for (let i = 0; i < 30 && (await paso()) !== 'preventivo'; i++) await dormir(500);
+      for (let i = 0; i < 6 && (await paso()) === 'preventivo'; i++) { await tecla('v', 'KeyV'); await dormir(900); }
+      for (let i = 0; i < 6 && (await paso()) === 'markov'; i++) { await tecla('m', 'KeyM'); await dormir(900); }
+      if (await ev(`${P}.scene.get('PanelMarkov').abierto`)) { await tecla('m', 'KeyM'); await dormir(500); }
+      for (let i = 0; i < 6 && (await paso()) === 'exportar'; i++) { await ev(`(()=>{const H=${P}.scene.get('HUDGeneral');if(!H.menuExportarAbierto)H.alternarMenuExportar();H.botonesExportar.csv.emit('pointerup');return 1})()`); await dormir(900); }
+      if (await ev(`${P}.scene.get('HUDGeneral').menuExportarAbierto`)) await ev(`${P}.scene.get('HUDGeneral').alternarMenuExportar()`);
+      pasos.push(`FASE2:${await paso()}`);
+      console.log('  fase 2 con teclas V y M →', await paso());
+      continue;
+    }
     const r = await sol(m, e, o);
     pasos.push(`${m}.${e}:${JSON.parse(r).ok}`);
     console.log('  paso', m, e, r.slice(0, 80), 't =', await ev(`${P}.reloj.ahora`));
@@ -215,7 +228,7 @@ if (modo === 'galeria') {
     await ev("window.juego.scene.getScene('HUDMaquina').cerrar()"); await dormir(300);
   }
   await tecla('i', 'KeyI'); await dormir(1500); await foto('inspector'); await tecla('i', 'KeyI'); await dormir(500);
-  await tecla('r', 'KeyR'); await dormir(1500); await foto('vista_red'); await tecla('r', 'KeyR'); await dormir(500);
+  await tecla('b', 'KeyB'); await dormir(1500); await foto('vista_red'); await tecla('b', 'KeyB'); await dormir(500);
   await ev(`${P}.celda.solicitar('AGV1','reservar')`); await dormir(500); await foto('radar_amarillo_alerta');
   await ev(`${P}.celda.solicitar('AGV2','reservar')`); await dormir(1800); await foto('game_over');
   await clic(341, 390); await dormir(1200);
@@ -237,7 +250,7 @@ while (modo !== 'flujos' && modo !== 'galeria' && Date.now() - t0 < Number(segun
   if (r < 0.62) { const x = azar() * 960, y = azar() * 540; historia.push(`clic(${Math.round(x)},${Math.round(y)})`); await clic(x, y); }
   else if (r < 0.9) {
     let [k, c] = TECLAS[Math.floor(azar() * TECLAS.length)];
-    if (SIN_PAUSA && k === 'p') [k, c] = ['i', 'KeyI'];
+    if (SIN_PAUSA && (k === 'p' || k === ' ')) [k, c] = ['i', 'KeyI']; // Espacio también pausa (sección 19.14)
     ultimaAccion += ` tecla ${k}`;
     historia.push(`tecla ${k}`);
     await tecla(k, c);

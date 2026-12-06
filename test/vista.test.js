@@ -85,7 +85,7 @@ test('alertas: frase simple en Modo juego y razón formal en Modo análisis (mis
   assert.equal(sup.juego, 'Fresar bloqueado: cierra la pinza (está abierta dentro de la CNC 1).');
   assert.equal(sup.analisis, 'Bloqueado: ¬(CNC = Fresando ∧ Brazo = Mandril_Abierto)');
   const vib = textoAlerta({ tipo: 'markov', maquina: 'CNC2', desde: 'Desgaste_Medio', hacia: 'Alerta_Vibracion' }, celda);
-  assert.equal(vib.juego, 'La herramienta de la CNC 2 vibra: cámbiala con U.');
+  assert.equal(vib.juego, 'La herramienta de la CNC 2 vibra: cámbiala con V.');
   assert.match(vib.analisis, /Desgaste_Medio → Alerta_Vibracion/);
   assert.equal(textoAlerta({ tipo: 'markov', maquina: 'CNC1', desde: 'Alerta_Vibracion', hacia: 'Alerta_Vibracion' }, celda), null);
   const radar = textoAlerta({ tipo: 'radar', nivel: 'amarillo', anterior: 'verde' }, celda);
@@ -124,7 +124,7 @@ test('tooltips de la barra en Modo juego: sin δ, eventos ni marcados; en Modo a
   ejecutar(celda, 'ir1');
   reloj.avanzar(2);
   ejecutar(celda, 'abrir');
-  assert.equal(textoTooltipJuego(describir(celda, 'meter')), 'Meter bloque (C).');
+  assert.equal(textoTooltipJuego(describir(celda, 'meter')), 'Meter bloque (D).');
   ejecutar(celda, 'meter');
   revisar(); // bloque dentro y pinza abierta: «Fresar» está en rojo (supervisor)
   assert.equal(textoTooltipJuego(describir(celda, 'fresar1')), 'No puedes fresar: la pinza está abierta dentro de la CNC 1.');
