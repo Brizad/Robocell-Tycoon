@@ -697,3 +697,74 @@ no definía: el Inspector cupo en una sola pestaña «Matrices» (no hizo falta 
 (reintentar la actualiza); «Borrar puntajes» conserva los logros; el guardado viejo (sin jugadores) pasa al jugador «Jugador»; con táctil, soltar
 después de ver el tooltip no pulsa el botón. Arreglo aparte: `test/modelos.test.js` fallaba en Windows por los saltos de línea CRLF de Git (los
 JSON no se tocaron).
+
+
+# Fase 2 (Laboratorio 2): Cadenas de Markov y minería de procesos
+
+**Agente usado: Claude Code (no Antigravity).** La guía del Laboratorio 2 está escrita para Antigravity, pero el equipo siguió
+trabajando con Claude Code, como en la Fase 1. Las habilidades usan el mismo formato (`.agents/skills/<nombre>/SKILL.md`, que la guía
+dice que también leen Claude Code, Codex, Cursor y Kiro). Los prompts de la guía se adaptaron a ese agente; el texto de cada uno se
+copia tal como se envió. Trabajo en la rama `fase2`.
+
+| N.º | Resultado | Qué pasó |
+|---|---|---|
+| 33 | Funcionó (con preguntas al equipo) | Secciones 5.2 a 5.6 de la guía: Python, habilidades, modelo, log, GDD, arte, entorno y base de la Fase 2 |
+
+## Prompt 33 · Funcionó (con preguntas al equipo)
+
+*Fase 2, secciones 5.2 a 5.6: validación en Python, habilidades 4 y 5, `markov.md`, `log.md`, GDD 19, arte, entorno y base.*
+
+Fecha: 2026-12-05
+
+```text
+Empezamos la FASE 2 de RoboCell Tycoon (Laboratorio 2: Cadenas de Markov y
+Minería de Procesos). Lee COMPLETOS estos 4 PDF del docente antes de hacer nada:
+C:\Users\braya\OneDrive\9. NOVENO SEMESTRE\MODELADO DISCRETO\CORTE 3\GUIAS MEJORA DEL JUEGO LAB 2\
+ - Guia_Laboratorio2_SED_Phaser_Markov_ProcessMining.pdf (la guía; nuestra
+   ficha es la D.2, página 36)
+ - Lab2_Mineria_Procesos_Detalle_y_Revision.pdf (sección 3.2 y hallazgo H2)
+ - Lab2_Mineria_Procesos_Notas_Estudiantes.pdf
+ - Lab2_Mineria_Procesos_Proyectos.pdf
+Usamos Claude Code en lugar de Antigravity (anótalo en PROMPTS.md).
+
+REGLA DE ORO: la Fase 1 debe quedar intacta (autómatas, red de Petri, supervisor,
+controles paso a paso, puntaje, tutorial). npm test debe seguir pasando.
+
+En este prompt haz SOLO las secciones 5.2 a 5.6 de la guía (nada de mecánicas aún):
+
+1. Rama: crea la rama fase2 desde main.
+2. Sección 5.2 (Python): crea analisis/ con .venv, requirements.txt (numpy,
+   pm4py, pandas, matplotlib, scipy) y markov_validacion.py que, con la P de la
+   ficha D.2, verifique filas que suman 1, Chapman-Kolmogorov, clases y periodo,
+   π, tiempos de retorno, la versión con Ruptura absorbente (t = 14,5;
+   P(Ruptura en 10) = 0,3648 y en 20 = 0,8052) y guarde resultados_python.json y
+   las figuras en analisis/salidas/. Los números deben coincidir con la ficha.
+3. Diseño del log (5.2): caso = pieza (PZA-0001), actividades y modelo normativo
+   de la ficha D.2, recursos CNC_1, CNC_2, Brazo, AGV_1, AGV_2, Inspector.
+   OJO: en nuestro juego el AGV trae metal y no está ligado a una pieza, y no
+   existen Inspeccionar ni Despachar. Propón cómo mapear cada actividad del log a
+   lo que pasa en el juego SIN cambiar la red de Petri ni los autómatas, y
+   pregúntame antes de decidir lo que no esté claro.
+4. Sección 5.3: crea las 2 skills nuevas (ingeniero estocástico y analista de
+   procesos) en .agents/skills/, actualiza docs/GDD.md y crea
+   docs/modelo/markov.md y docs/log.md.
+5. Sección 5.4: hoja de arte de la Fase 2 en docs/arte.md (estados de la
+   herramienta con color e ícono, panel de Markov).
+6. Sección 5.6 (prompt base): estructura vacía de src/sed/markov.js,
+   src/telemetria/, escena PanelMarkov, contador k en el HUD, velocidad x8.
+   CHOQUE DE TECLAS: la guía exige M = panel de Markov y E = exportar log. Mueve
+   nuestro "silenciar" de M a N y "cerrar pinza" de E a S, y actualiza barra,
+   tutorial, ayuda y GDD.
+7. Hallazgo H2 (batería del AGV): NO la implementes; anótala como pendiente de
+   decisión del docente en docs/decisiones_por_confirmar.md.
+
+Al terminar: npm test, un commit por sección como dice la guía, push de la rama
+fase2, y un resumen corto en español de lo que hiciste y lo que me preguntas.
+```
+
+Resultado: rama `fase2` con un commit por sección (5.2, 5.3, 5.4, 5.5 y 5.6). `analisis/markov_validacion.py` reproduce todos los
+valores de la ficha D.2 (π, retorno 15,5, t = 14,5, 0,3648 y 0,8052) y falla si alguno no coincide. Habilidades
+`ingeniero-estocastico` y `analista-procesos` con el texto exacto de la guía. `docs/modelo/markov.md`, `docs/log.md` (propuesta de
+mapeo con preguntas abiertas), GDD sección 19, `docs/arte.md` sección 13 y `docs/decisiones_por_confirmar.md` («Fase 2», con el
+hallazgo H2 pendiente del docente). Decisiones que el pedido no definía y que quedaron como preguntas: F2-1 a F2-9 de
+`docs/decisiones_por_confirmar.md`.

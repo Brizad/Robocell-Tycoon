@@ -65,3 +65,27 @@ Medición adicional del turno 3 con 6 piezas (30 partidas): una decisión cada 1
   también la probabilidad de falla o la meta (no se hizo: la decisión del equipo fue solo la meta a 6).
 - Límite de la medición: el piloto trabaja con una acción a la vez y repara con una palabra fija; un jugador humano puede paralelizar mejor
   las dos CNC, de modo que los números del piloto son una cota pesimista para el humano.
+
+## Fase 2 (Laboratorio 2): pendientes de decisión
+
+Nada de esta lista está programado. Cada fila dice quién decide y qué se hizo mientras tanto.
+
+### Pendiente del docente
+
+| N.º | Tema | Detalle | Qué se hizo mientras tanto |
+|---|---|---|---|
+| F2-H2 | **Hallazgo H2: batería del AGV** | El documento de revisión del docente (`Lab2_Mineria_Procesos_Detalle_y_Revision.pdf`, sección 4.3, hallazgo H2) señala que la tabla 5.1 de la guía describe la evaluación U4 de RoboCell como «Desgaste de herramienta CNC (…) y batería de AGV», pero la ficha D.2 solo define la cadena de desgaste: no hay estados, matriz ni valores de referencia para la batería. Opciones del documento: agregar la cadena de batería a D.2 con su P y su clasificación, o quitar «y batería de AGV» de la tabla 5.1. **La decisión corresponde al docente.** | **No se implementa.** Solo existe la cadena `Herramienta_CNC` (`docs/modelo/markov.md`). Si el docente agrega la cadena, se formula y valida primero en `analisis/markov_validacion.py` (sección 5.2) y después se programa |
+
+### Pendiente del equipo
+
+| N.º | Pregunta | Opciones (la primera es la propuesta) | Dónde |
+|---|---|---|---|
+| F2-1 | ¿Cómo aparece el AGV en el log si no transporta piezas? | A: segundo log de entregas `ENT-0001` (Llegar_entrega → Transportar_AGV → Descargar_AGV). B: ligar cada entrega con el bloque siguiente (relación inventada). C: AGV fuera del log | `docs/log.md` 8.1 |
+| F2-2 | Inspeccionar y Despachar no existen en el juego | A: el caso termina en Descargar_CNC (normativo de 4 actividades). B: agregar una estación de inspección (cambia modelo y GDD) | `docs/log.md` 8.2 |
+| F2-3 | ¿Qué pasa con la pieza tras una Ruptura? | A: el caso termina en Desechar_pieza (`c i x r`, como el modelo). B: la misma pieza se recarga y aparece Fresar repetido | `docs/log.md` 8.3 |
+| F2-4 | ¿Cuándo avanza k? | A: cada 10 s de simulación (la herramienta se desgasta aunque la CNC no fresa; la Ruptura queda pendiente). B: solo por cada 10 s de fresado de esa CNC | `docs/modelo/markov.md` §10 |
+| F2-5 | ¿La cadena reemplaza la probabilidad de falla por turno (10, 15, 20 %)? | Sí en los turnos (hay que recalibrar el balance de 18.20) o solo en un modo Fase 2 | `docs/modelo/markov.md` §10, GDD 19.3 |
+| F2-6 | Tecla L: la guía la pide para la lista del log y hoy es pantalla completa | Propuesta: pantalla completa a K | GDD 19.5 |
+| F2-7 | Reloj del paso k: la guía pide un `Phaser.Time.TimerEvent` en la escena Planta | Se usa el reloj de simulación del núcleo (`src/sed/estocastico.js`): no depende de los fps, respeta la pausa, las velocidades y el reintento, y funciona sin dibujar (lo necesita la simulación acelerada de 5.7.6). Confirmar si el docente acepta esta forma | GDD 19.6, `src/sed/estocastico.js` |
+| F2-8 | Valores que la ficha no fija | Umbral del aviso amarillo 0,50; puntajes +30 y −10; logros L7 a L10 | GDD 19.4, 19.9 y 19.10 |
+| F2-9 | Colores de los estados de la herramienta | Verde, amarillo, naranja y magenta (Ruptura), con ícono siempre; el amarillo de la Fase 1 no pasa la banda de luminosidad del validador de colores | `docs/arte.md` 13 |
