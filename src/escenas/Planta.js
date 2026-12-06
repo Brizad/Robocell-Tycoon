@@ -7,6 +7,7 @@ import { oscurecer, aclarar, puntoEnPoligono } from '../iso/formas.js';
 import { GestorEntrada, ACCIONES } from '../entrada/gestorEntrada.js';
 import { MODELOS, MARKOV } from '../modelos.js';
 import { Herramientas } from '../sed/herramientas.js';
+import { Registrador } from '../telemetria/registrador.js';
 import { ESTADOS_TUTORIAL } from '../sed/tutorial.js';
 import { Celda } from '../sed/celda.js';
 import { Piloto } from '../sed/piloto.js';
@@ -194,6 +195,10 @@ export class Planta extends Phaser.Scene {
       turno: this.partida.parametros, // meta, probabilidad de falla y pedidos del turno
       puntajeInicial: this.partida.puntaje,
     });
+    // Fase 2 (guía 5.7.5): el Event Log sigue toda la partida (turnos, reintentos y repeticiones); el tutorial lleva el suyo.
+    this.partida.registrador ??= new Registrador({ semilla: SEMILLA });
+    this.registrador = this.partida.registrador;
+    this.registrador.vigilar(this.celda, { turno: this.partida.tutorial ? 0 : this.partida.turno + 1 });
     // Logros del GDD: se vigilan con los eventos de la Celda y avisan con un tween en el HUD.
     this.logrosDelTurno = [];
     this.logros = new Logros(this.partida.logros, this.partida.turno, (logro) => {
@@ -424,6 +429,7 @@ export class Planta extends Phaser.Scene {
       if (ayuda.scene.isActive()) return ayuda.cerrar();
       if (menu.scene.isActive()) return menu.cerrar();
       if (this.scene.get('PanelMarkov').abierto) return this.scene.get('PanelMarkov').cerrar();
+      if (this.scene.get('HUDGeneral')?.listaLogAbierta) return this.scene.get('HUDGeneral').alternarListaLog();
       if (inspector().cerrarFicha?.()) return; // Esc con la ficha de un logro abierta: cierra solo la ficha
       hud().cerrar?.();
       inspector().cerrar?.();

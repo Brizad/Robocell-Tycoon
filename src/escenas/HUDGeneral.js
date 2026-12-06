@@ -22,7 +22,7 @@ import { dibujarHerramienta, colorHerramienta } from '../arte/herramienta.js';
 import { aspectoDe } from '../arte/estados.js';
 import { resaltable, fijarBorde } from './resaltar.js';
 import { alMantener } from './mantener.js';
-import { ZONAS, BOTONES, BOTON_TACTIL, BOTON_DE_VERBO } from '../disposicion.js';
+import { ZONAS, BOTONES, BOTON_TACTIL, BOTON_DE_VERBO, LISTA_LOG } from '../disposicion.js';
 
 const NIVELES = { verde: COLORES.operacion, amarillo: COLORES.espera, rojo: COLORES.fallo };
 const ESTILO = (extra = {}) => ({ fontFamily: 'Arial', fontSize: '11px', color: TEXTO_HEX.texto, ...extra });
@@ -52,6 +52,7 @@ export class HUDGeneral extends Phaser.Scene {
     this._panelFichas();
     this._botonesTactiles();
     this._barraControl();
+    this._contadorLog();
     this._tooltip();
     this._avisoLogro();
     this._tarjetaInicio();
@@ -90,6 +91,74 @@ export class HUDGeneral extends Phaser.Scene {
       g.strokeRect(z.x, z.y, z.ancho, z.alto);
       this._zona(z);
     }
+  }
+
+  // ---- Event Log (guía 5.7.5): contador bajo el radar y lista de los últimos 10 eventos (tecla L) ----
+
+  _contadorLog() {
+    const z = ZONAS.contadorLog;
+    this.contLog = this.add.container(0, 0).setDepth(5);
+    const fondo = this.add.graphics();
+    fondo.fillStyle(COLORES.panel, 0.85).fillRect(z.x, z.y, z.ancho, z.alto);
+    fondo.lineStyle(1, COLORES.banda, 1).strokeRect(z.x, z.y, z.ancho, z.alto);
+    this.txtLog = this.add.text(z.x + z.ancho / 2, z.y + z.alto / 2, '', ESTILO({ fontSize: '10px' })).setOrigin(0.5);
+    const zona = this.add.zone(z.x, z.y, z.ancho, z.alto).setOrigin(0).setInteractive({ useHandCursor: true });
+    zona.on('pointerover', () => { this._sobre = { texto: 'Event Log: casos abiertos / cerrados (terminados o desechados) y eventos registrados. Clic o L: últimos 10 eventos; E: exportar' }; });
+    zona.on('pointerout', () => { this._sobre = null; });
+    zona.on('pointerup', () => this.alternarListaLog());
+    this.contLog.add([fondo, this.txtLog, zona]);
+    this._rectLog = { ...z };
+    this._zona(this._rectLog);
+    // Lista (oculta hasta pulsar L).
+    const L = LISTA_LOG;
+    this.listaLog = this.add.container(0, 0).setDepth(60).setVisible(false);
+    const g = this.add.graphics();
+    g.fillStyle(COLORES.panel, 0.95).fillRect(L.x, L.y, L.ancho, L.alto);
+    g.lineStyle(1, COLORES.mantenimiento, 1).strokeRect(L.x, L.y, L.ancho, L.alto);
+    this.txtListaTitulo = this.add.text(L.x + 8, L.y + 5, 'Últimos 10 eventos del log', ESTILO({ fontStyle: 'bold' }));
+    const cerrar = this.add.text(L.x + L.ancho - 8, L.y + 6, 'L o Esc: cerrar', ESTILO({ fontSize: '9px', color: '#8b949e' })).setOrigin(1, 0);
+    this.txtLista = this.add.text(L.x + 8, L.y + 24, '', { fontFamily: 'Consolas, monospace', fontSize: '10px', color: TEXTO_HEX.texto, lineSpacing: 4 });
+    this.listaLog.add([g, this.txtListaTitulo, cerrar, this.txtLista]);
+    this._firmaLista = '';
+  }
+
+  get listaLogAbierta() {
+    return this.listaLog?.visible ?? false;
+  }
+
+  /** Tecla L, clic en el contador o Esc: abre o cierra la lista de los últimos eventos. */
+  alternarListaLog() {
+    const ver = !this.listaLog.visible;
+    this.listaLog.setVisible(ver);
+    if (ver) {
+      this._zonaLista = { ...LISTA_LOG };
+      this._zona(this._zonaLista);
+      this._firmaLista = '';
+    } else {
+      this.rects = this.rects.filter((r) => r !== this._zonaLista);
+    }
+    this.planta.sonidos?.clic?.();
+  }
+
+  _dibujarLog() {
+    const reg = this.planta.registrador;
+    if (!reg) return;
+    const r = reg.resumen;
+    this.txtLog.setText(`Casos ${r.abiertos} abiertos / ${r.cerrados} cerrados · Eventos ${r.eventos}`);
+    // Si las tarjetas de pedidos se corren a la derecha (panel de máquina a la izquierda), el contador baja.
+    const dy = this.contTarjetas?.x > 0 ? 38 : 0;
+    this.contLog.y = dy;
+    this._rectLog.y = ZONAS.contadorLog.y + dy;
+    if (!this.listaLog.visible) return;
+    this.listaLog.y = dy;
+    if (this._zonaLista) this._zonaLista.y = LISTA_LOG.y + dy;
+    const firma = `${r.eventos}|${dy}`;
+    if (firma === this._firmaLista) return;
+    this._firmaLista = firma;
+    const filas = reg.ultimos(10);
+    const hora = (iso) => iso.slice(11, 19);
+    this.txtLista.setText(filas.length === 0 ? 'Todavía no hay eventos: carga una CNC.' : filas.map((e) =>
+      `${e.caso} ${e.actividad.padEnd(15)} ${e.recurso.padEnd(9)} ${e.markov.slice(0, 8).padEnd(8)} ${hora(e.inicio)}→${hora(e.finMarca)}`).join('\n'));
   }
 
   // ---- Arriba izquierda: reloj, turno y velocidad ----
@@ -744,6 +813,7 @@ export class HUDGeneral extends Phaser.Scene {
     this._dibujarControles();
     this._dibujarDespacho();
     this._dibujarRadar();
+    this._dibujarLog();
 
     // Explicación solo mientras el puntero está sobre algo (o unos segundos tras un rechazo).
     let sobre = this._sobre && (!this._sobre.hasta || this._sobre.hasta > this.time.now) ? this._sobre.texto : '';

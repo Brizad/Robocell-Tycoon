@@ -20,6 +20,7 @@ export class Partida {
     this.logros = logrosPersistentes();
     this.rngInicio = null; // estado del generador al empezar el turno (para reintentar con la misma semilla)
     this.historial = []; // resumen de cada turno jugado
+    this.registrador = null; // Fase 2 (guía 5.7.5): Event Log de toda la partida (src/telemetria/registrador.js), lo crea Planta
   }
 
   /** Parámetros del turno actual. */

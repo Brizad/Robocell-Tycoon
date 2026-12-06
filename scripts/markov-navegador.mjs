@@ -137,5 +137,26 @@ if (secciones === 'all' || secciones.includes('574')) {
   await foto('574_compra');
 }
 
+if (secciones === 'all' || secciones.includes('575')) {
+  await correr(120);
+  await ev(`(()=>{${J}('Planta').reloj.pausar();${J}('PanelMarkov').abierto&&${J}('PanelMarkov').cerrar();return 1})()`); await cuadros(3);
+  await tecla('l', 'KeyL'); await cuadros(4);
+  const vis = await ev(`${J}('HUDGeneral').listaLogAbierta`);
+  const lista = await ev(`${J}('HUDGeneral').txtLista.text`);
+  const cont = await ev(`${J}('HUDGeneral').txtLog.text`);
+  const r = JSON.parse(await ev(`JSON.stringify(${J}('Planta').registrador.resumen)`));
+  ok('5.7.5: L abre la lista con los últimos 10 eventos', vis && lista.split('\n').length === 10, lista.split('\n')[9]);
+  ok('5.7.5: el contador del HUD coincide con el registrador', cont === `Casos ${r.abiertos} abiertos / ${r.cerrados} cerrados · Eventos ${r.eventos}`, cont);
+  await foto('575_lista_log');
+  // Coherencia con el núcleo: piezas descargadas en el turno = casos terminados; fallas = Fresar con Ruptura.
+  const chk = JSON.parse(await ev(`(()=>{const P=${J}('Planta');const R=P.registrador;const ev=R.eventosCrudos();
+    return JSON.stringify({piezas:P.celda.estadisticas.piezas,terminadas:R.casos.filter(c=>c.resultado==='terminada').length,
+      fallas:P.celda.estadisticas.fallas??null,fresarRuptura:ev.filter(e=>e.actividad==='Fresar'&&e.markov==='Ruptura').length,
+      orden:ev.every((e,i)=>i===0||e.ini>=ev[i-1].ini), finTrasInicio:ev.every(e=>e.fin>=e.ini)})})()`));
+  ok('5.7.5: casos terminados = piezas descargadas y tiempos ordenados', chk.terminadas === chk.piezas && chk.orden && chk.finTrasInicio, JSON.stringify(chk));
+  await tecla('l', 'KeyL');
+  ok('5.7.5: L otra vez cierra la lista', !(await ev(`${J}('HUDGeneral').listaLogAbierta`)));
+}
+
 console.log('errores de página:', errs.length); errs.slice(0, 5).forEach((e) => console.log('  ', e));
 edge.kill(); process.exit(filas.some((f) => f.startsWith('FALLA')) || errs.length ? 1 : 0);
