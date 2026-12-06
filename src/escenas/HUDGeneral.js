@@ -143,6 +143,16 @@ export class HUDGeneral extends Phaser.Scene {
       hijos.push(r, t);
       this.botonesExportar[formato] = r;
     });
+    // Últimos eventos (lo mismo que la tecla L): cierra el menú y abre la lista.
+    const rl = this.add.rectangle(M.x + 8, M.y + 114, M.ancho - 16, 38, COLORES.banda).setOrigin(0).setInteractive({ useHandCursor: true });
+    resaltable(rl, [2, COLORES.texto, 0.5]);
+    const tl = this.add.text(M.x + M.ancho / 2, M.y + 133, 'Ver últimos 10 eventos (L)', ESTILO({ fontSize: '12px' })).setOrigin(0.5);
+    rl.on('pointerup', () => {
+      this.alternarMenuExportar();
+      if (!this.listaLogAbierta) this.alternarListaLog();
+    });
+    hijos.push(rl, tl);
+    this.botonesExportar.lista = rl;
     this.menuExportar.add(hijos);
     this._dibujarMarcaCerrados();
   }

@@ -163,8 +163,10 @@ Figura: `analisis/salidas/estacionario_vs_simulacion.png`.
 ## 8. Vínculo con la Fase 1 y decisión del jugador
 
 - **Ruptura → `falla_husillo` (uc)** en el autómata de la CNC dueña de la herramienta. El evento pasa por δ: solo existe en
-  Fresando (Fresando → Falla). Si la cadena entra en Ruptura cuando la CNC no está fresando, el evento queda **pendiente** para el
-  siguiente paso (guía 5.7.2, punto 4). La reparación sigue siendo la consola H C T C R (DFA de la Fase 1) y el evento `r`.
+  Fresando (Fresando → Falla). Como la cadena solo avanza mientras la CNC fresa (decisión F2-4), el paso se **sortea al iniciar** el
+  fresado y se **aplica al terminar** (`fin_fresado`) o al romperse (`falla_husillo`, en un instante del ciclo): la Ruptura nunca
+  cae con la CNC parada. La reparación sigue siendo la consola H C T C R (DFA de la Fase 1) y el evento `r`, que cambia la
+  herramienta (vuelve a Nueva) y consume una ficha de Repuestos.
 - La cadena **no** cambia estados del autómata por fuera de δ ni toca la red de Petri (la red de la Fase 1 modela los AGV, la mesa
   y el robot; la herramienta no tiene lugar en ella).
 - **Decisión del jugador (controlable):** cambio preventivo en Alerta_Vibracion. La herramienta pasa a Nueva en el paso siguiente y
@@ -207,17 +209,43 @@ Figura: `analisis/salidas/estacionario_vs_simulacion.png`.
 
 La tabla del Event Log (Case_ID, actividades, recursos, Markov_State y modelo normativo) está en `docs/log.md`.
 
-## 10. Pendiente de decidir antes de programar la cadena (5.7.2)
+## 10. Decisiones tomadas al programar la cadena
 
-Estas preguntas no las resuelve la ficha y quedan en `docs/decisiones_por_confirmar.md` (Fase 2). No se programan hasta que el
-equipo responda:
+Las preguntas que la ficha no resolvía se decidieron así (detalle en `docs/decisiones_por_confirmar.md`, Fase 2):
 
-1. **¿Cuándo avanza k?** La guía dice «1 paso = 1 ciclo de fresado de 10 s» y a la vez pide un reloj que avanza cada `PASO_K_MS`
-   pase lo que pase. Opción A: k avanza cada 10 s de simulación y la herramienta se desgasta aunque la CNC no fresa (la Ruptura
-   queda pendiente hasta el próximo fresado). Opción B: la cadena de cada CNC solo avanza cuando esa CNC completa 10 s de
-   fresado (se desgasta solo al trabajar). La base de 5.6 cuenta k cada 10 s de simulación (opción A) y no avanza ninguna cadena.
-2. **Fallas de la Fase 1.** Hoy cada fresado falla con 10 %, 15 % o 20 % según el turno, entre 2 y 8 s después de `i`. En la
-   Fase 2 la falla la decide la cadena (Ruptura). ¿La cadena reemplaza esa probabilidad en los turnos (cambia el balance del
-   GDD 18.20) o solo en un modo «Fase 2»?
-3. **Un Math.random() fuera del juego:** `src/escenas/Planta.js` lo usa para el identificador interno de «Mejores puntajes»
-   (no afecta a la partida). Se reemplaza en 5.7.1 como pide la guía.
+1. **¿Cuándo avanza k? (F2-4)** Opción B: la cadena de cada CNC avanza **1 paso por fresado** (1 paso = 1 ciclo de 10 s). El
+   contador k del HUD cuenta pasos de 10 s de fresado; la herramienta no se desgasta con la CNC parada.
+2. **Fallas de la Fase 1 (F2-5 y F2-A11).** La cadena **reemplaza** la probabilidad de falla por turno: el juego usa
+   `TURNOS_FASE2` (igual que `TURNOS`, con `probFalla` 0 y meta 9 en el turno 3). `TURNOS` no cambia, así que las pruebas de la
+   Fase 1 siguen pasando.
+3. **Math.random().** Ya no hay ninguno en `src/`: el identificador de «Mejores puntajes» también sale del generador con semilla.
+4. **Cambio preventivo (ficha D.2).** Solo en Alerta_Vibracion y con la CNC sin fresar: el paso siguiente es Nueva **sin
+   sortear** (paso forzado: cuenta en k pero no en los conteos n_ij de la prueba chi-cuadrado) y no se pierde la pieza.
+   +30 puntos y una ficha de Repuestos. El −10 de F2-8 (cambio innecesario) queda en `PUNTOS_FASE2`, pero no se alcanza: el
+   botón solo se habilita en Alerta_Vibracion. Aviso amarillo del HUD con P(Ruptura en 3 pasos) ≥ 0,50 (F2-8).
+
+## 11. Dimensionamiento de repuestos (guía 5.7.4)
+
+Con π_Ruptura = 0,0645 y 2 CNC que fresan unas 18 veces cada una por turno (36 pasos), se esperan **36 · 0,0645 = 2,32
+rupturas por turno**; la ocupación media es 2 · 0,0645 = 0,13 herramientas rotas por paso. La calculadora del panel («Largo
+plazo») recomienda **3 repuestos por turno** (techo de 2,32). La compra («Comprar −20») suma una ficha en el lugar Repuestos de
+`red_repuestos.json` (transición `tr_comprar`); la red de la Fase 1 (`red_agv.json`) no cambia. Sin repuesto, la reparación es de
+emergencia (−40). Se premia comprar lo justo: +25 si no hubo emergencias y sobra 1 repuesto o menos (F2-A21).
+
+## 12. Validación dentro del juego (guía 5.7 y 5.10 b)
+
+`node scripts/validar-fase2.mjs` corre el núcleo del juego (Celda, piloto y las 2 cadenas, semilla 2026) hasta 1000 y 10 000
+transiciones de herramienta y compara con π y con P (`docs/datos/validacion_fase2.json`):
+
+| Transiciones | Frecuencias (Nueva; Desgaste; Alerta; Ruptura) | Máx. \|f − π\| | χ² (gl = 4) | Valor p | Conclusión (α = 0,05) |
+|---|---|---|---|---|---|
+| 1000 | (0,3600; 0,3550; 0,2180; 0,0670) | 0,0701 | 6,264 | 0,180 | No se rechaza P |
+| 10 000 | (0,4357; 0,3113; 0,1861; 0,0669) | 0,0113 | 5,122 | 0,275 | No se rechaza P |
+| 1003 en el navegador (`markov-navegador.mjs`) | (0,4227; 0,3190; 0,1894; 0,0688) | 0,0074 | 7,284 | 0,122 | No se rechaza P |
+
+En la corrida de Node, con 1000 pasos solo Ruptura queda a 0,02 de π (en la del navegador, con otra secuencia de decisiones del
+piloto, quedan las cuatro): los pasos de una cadena están correlacionados (una herramienta pasa varios
+pasos seguidos en el mismo estado) y las 2 empiezan en Nueva, así que 1000 pasos son pocos para las frecuencias. La prueba que
+manda es la chi-cuadrado de las **transiciones**, que no rechaza P; con 10 000 pasos las cuatro frecuencias quedan a 0,02 de π.
+Además, ninguna transición observada tiene p_ij = 0. La cadena sola (`node scripts/markov-vs-python.mjs`) coincide con Python
+en π^(5), π^(10), π, 1/π, t, B, P(Ruptura en 10) y en 20 con error menor que 1e-6.

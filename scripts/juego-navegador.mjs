@@ -102,7 +102,9 @@ await ev(`${J}('HUDGeneral').controles.fresar1.rect.emit('pointerout')`);
 // Táctil: mantener 0,5 s muestra el tooltip y al soltar no dispara el evento.
 await ev(`${J}('HUDGeneral').controles.fresar1.rect.emit('pointerdown', {wasTouch:true})`);
 for (let i = 0; i < 40 && !(await ev(`${J}('HUDGeneral').controles.fresar1.tipLargo`)); i++) await sl(250);
-ok('táctil: mantener presionado 0,5 s muestra el tooltip', (await ev(`${J}('HUDGeneral').tip.text`)).startsWith('No puedes fresar'));
+await cuadros(3); // el tooltip se escribe en el update del cuadro siguiente
+{ const r = JSON.parse(await ev(`JSON.stringify({largo:${J}('HUDGeneral').controles.fresar1.tipLargo,texto:${J}('HUDGeneral').tip.text})`));
+  ok('táctil: mantener presionado 0,5 s muestra el tooltip', r.largo && r.texto.startsWith('No puedes fresar'), r.largo ? '' : 'no llegó a 0,5 s presionado'); }
 await ev(`${J}('HUDGeneral').controles.fresar1.rect.emit('pointerup', {wasTouch:true})`); await cuadros(2);
 ok('táctil: al soltar después de mantener no se pulsa (no resta otros 15)', (await ev(`${J}('Planta').celda.puntaje`)) === p0 - 30);
 await ev(`${J}('HUDGeneral').controles.fresar1.rect.emit('pointerout')`);
@@ -213,7 +215,7 @@ ok('al acabarse el tiempo salen los resultados con estrellas y la frase del jefe
 await sl(1800);
 await foto('17_resultados');
 // Punto 3: cada logro de los resultados es clicable y abre su ficha («Primera pieza» se ganó en la sección 5).
-await ev(`(()=>{const r=${J}('Resultados');r.children.list.find(o=>o.type==='Rectangle'&&o.input&&o.width===286).emit('pointerup');})()`); await cuadros(3);
+await ev(`(()=>{const r=${J}('Resultados');r.children.list.find(o=>o.type==='Rectangle'&&o.input&&o.width===278).emit('pointerup');})()`); await cuadros(3);
 const ficha = await ev(`JSON.stringify(${J}('Resultados')._ficha.caja.list.filter(o=>o.type==='Text').map(o=>o.text))`);
 ok('resultados: el logro abre su ficha (nombre, qué significa, cómo se gana y «Ganado el …» con fecha)', /Primera pieza/.test(ficha) && /Qué significa/.test(ficha) && /Cómo se gana/.test(ficha) && /Ganado el \d\d\/\d\d\/\d{4}/.test(ficha), ficha);
 await foto('17b_ficha_logro');

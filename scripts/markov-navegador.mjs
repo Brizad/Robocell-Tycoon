@@ -21,7 +21,8 @@ ws.onmessage = (e) => {
 };
 const send = (method, params = {}) => Promise.race([new Promise((r) => { pend[++n] = r; ws.send(JSON.stringify({ id: n, method, params })); }), sl(30000).then(() => ({}))]);
 const ev = async (x) => { const r = await send('Runtime.evaluate', { expression: x, returnByValue: true, awaitPromise: true }); if (r.exceptionDetails) console.log('  excepción:', x.slice(0, 90), r.exceptionDetails.exception?.description?.slice(0, 300)); return r.result?.value; };
-await send('Runtime.enable'); await send('Page.enable'); await send('Page.setDownloadBehavior', { behavior: 'deny' }); // las descargas no llegan a la carpeta del usuario await send('Emulation.setFocusEmulationEnabled', { enabled: true });
+await send('Runtime.enable'); await send('Page.enable'); await send('Emulation.setFocusEmulationEnabled', { enabled: true });
+await send('Page.setDownloadBehavior', { behavior: 'deny' }); // las descargas no llegan a la carpeta del usuario
 const cuadros = async (k = 3) => { const f0 = (await ev('window.juego ? window.juego.loop.frame : -1')) ?? -1; for (let i = 0; i < 100; i++) { await sl(100); if (((await ev('window.juego ? window.juego.loop.frame : -1')) ?? -1) >= f0 + k) return; } };
 const VK = { KeyM: 77, KeyE: 69, KeyL: 76, Escape: 27, KeyU: 85, KeyY: 89, KeyH: 72 };
 const tecla = async (key, code) => { for (const tp of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type: tp, key, code, windowsVirtualKeyCode: VK[code], text: tp === 'keyDown' && key.length === 1 ? key : undefined }); await cuadros(3); };
@@ -34,6 +35,8 @@ const PI = PY.pi;
 
 // Avanza la simulación `s` segundos (a saltos de 0,5 s) con el reloj del juego (equivale a dejarlo correr a x8 sin dibujar cada cuadro).
 const correr = async (s) => ev(`(()=>{const P=${J}('Planta');const c=P.celda;P.reloj.reanudar();for(let i=0;i<${Math.round(s * 2)}&&!c.deadlock&&!c.terminado;i++)P.reloj.avanzar(0.5);return P.celda.herramientas.pasos})()`);
+// Tras adelantar la simulación de golpe quedan muchas animaciones cortas a medias: se terminan (como si ese tiempo pasara en pantalla).
+const asentar = async () => ev(`(()=>{let n=0;for(const s of window.juego.scene.getScenes(true)){for(const t of s.tweens.getTweens()){if(t.loop!==-1&&t.repeat!==-1){t.complete();n++}}}return n})()`);
 // Sigue corriendo hasta que las herramientas sumen `pasos` (un turno largo con el piloto: meta y duración sin tope).
 const hastaPasos = async (pasos) => { for (let i = 0; i < 400; i++) { const k = await correr(60); if (k >= pasos) return k; } return -1; };
 
@@ -161,7 +164,8 @@ if (secciones === 'all' || secciones.includes('575')) {
   const cont = await ev(`${J}('HUDGeneral').txtLog.text`);
   const r = JSON.parse(await ev(`JSON.stringify(${J}('Planta').registrador.resumen)`));
   ok('5.7.5: L abre la lista con los últimos 10 eventos', vis && lista.split('\n').length === 10, lista.split('\n')[9]);
-  ok('5.7.5: el contador del HUD coincide con el registrador', cont === `Casos ${r.abiertos} abiertos / ${r.cerrados} cerrados · Eventos ${r.eventos}`, cont);
+  const tip = await ev(`${J}('HUDGeneral').textoContadorLog`);
+  ok('5.7.5: el contador del botón Log y su explicación coinciden con el registrador', cont === String(r.cerrados) && tip === `Casos: ${r.abiertos} / ${r.cerrados} · Eventos: ${r.eventos}`, `${cont} · ${tip}`);
   await foto('575_lista_log');
   // Coherencia con el núcleo: piezas descargadas en el turno = casos terminados; fallas = Fresar con Ruptura.
   const chk = JSON.parse(await ev(`(()=>{const P=${J}('Planta');const R=P.registrador;const ev=R.eventosCrudos();
@@ -214,6 +218,94 @@ if (secciones === 'all' || secciones.includes('58')) {
   await foto('58_panel_barras');
   await ev(`(()=>{const P=${J}('PanelMarkov');P.cerrar();return 1})()`); await cuadros(2);
   await foto('58_planta');
+}
+
+// Medición por cuadro: ms de update de cada escena (sys.sceneUpdate) y del dibujo (renderer.render), y fps reales del intervalo.
+const instalar = `(()=>{window.__perf={};
+  for(const s of window.juego.scene.scenes){const sys=s.sys;if(!sys.sceneUpdate||sys.sceneUpdate.__medido)continue;const u=sys.sceneUpdate;const k=s.scene.key;
+    sys.sceneUpdate=function(...a){const t=performance.now();const r=u.apply(this,a);const p=window.__perf[k]??={ms:0,n:0};p.ms+=performance.now()-t;p.n++;return r};sys.sceneUpdate.__medido=true}
+  const R=window.juego.renderer;if(!R.__medido){const r0=R.render.bind(R);R.render=function(...a){const t=performance.now();const x=r0(...a);const p=window.__perf.render??={ms:0,n:0};p.ms+=performance.now()-t;p.n++;return x};R.__medido=true}
+  return 1})()`;
+const leer = async (rotulo, ms = 3000) => {
+  await ev(instalar); // las escenas que se abrieron después (el panel) también se miden
+  await ev(`(()=>{window.__perf={};window.__f0=window.juego.loop.frame;window.__t0=performance.now();return 1})()`);
+  await sl(ms);
+  const r = JSON.parse(await ev(`JSON.stringify({fps:(window.juego.loop.frame-window.__f0)*1000/(performance.now()-window.__t0),perf:Object.fromEntries(Object.entries(window.__perf).map(([k,p])=>[k,+(p.ms/Math.max(1,p.n)).toFixed(2)])),obj:window.juego.scene.getScenes(true).map(s=>s.scene.key+':'+s.children.length).join(' '),tw:window.juego.scene.getScenes(true).map(s=>s.scene.key+':'+s.tweens.getTweens().length).join(' ')})`));
+  r.cpu = Object.values(r.perf).reduce((a, b) => a + b, 0);
+  console.log(`   ${rotulo}: ${r.fps.toFixed(1)} fps · ${r.cpu.toFixed(2)} ms de CPU por cuadro ${JSON.stringify(r.perf)}`);
+  return r;
+};
+
+if (secciones.includes('perf')) {
+  // Diagnóstico (no entra en «all»): tiempo de update de cada escena y del dibujo con un log grande.
+  const x1 = `(()=>{const P=${J}('Planta');P.reloj.velocidad=1;P.reloj.reanudar();return 1})()`;
+  await ev(x1); await leer('inicio, x1, sin panel');
+  for (const meta of [300, 600, 1000]) {
+    for (let i = 0; i < 200 && (await ev(`${J}('Planta').registrador.cerrados`)) < meta; i++) await correr(60);
+    console.log('   tweens terminados tras adelantar:', await asentar());
+    await ev(x1); await leer(`${meta} casos, x1, sin panel`);
+    await ev(`(()=>{${J}('Planta').abrirPanelMarkov('CNC1');return 1})()`); await cuadros(3); await ev(`${J}('PanelMarkov').elegirPestana(1)`);
+    await leer(`${meta} casos, x1, con panel`);
+    await ev(`(()=>{${J}('PanelMarkov').cerrar();return 1})()`); await cuadros(3);
+    await leer(`${meta} casos, x1, panel cerrado otra vez`);
+  }
+}
+
+if (secciones === 'all' || secciones.includes('510')) {
+  // Guía 5.10 c): la lista del HUD (tecla L) frente al CSV exportado. 5.10 e): fps sin y con panel en tres momentos.
+  const limpiar = `(()=>{const P=${J}('PanelMarkov');P.abierto&&P.cerrar();const H=${J}('HUDGeneral');H.menuExportarAbierto&&H.alternarMenuExportar();H.listaLogAbierta&&H.alternarListaLog();return 1})()`;
+  await ev(limpiar); await cuadros(2);
+  await correr(30);
+  await ev(`${J}('Planta').reloj.pausar()`);
+  await tecla('l', 'KeyL'); await cuadros(4);
+  const lista = (await ev(`${J}('HUDGeneral').txtLista.text`)) ?? '';
+  await ev(`(()=>{const H=${J}('HUDGeneral');H.soloCerrados=false;H._dibujarMarcaCerrados();H.exportarLog('csv');return 1})()`);
+  const csv = (await ev('window.__ultimaDescarga?.contenido')) ?? '';
+  const filasCSV = csv.replace(/^\uFEFF/, '').trim().split(/\r?\n/).slice(1).map((l) => l.split(','));
+  const lineas = lista.split('\n').filter((l) => /^PZA-/.test(l));
+  const enCSV = lineas.map((l) => {
+    const [caso, actividad, recurso] = l.trim().split(/\s+/);
+    const horas = l.match(/(\d\d:\d\d:\d\d)→(\d\d:\d\d:\d\d)/);
+    return filasCSV.some((f) => f[0] === caso && f[1] === actividad && f[4] === recurso && f[2].slice(11, 19) === horas?.[1] && f[3].slice(11, 19) === horas?.[2]);
+  });
+  ok('5.10 c): las 10 filas de la lista del HUD (L) están en el CSV exportado con el mismo caso, actividad, recurso y horas', lineas.length === 10 && enCSV.every(Boolean), `${enCSV.filter(Boolean).length}/${lineas.length}`);
+  const casosLista = [...new Set(lineas.map((l) => l.split(/\s+/)[0]))].slice(0, 3);
+  const trazas = casosLista.map((id) => `${id}: ${filasCSV.filter((f) => f[0] === id).map((f) => f[1]).join(' → ')}`);
+  fs.mkdirSync('docs/datos', { recursive: true });
+  fs.writeFileSync('docs/datos/navegador_510.json', JSON.stringify({ lista: lineas, trazasCSV: trazas }, null, 1));
+  console.log('   ' + trazas.join('\n   '));
+  await foto('510_lista_log');
+  await ev(limpiar); await cuadros(2);
+
+  // 5.10 e): fps y ms de CPU por cuadro sin y con el panel (pestaña Transitorio) en los tres momentos de la guía. En Edge sin
+  // ventana (SwiftShader, sin GPU) los fps varían mucho de una medida a otra; lo comparable son los ms de CPU por cuadro, que
+  // deben caber en los 16,7 ms de un cuadro a 60 fps. Los 60 fps reales se miden con F1 en un equipo normal.
+  const medir = async (rotulo, preparar, conPanel) => {
+    await ev(limpiar); await cuadros(2);
+    if (conPanel) { await ev(`(()=>{${J}('Planta').abrirPanelMarkov('CNC1');return 1})()`); await cuadros(3); await ev(`${J}('PanelMarkov').elegirPestana(1)`); }
+    await ev(preparar);
+    await sl(500);
+    return leer(`${rotulo} · ${conPanel ? 'con' : 'sin'} panel`);
+  };
+  const fpsTabla = [];
+  const fila = async (momento, preparar) => fpsTabla.push({ momento, sin: await medir(momento, preparar, false), con: await medir(momento, preparar, true) });
+  const x1 = `(()=>{const P=${J}('Planta');P.reloj.velocidad=1;P.reloj.reanudar();return 1})()`;
+  await fila('Turno en curso a x1', x1);
+  // 300 casos cerrados en el log de la partida y luego x8.
+  for (let i = 0; i < 120 && (await ev(`${J}('Planta').registrador.cerrados`)) < 300; i++) await correr(60);
+  for (let i = 0; i < 30 && (await asentar()) > 0; i++);
+  const cerrados = await ev(`${J}('Planta').registrador.cerrados`);
+  const x8 = `(()=>{const P=${J}('Planta');P.reloj.velocidad=8;P.reloj.reanudar();return 1})()`;
+  await fila(`Velocidad x8 con ${cerrados} casos en el log`, x8);
+  const exportar = `(()=>{const P=${J}('Planta');P.reloj.velocidad=8;P.reloj.reanudar();const t=performance.now();${J}('HUDGeneral').exportarLog('xes');${J}('HUDGeneral').exportarLog('csv');window.__msExportar=performance.now()-t;return 1})()`;
+  await fila('Exportación del log (CSV y XES) a x8', exportar);
+  const msExportar = await ev('window.__msExportar');
+  await ev(`${J}('Planta').reloj.pausar()`);
+  await ev(limpiar); await cuadros(2);
+  ok('5.10 e): con el panel abierto la CPU por cuadro cabe en 16,7 ms (60 fps) y el panel suma menos de 2 ms', fpsTabla.every((f) => f.con.cpu < 16.7 && (f.con.perf.PanelMarkov ?? 0) < 2), fpsTabla.map((f) => `${f.sin.cpu.toFixed(1)}→${f.con.cpu.toFixed(1)} ms`).join(', '));
+  ok('5.10 e): exportar CSV y XES con 300 casos o más tarda menos de 250 ms', cerrados >= 300 && msExportar < 250, `${cerrados} casos, ${msExportar.toFixed(0)} ms`);
+  const equipo = await ev('navigator.userAgent');
+  fs.writeFileSync('docs/datos/fps_510.json', JSON.stringify({ equipo, nota: 'Edge sin ventana con SwiftShader (sin GPU): los fps no son los de un equipo normal; los ms de CPU por cuadro sí se pueden comparar', tabla: fpsTabla.map((f) => ({ momento: f.momento, fpsSinPanel: +f.sin.fps.toFixed(1), fpsConPanel: +f.con.fps.toFixed(1), cpuSinPanelMs: +f.sin.cpu.toFixed(2), cpuConPanelMs: +f.con.cpu.toFixed(2), panelMs: f.con.perf.PanelMarkov ?? 0 })), msExportar, cerrados }, null, 1));
 }
 
 if (secciones === 'all' || secciones.includes('577')) {

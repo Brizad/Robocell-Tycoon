@@ -1,0 +1,253 @@
+{
+ "semilla": 2026,
+ "semillaMarkov": 2026,
+ "pasos": [
+  {
+   "pasos": 1000,
+   "segundosDeJuego": 13070,
+   "estados": [
+    "Nueva",
+    "Desgaste_Medio",
+    "Alerta_Vibracion",
+    "Ruptura"
+   ],
+   "pi": [
+    0.43010752688172077,
+    0.32258064516129054,
+    0.18279569892473127,
+    0.0645161290322582
+   ],
+   "frecuencias": [
+    0.36,
+    0.355,
+    0.218,
+    0.067
+   ],
+   "diferencias": [
+    -0.07010752688172078,
+    0.03241935483870945,
+    0.03520430107526873,
+    0.0024838709677418025
+   ],
+   "dentro002": [
+    false,
+    false,
+    false,
+    true
+   ],
+   "conteos": [
+    [
+     293,
+     69,
+     0,
+     0
+    ],
+    [
+     0,
+     286,
+     58,
+     10
+    ],
+    [
+     0,
+     0,
+     160,
+     57
+    ],
+    [
+     67,
+     0,
+     0,
+     0
+    ]
+   ],
+   "Pestimada": [
+    [
+     0.8093922651933702,
+     0.19060773480662985,
+     0,
+     0
+    ],
+    [
+     0,
+     0.807909604519774,
+     0.1638418079096045,
+     0.02824858757062147
+    ],
+    [
+     0,
+     0,
+     0.7373271889400922,
+     0.2626728110599078
+    ],
+    [
+     1,
+     0,
+     0,
+     0
+    ]
+   ],
+   "chi": {
+    "estadistico": 6.264445186238647,
+    "gl": 4,
+    "valorP": 0.180250600243559,
+    "rechaza": false,
+    "alfa": 0.05,
+    "imposibles": 0,
+    "transiciones": 1000
+   }
+  },
+  {
+   "pasos": 10000,
+   "segundosDeJuego": 130570,
+   "estados": [
+    "Nueva",
+    "Desgaste_Medio",
+    "Alerta_Vibracion",
+    "Ruptura"
+   ],
+   "pi": [
+    0.43010752688172077,
+    0.32258064516129054,
+    0.18279569892473127,
+    0.0645161290322582
+   ],
+   "frecuencias": [
+    0.4357,
+    0.3113,
+    0.1861,
+    0.0669
+   ],
+   "diferencias": [
+    0.0055924731182792065,
+    -0.011280645161290515,
+    0.0033043010752687174,
+    0.0023838709677417996
+   ],
+   "dentro002": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "conteos": [
+    [
+     3688,
+     670,
+     0,
+     0
+    ],
+    [
+     0,
+     2443,
+     565,
+     104
+    ],
+    [
+     0,
+     0,
+     1296,
+     565
+    ],
+    [
+     669,
+     0,
+     0,
+     0
+    ]
+   ],
+   "Pestimada": [
+    [
+     0.846259752179899,
+     0.15374024782010096,
+     0,
+     0
+    ],
+    [
+     0,
+     0.785025706940874,
+     0.18155526992287918,
+     0.033419023136246784
+    ],
+    [
+     0,
+     0,
+     0.6963997850617948,
+     0.30360021493820527
+    ],
+    [
+     1,
+     0,
+     0,
+     0
+    ]
+   ],
+   "chi": {
+    "estadistico": 5.1221745750939025,
+    "gl": 4,
+    "valorP": 0.2749897728995525,
+    "rechaza": false,
+    "alfa": 0.05,
+    "imposibles": 0,
+    "transiciones": 10000
+   }
+  }
+ ],
+ "reproducible": {
+  "csv": [
+   "2aac2e7dc4a7cb27",
+   "2aac2e7dc4a7cb27"
+  ],
+  "xes": [
+   "a78f20e2af095db8",
+   "a78f20e2af095db8"
+  ],
+  "igualAEntrega": true
+ },
+ "tamano": {
+  "casos": 300,
+  "completos": 300,
+  "eventos": 1958,
+  "eventosXES": 3916
+ },
+ "fidelidad": {
+  "CNC1": {
+   "eventosLog": 710,
+   "eventosAutomata": 710,
+   "iguales": true,
+   "sobrantes": []
+  },
+  "CNC2": {
+   "eventosLog": 553,
+   "eventosAutomata": 553,
+   "iguales": true,
+   "sobrantes": []
+  }
+ },
+ "tresCasos": [
+  {
+   "caso": "PZA-0004",
+   "trazaLog": "Recibir_chasis → Transportar_AGV → Cargar_CNC → Fresar → Descargar_CNC → Inspeccionar → Despachar",
+   "cnc": "CNC2",
+   "observado": "cargar (Libre → Cargado, t = 37.0 s); iniciar_fresado (Cargado → Fresando, t = 39.0 s); fin_fresado (Fresando → Terminado, t = 49.0 s); descargar (Terminado → Libre, t = 56.0 s)",
+   "estadosMarkov": "Nueva",
+   "coincide": true
+  },
+  {
+   "caso": "PZA-0001",
+   "trazaLog": "Cargar_CNC → Fresar → Descargar_CNC → Inspeccionar → Despachar",
+   "cnc": "CNC1",
+   "observado": "cargar (Libre → Cargado, t = 4.0 s); iniciar_fresado (Cargado → Fresando, t = 6.0 s); fin_fresado (Fresando → Terminado, t = 16.0 s); descargar (Terminado → Libre, t = 19.0 s)",
+   "estadosMarkov": "Nueva",
+   "coincide": true
+  },
+  {
+   "caso": "PZA-0023",
+   "trazaLog": "Recibir_chasis → Transportar_AGV → Cargar_CNC → Fresar → Cargar_CNC → Fresar → Descargar_CNC → Inspeccionar → Despachar",
+   "cnc": "CNC1",
+   "observado": "cargar (Libre → Cargado, t = 302.0 s); iniciar_fresado (Cargado → Fresando, t = 304.0 s); falla_husillo (Fresando → Falla, t = 308.7 s); cargar (Libre → Cargado, t = 313.0 s); iniciar_fresado (Cargado → Fresando, t = 315.0 s); fin_fresado (Fresando → Terminado, t = 325.0 s); descargar (Terminado → Libre, t = 332.0 s)",
+   "estadosMarkov": "Ruptura, Nueva",
+   "coincide": true
+  }
+ ]
+}

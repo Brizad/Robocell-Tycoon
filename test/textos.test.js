@@ -67,7 +67,7 @@ test('las teclas de la ayuda y de la tabla de controles son las de la barra de c
 
 test('Fase 2: M es el panel de Markov, E exporta el log, L lo lista, H es el mapa de calor, K es pantalla completa, Y y U cambian la herramienta', () => {
   const ayuda = ATAJOS.map((a) => a.join(' ')).join(' | ');
-  assert.ok(ayuda.includes('M · E · L · H panel de Markov · exportar · lista del log · mapa de calor'));
+  assert.ok(ayuda.includes('M · E · L · H Markov · exportar · lista · calor'));
   assert.ok(ayuda.includes('Y · U cambiar herramienta CNC 1 · CNC 2'));
   assert.ok(CONTROLES.some(([que, teclas]) => /herramienta/.test(que) && teclas === 'Y y U'));
   assert.ok(CONTROLES.some(([que, teclas]) => /pantalla completa/.test(que) && teclas.includes('K')));

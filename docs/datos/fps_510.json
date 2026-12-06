@@ -1,0 +1,32 @@
+{
+ "equipo": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0",
+ "nota": "Edge sin ventana con SwiftShader (sin GPU): los fps no son los de un equipo normal; los ms de CPU por cuadro sí se pueden comparar",
+ "tabla": [
+  {
+   "momento": "Turno en curso a x1",
+   "fpsSinPanel": 19.2,
+   "fpsConPanel": 20.2,
+   "cpuSinPanelMs": 2.16,
+   "cpuConPanelMs": 1.95,
+   "panelMs": 0.11
+  },
+  {
+   "momento": "Velocidad x8 con 300 casos en el log",
+   "fpsSinPanel": 25.9,
+   "fpsConPanel": 21.2,
+   "cpuSinPanelMs": 2.02,
+   "cpuConPanelMs": 2.17,
+   "panelMs": 0.18
+  },
+  {
+   "momento": "Exportación del log (CSV y XES) a x8",
+   "fpsSinPanel": 27.3,
+   "fpsConPanel": 22.9,
+   "cpuSinPanelMs": 1.92,
+   "cpuConPanelMs": 2.11,
+   "panelMs": 0.23
+  }
+ ],
+ "msExportar": 21.300000000745058,
+ "cerrados": 300
+}

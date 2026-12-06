@@ -111,3 +111,36 @@ antes de saber a qué CNC va el chasis, se usa el estado que tenía en ese insta
 - **Cambio preventivo de herramienta:** no es una actividad de la pieza (no la toca); queda en la bitácora del núcleo y en el
   `Markov_State` de las actividades siguientes (Nueva).
 - **Modo rápido** (simulación sin dibujar, guía 5.7.6): mismo registrador; por defecto 300 casos cerrados con la semilla del GDD.
+
+## 9. Logs de entrega y cómo se reproducen
+
+| Archivo | Cómo se genera | Contenido |
+|---|---|---|
+| `analisis/logs/entrega/base.csv` y `.xes` | `node scripts/generar-logs.mjs` (mismo núcleo que el juego, sin Phaser) | 300 casos cerrados, 1958 eventos (3916 en el XES: inicio y fin), política automática del GDD, semilla 2026 |
+| `analisis/logs/entrega/mejorado.csv` y `.xes` | Igual, con el cambio preventivo en Alerta_Vibracion | 300 casos, 1902 eventos, misma semilla |
+| `analisis/logs/entrega/resumen.json` | Igual | Eventos, segundos simulados, rupturas, preventivos y frecuencias de la cadena de cada log |
+| Log de una partida | Botón **Log** o tecla **E** → CSV o XES (casilla «Solo casos cerrados») | El log de toda la partida (turnos y reintentos, reloj continuo) |
+| Log rápido del navegador | Título → **Generar log (300 casos)** (tecla G) | El mismo log base, byte a byte, descargado como CSV y XES |
+
+`node scripts/validar-fase2.mjs` comprueba que dos generaciones con la misma semilla dan el mismo CSV y el mismo XES, que el CSV
+de entrega es idéntico al generado y que cada `Cargar_CNC`, `Fresar` y `Descargar_CNC` coincide, en orden, con el historial del
+autómata de su CNC (710 eventos en la CNC 1 y 553 en la CNC 2, sin faltantes ni sobrantes).
+
+## 10. Resultados del análisis (guía 5.9; detalle en `docs/informe.md` y `analisis/salidas/mineria_resultados.json`)
+
+- **Descubrimiento:** el Inductive Miner da `→( ×(τ, →(Recibir_chasis, Transportar_AGV)), Cargar_CNC, ↺(Fresar, τ),
+  Descargar_CNC, Inspeccionar, Despachar )`: el chasis es opcional y Fresar se puede repetir. Alpha no es sólida (el bucle
+  corto Cargar_CNC ↔ Fresar la confunde); Heuristic marca ese bucle de longitud 2 (20 veces).
+- **Conformidad (log base):** fitness por tokens 0,951, por alineamientos 0,945, precisión 1,000; 106 de 300 casos (35,3 %)
+  se desvían. El desvío más frecuente (86 casos) es **sin chasis**; le siguen Fresar repetido (15) y los dos a la vez (5).
+  Ningún desvío contradice el modelo formal de la Fase 1: todos son decisiones del diseño del log (sección 4) o estados de
+  Markov, no errores del simulador.
+- **Desempeño:** cuello de botella `Descargar_CNC` (21,2 min de espera total: la CNC terminó y espera al brazo); recurso más
+  cargado el **Brazo** (32,1 min de servicio); tiempo de ciclo medio 0,64 min (38,7 s).
+- **Ficha D.2:** 20 de 300 piezas (6,67 %) repiten Fresar; 20 de 320 fresados (6,25 %) acaban en Ruptura, frente a
+  π_Ruptura = 6,45 %. La Ruptura explica 4,58 min, el 9,3 % de la espera total. Los bloqueos AGV–robot no rompen el orden de
+  las trazas (0 reintentos): aparecen como casos sin chasis (91) y como espera de `Transportar_AGV` sobre los 9 s nominales
+  (104 de 209 transportes, 4,0 min).
+- **Mejora:** con el cambio preventivo las piezas que repiten Fresar bajan de 20 a 2 (−90 %), los casos por turno de 180 s
+  suben de 12,78 a 13,41 (+5,0 %) y el ciclo medio baja 2,8 %; la espera en Descargar_CNC sube 15,8 % porque el brazo, que es el
+  cuello de botella, atiende más piezas.

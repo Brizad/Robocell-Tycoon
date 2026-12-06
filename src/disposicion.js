@@ -59,8 +59,9 @@ export const BOTON_DE_VERBO = {
 // Panel de la máquina seleccionada (HUDMaquina): a la izquierda o a la derecha, de y = 56 a y = 396. No tapa la barra de control.
 // Lista de los últimos 10 eventos del log (tecla L, decisión F2-6), a la derecha, bajo el aviso de logro.
 export const LISTA_LOG = { x: 560, y: 112, ancho: 392, alto: 196 }; // bajo el aviso de logro (y 50–107)
-// Menú «Exportar Event Log» (tecla E, guía 5.7.6): encima del botón Log, sin tapar la barra de control (y 400).
-export const MENU_EXPORTAR = { x: 364, y: 282, ancho: 236, alto: 114 };
+// Menú «Exportar Event Log» (tecla E, guía 5.7.6): encima del botón Log, sin tapar la barra de control (y 400). La fila de abajo
+// abre la lista de los últimos eventos, que en un celular no tiene tecla L (guía 5.10 d; decisión F2-A28).
+export const MENU_EXPORTAR = { x: 364, y: 236, ancho: 236, alto: 160 };
 
 export const PANEL_MAQUINA = { y: 56, alto: 340, ancho: 460, xIzquierda: 8, xDerecha: 492 };
 

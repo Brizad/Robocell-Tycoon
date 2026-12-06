@@ -31,5 +31,5 @@ export function descargar(nombre, contenido, tipo = 'text/plain') {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
   // Para las pruebas en el navegador: el último archivo «descargado».
-  window.__ultimaDescarga = { nombre, tipo, largo: contenido.length, contenido: contenido.length < 2e6 ? contenido : null };
+  window.__ultimaDescarga = { nombre, tipo, largo: contenido.length, contenido: contenido.length < 2e7 ? contenido : null };
 }

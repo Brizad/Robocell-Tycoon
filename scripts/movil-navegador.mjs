@@ -107,6 +107,44 @@ for (const [ancho, alto] of [[360, 640], [640, 360], [800, 360], [844, 390], [96
   // Tamaño de los botones del HUD en pantalla.
   const botones = JSON.parse(await ev(`JSON.stringify((()=>{const h=window.juego.scene.getScene('HUDGeneral');return ['botonPantalla','botonAyuda','botonPausa','botonInspector','botonRed'].map(k=>[k,h[k].rect.width,h[k].rect.height]);})())`));
   for (const [k, w, h] of botones) comprobar(`${ancho}x${alto} ${k}: ${w}x${h} px lógicos = ${(w * escala).toFixed(0)}x${(h * escala).toFixed(0)} px en pantalla`, true);
+  if (ancho !== 844) continue;
+  // Fase 2 (guía 5.10 d): los controles alternos de la tabla, solo con toques.
+  const tocar = async (x, y, ms = 700) => { const [px, py] = aPantalla(x, y); await toque('touchStart', [[px, py]]); await toque('touchEnd', []); await dormir(ms); };
+  const H = "window.juego.scene.getScene('HUDGeneral')";
+  const centro = async (expr) => JSON.parse(await ev(`(()=>{const r=${expr};return JSON.stringify([r.x+r.width/2,r.y+r.height/2])})()`));
+  await tocar(...(await centro(`${H}.botonMarkov.rect`)), 1200);
+  comprobar(`${ancho}x${alto} Fase 2: un toque en «Markov» abre el panel`, await ev("window.juego.scene.getScene('PanelMarkov').abierto === true"));
+  await tocar(...(await centro("window.juego.scene.getScene('PanelMarkov').pestanas[1].r")), 1000);
+  comprobar(`${ancho}x${alto} Fase 2: tocar «Transitorio» cambia de pestaña`, (await ev("window.juego.scene.getScene('PanelMarkov').estadoPanel.pestana")) === 'Transitorio');
+  {
+    const n0 = await ev("window.juego.scene.getScene('PanelMarkov').estadoPanel.n");
+    const [ax, ay] = aPantalla(210 + (n0 / 10) * 240, 382);
+    const [bx] = aPantalla(210 + 0.8 * 240, 382);
+    await toque('touchStart', [[ax, ay]]);
+    for (let i = 1; i <= 8; i++) { await toque('touchMove', [[ax + ((bx - ax) * i) / 8, ay]]); await dormir(80); }
+    await toque('touchEnd', []); await dormir(600);
+    const n1 = await ev("window.juego.scene.getScene('PanelMarkov').estadoPanel.n");
+    comprobar(`${ancho}x${alto} Fase 2: arrastrar el deslizador cambia n`, n1 === 8, `(n ${n0} → ${n1})`);
+  }
+  {
+    const cap = await enviar('Page.captureScreenshot', { format: 'png' });
+    if (cap.data) fs.writeFileSync('docs/capturas/fase2_510_movil_panel.png', Buffer.from(cap.data, 'base64'));
+  }
+  await tocar(...(await centro(`${H}.botonMarkov.rect`)), 1800);
+  comprobar(`${ancho}x${alto} Fase 2: otro toque en «Markov» cierra el panel`, await ev("window.juego.scene.getScene('PanelMarkov').abierto !== true"));
+  await tocar(...(await centro(`${H}.botonLog.rect`)));
+  comprobar(`${ancho}x${alto} Fase 2: un toque en «Log» abre el menú de exportación`, await ev(`${H}.menuExportarAbierto`));
+  await tocar(...(await centro(`${H}.botonesExportar.lista.getBounds()`)));
+  comprobar(`${ancho}x${alto} Fase 2: «Ver últimos 10 eventos» abre la lista del log`, await ev(`${H}.listaLogAbierta && !${H}.menuExportarAbierto`));
+  await ev(`${H}.alternarListaLog()`);
+  await tocar(...(await centro(`${H}.botonLog.rect`)));
+  await ev('window.__ultimaDescarga = null');
+  await tocar(...(await centro(`${H}.botonesExportar.csv.getBounds()`)));
+  const desc = JSON.parse(await ev('JSON.stringify(window.__ultimaDescarga && { nombre: window.__ultimaDescarga.nombre, largo: window.__ultimaDescarga.largo })'));
+  comprobar(`${ancho}x${alto} Fase 2: tocar «CSV» descarga el log`, !!desc?.nombre?.endsWith('.csv'), `(${desc?.nombre ?? 'sin descarga'})`);
+  if (await ev(`${H}.menuExportarAbierto`)) await tocar(...(await centro(`${H}.botonLog.rect`)));
+  await tocar(...(await centro(`${H}.botonesVelocidad[8].rect`)));
+  comprobar(`${ancho}x${alto} Fase 2: el botón x8 pone la velocidad en x8`, (await ev("window.juego.registry.get('reloj').velocidad")) === 8);
 }
 console.log(filas.join('\n'));
 console.log('errores de ventana:', await ev('JSON.stringify(window.__err)'));

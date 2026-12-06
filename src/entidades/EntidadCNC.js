@@ -56,12 +56,17 @@ export class EntidadCNC extends Entidad {
 
   /** Etiqueta de 1,2 s sobre la CNC: "Herramienta: Alerta de vibración" (11 px, fondo del panel al 85 %). */
   _etiquetaHerramienta(estado, x, y) {
-    const t = this.escena.add
+    // Una sola etiqueta viva por CNC: la nueva reemplaza a la anterior (si el reloj avanza muchos pasos de golpe no se apilan).
+    if (this._etiqueta?.active) {
+      this.escena.tweens.killTweensOf(this._etiqueta);
+      this._etiqueta.destroy();
+    }
+    const t = (this._etiqueta = this.escena.add
       .text(x, y - 16, `Herramienta: ${NOMBRE_ESTADO_HERRAMIENTA[estado] ?? estado}`, {
         fontFamily: 'Arial', fontSize: '11px', color: '#ffffff', backgroundColor: 'rgba(22,27,34,0.85)', padding: { x: 4, y: 2 },
       })
       .setOrigin(0.5, 1)
-      .setDepth(430);
+      .setDepth(430));
     this.escena.tweens.add({ targets: t, y: y - 30, alpha: { from: 1, to: 0 }, delay: ETIQUETA_MS * 0.5, duration: ETIQUETA_MS * 0.5, onComplete: () => t.destroy() });
   }
 
