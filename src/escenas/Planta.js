@@ -1,11 +1,13 @@
 // Escena principal: la planta isométrica de 12 x 10 celdas (docs/arte.md).
 // El update solo avanza el reloj y dibuja. No hay reglas de juego aquí.
 
-import { COLORES, TEXTO_HEX, ANCHO, RES, PLANTA, ALTOS, SEMILLA, TURNOS, VELOCIDADES } from '../config.js';
+import { COLORES, TEXTO_HEX, ANCHO, RES, PLANTA, ALTOS, SEMILLA, TURNOS, VELOCIDADES, REPUESTOS_INICIALES } from '../config.js';
 import { aPantalla } from '../iso/proyeccion.js';
 import { oscurecer, aclarar, puntoEnPoligono } from '../iso/formas.js';
 import { GestorEntrada, ACCIONES } from '../entrada/gestorEntrada.js';
-import { MODELOS } from '../modelos.js';
+import { MODELOS, MARKOV } from '../modelos.js';
+import { Herramientas } from '../sed/herramientas.js';
+import { ESTADOS_TUTORIAL } from '../sed/tutorial.js';
 import { Celda } from '../sed/celda.js';
 import { Piloto } from '../sed/piloto.js';
 import { ejecutar } from '../sed/controles.js';
@@ -169,8 +171,23 @@ export class Planta extends Phaser.Scene {
   // ---- Celda: núcleo formal y entidades ----
 
   /** Crea el núcleo (2 CNC, 1 brazo, 2 AGV y la red de Petri) y la parte visible de cada máquina. */
+  /**
+   * Fase 2 (guía 5.7.2): las cadenas de Markov de las herramientas. Conservan su estado de un turno al siguiente (decisión F2-A5);
+   * al reintentar un turno vuelven a como estaban al empezarlo. El tutorial usa las suyas (CNC 2 en Alerta_Vibracion para practicar).
+   */
+  _crearHerramientas() {
+    const p = this.partida;
+    if (!p.markov && !p.tutorial) return null;
+    const base = { json: MARKOV.herramienta, redRepuestos: MARKOV.redRepuestos, repuestos: REPUESTOS_INICIALES };
+    if (p.tutorial) return new Herramientas({ ...base, estados: ESTADOS_TUTORIAL });
+    if (p.herramientasInicio === undefined) p.herramientasInicio = p.herramientas; // null en el turno 1: herramientas nuevas
+    return new Herramientas({ ...base, ...(p.herramientasInicio ?? {}) });
+  }
+
   _crearCelda() {
+    this.herramientas = this._crearHerramientas();
     this.celda = new Celda({
+      herramientas: this.herramientas,
       modelos: MODELOS,
       reloj: this.reloj,
       aleatorio: this.aleatorio,
@@ -250,6 +267,7 @@ export class Planta extends Phaser.Scene {
         this.scene.get('Inspector').cerrar?.();
         this.scene.stop('GameOver');
         this.partida.terminarTurno(e.resumen);
+        if (this.herramientas && !this.partida.tutorial) this.partida.herramientas = this.herramientas.continuacion();
         this._guardarPuntaje(e.resumen.puntaje); // victoria o derrota: "Mejores puntajes"
         this.scene.launch('Resultados');
       }
@@ -381,7 +399,12 @@ export class Planta extends Phaser.Scene {
       if (this.celda.terminado || this.scene.get('HUDGeneral')?.enCuenta || inspector().abierto) return;
       this.scene.launch('PanelMarkov');
     });
+    e.on(ACCIONES.LISTA_LOG, () => {
+      // Sección 5.7.5: lista de los últimos eventos del log (decisión F2-6).
+      this.scene.get('HUDGeneral')?.alternarListaLog?.();
+    });
     e.on(ACCIONES.EXPORTAR_LOG, () => {
+      this.exportaciones = (this.exportaciones ?? 0) + 1;
       // Sección 5.6: solo avisa en la consola. El menú CSV / XES se programa en la 5.7.6 (src/telemetria/).
       console.info(`[Fase 2] Exportar Event Log: pendiente (sección 5.7.6). Turno ${this.partida.turno + 1}, k = ${this.markov.k}, t = ${this.reloj.ahora.toFixed(1)} s`);
     });

@@ -20,7 +20,7 @@ ws.onmessage = (e) => { const m = JSON.parse(e.data); if (m.method === 'Runtime.
 const send = (method, params = {}) => Promise.race([new Promise((r) => { pend[++n] = r; ws.send(JSON.stringify({ id: n, method, params })); }), sl(20000).then(() => ({}))]);
 let ultima = ''; const ev = async (x) => { ultima = x; const r = await send('Runtime.evaluate', { expression: x, returnByValue: true, awaitPromise: true }); if (r.exceptionDetails) console.log('  excepción al evaluar:', x.slice(0, 80), r.exceptionDetails.exception?.description ?? r.exceptionDetails.text); return r.result?.value; };
 await send('Runtime.enable'); await send('Page.enable'); await send('Page.addScriptToEvaluateOnNewDocument', { source: `addEventListener('unhandledrejection', function (e) { try { sessionStorage.setItem('rej', (sessionStorage.getItem('rej') || '') + ' ## ' + String(e.reason && e.reason.stack || e.reason)); } catch (_) {} });` }); await send('Emulation.setFocusEmulationEnabled', { enabled: true });
-const VK = { KeyN: 78, KeyI: 73, Backspace: 8, Digit1: 49, Digit2: 50, Digit4: 52, Digit8: 56, KeyS: 83, Space: 32, KeyQ: 81, KeyW: 87, KeyZ: 90, KeyX: 88, KeyA: 65, KeyD: 68, KeyE: 69, KeyF: 70, KeyG: 71, KeyV: 86, KeyL: 76, Tab: 9, KeyM: 77, Escape: 27, KeyH: 72, KeyC: 67, KeyT: 84, KeyR: 82, Enter: 13, F1: 112, Slash: 191 };
+const VK = { KeyN: 78, KeyY: 89, KeyU: 85, KeyK: 75, KeyI: 73, Backspace: 8, Digit1: 49, Digit2: 50, Digit4: 52, Digit8: 56, KeyS: 83, Space: 32, KeyQ: 81, KeyW: 87, KeyZ: 90, KeyX: 88, KeyA: 65, KeyD: 68, KeyE: 69, KeyF: 70, KeyG: 71, KeyV: 86, KeyL: 76, Tab: 9, KeyM: 77, Escape: 27, KeyH: 72, KeyC: 67, KeyT: 84, KeyR: 82, Enter: 13, F1: 112, Slash: 191 };
 // Edge sin GPU dibuja a pocos cuadros por segundo: en vez de esperar un tiempo fijo, se esperan cuadros del juego.
 const cuadros = async (k = 3) => { const f0 = (await ev('window.juego ? window.juego.loop.frame : -1')) ?? -1; for (let i = 0; i < 100; i++) { await sl(100); if (((await ev('window.juego ? window.juego.loop.frame : -1')) ?? -1) >= f0 + k) return; } };
 const tecla = async (key, code) => { for (const tp of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type: tp, key, code, windowsVirtualKeyCode: VK[code], text: tp === 'keyDown' && key.length === 1 ? key : undefined }); await cuadros(3); };
@@ -70,7 +70,7 @@ await foto('04_planta');
 
 // ---- 2. Barra de control: colores y rótulos ----
 ok('en el reposo: «Ir a CNC» y «Atender AGV» en verde; el resto en gris', (await Promise.all(['ir1', 'ir2', 'agv1', 'agv2'].map(color))).every((c) => c === VERDE) && (await Promise.all(['abrir', 'meter', 'sacar', 'cerrar', 'volver', 'fresar1', 'fresar2'].map(color))).every((c) => c === GRIS));
-ok('cada botón muestra su tecla en una esquinita', (await ev(`Object.values(${J}('HUDGeneral').controles).map(b=>b.tecla.text).join('')`)) === 'ZXACDSVFGQW');
+ok('cada botón muestra su tecla en una esquinita', (await ev(`Object.values(${J}('HUDGeneral').controles).map(b=>b.tecla.text).join('')`)) === 'ZXACDSVFGQWYU'); // Y y U: cambio preventivo (Fase 2)
 
 // ---- 3. Un botón = un evento ----
 await tecla('z', 'KeyZ'); await cuadros(3);
@@ -119,7 +119,7 @@ ok('el panel abre en la pestaña «Autómata» con el grafo y sus botones', awai
 ok('el panel de la CNC no tiene botones del brazo', await ev(`${J}('HUDMaquina').botones.every(b=>!/mover|abrir|cerrar|volver/.test(b.d.etiqueta))`), await ev(`JSON.stringify(${J}('HUDMaquina').botones.map(b=>b.d.etiqueta))`));
 await foto('08_panel_automata');
 await tecla('Tab', 'Tab'); await cuadros(3);
-ok('Tab pasa a «Acciones» con 3 botones: Meter bloque, Fresar y Sacar pieza', (await ev(`(()=>{const h=${J}('HUDMaquina');return h._pestana==='acciones'&&h.botonesAcc.map(b=>b.d.verbo).join()})()`)) === 'Meter bloque,Fresar,Sacar pieza');
+ok('Tab pasa a «Acciones» con 4 botones: Meter bloque, Fresar, Sacar pieza y Herramienta (Fase 2)', (await ev(`(()=>{const h=${J}('HUDMaquina');return h._pestana==='acciones'&&h.botonesAcc.map(b=>b.d.verbo).join()})()`)) === 'Meter bloque,Fresar,Sacar pieza,Herramienta');
 await foto('09_panel_acciones');
 await tecla('Tab', 'Tab'); await cuadros(2);
 ok('Tab otra vez vuelve a «Autómata»', (await ev(`${J}('HUDMaquina')._pestana`)) === 'automata');
@@ -272,7 +272,14 @@ ok('al cerrar el Inspector vuelve la caja del tutorial', await ev(`${J}('Tutoria
 ok('tutorial: tras fresar, «ir» otra vez', await llegar('ir2', async () => { await correr(10.5); }));
 ok('tutorial: Z → abrir2', await llegar('abrir2', pulsa('z', 'KeyZ', 2)));
 ok('tutorial: A → sacar', await llegar('sacar', pulsa('a', 'KeyA')));
-ok('tutorial: D → agv', await llegar('agv', pulsa('d', 'KeyD')));
+ok('tutorial: D → herramienta (Fase 2)', await llegar('herramienta', pulsa('d', 'KeyD')));
+ok('tutorial: la herramienta de la CNC 2 empieza en Alerta_Vibracion', (await ev(`${J}('Planta').celda.herramientas.estado('CNC2')`)) === 'Alerta_Vibracion');
+await foto('19c_tutorial_herramienta');
+ok('tutorial: tras mirarla → preventivo', await llegar('preventivo', async () => { await sl(1500); await cuadros(3); }));
+ok('tutorial: U (cambio preventivo, +30) → markov', await llegar('markov', pulsa('u', 'KeyU')) && (await ev(`${J}('Planta').celda.herramientas.cambio.CNC2`)) === true);
+ok('tutorial: M abre el panel → exportar', await llegar('exportar', pulsa('m', 'KeyM')));
+ok('tutorial: E exporta → agv', await llegar('agv', pulsa('e', 'KeyE')));
+await tecla('m', 'KeyM'); await cuadros(2);
 ok('tutorial: Q → ciclo', await llegar('ciclo', pulsa('q', 'KeyQ')));
 ok('tutorial: tras el ciclo → deadlock1', await llegar('deadlock1', async () => { await correr(9.5); }));
 ok('tutorial: Q → deadlock2', await llegar('deadlock2', pulsa('q', 'KeyQ')));

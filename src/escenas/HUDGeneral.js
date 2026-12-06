@@ -17,7 +17,8 @@ import { ACCIONES } from '../entrada/gestorEntrada.js';
 import { Alertas } from '../entidades/Alertas.js';
 import { camaraLogica } from './camara.js';
 import { avisoTurno, tarjetaTurno, TIP_RADAR, etiquetasEntregas, cuentaEntrega } from '../textos.js';
-import { VERBOS, describir, progresoFresado, textoTooltip } from '../sed/controles.js';
+import { VERBOS, PREVENTIVOS, describir, progresoFresado, textoTooltip } from '../sed/controles.js';
+import { dibujarHerramienta, colorHerramienta } from '../arte/herramienta.js';
 import { aspectoDe } from '../arte/estados.js';
 import { resaltable, fijarBorde } from './resaltar.js';
 import { alMantener } from './mantener.js';
@@ -296,7 +297,7 @@ export class HUDGeneral extends Phaser.Scene {
     this.botonAyuda = this._boton(BOTONES.ayuda.x, BOTONES.ayuda.y, BOTON_TACTIL, BOTON_TACTIL, '?', emitir(ACCIONES.AYUDA), 'Ayuda: cómo se juega, atajos, controles y colores (?)', { fuente: '22px' });
     this.botonSilencio = this._boton(BOTONES.silencio.x, BOTONES.silencio.y, BOTON_TACTIL, BOTON_TACTIL, '', emitir(ACCIONES.SILENCIO), () => (this.planta.sonidos.silenciado ? 'Activar el sonido (N)' : 'Silenciar el sonido (N)'));
     this.iconoSilencio = this.add.graphics();
-    this.botonPantalla = this._boton(BOTONES.pantalla.x, BOTONES.pantalla.y, BOTON_TACTIL, BOTON_TACTIL, '⛶', emitir(ACCIONES.PANTALLA_COMPLETA), 'Pantalla completa (L)', { fuente: '22px' });
+    this.botonPantalla = this._boton(BOTONES.pantalla.x, BOTONES.pantalla.y, BOTON_TACTIL, BOTON_TACTIL, '⛶', emitir(ACCIONES.PANTALLA_COMPLETA), 'Pantalla completa (K)', { fuente: '22px' });
     // Fase 2 (guía 5.6): panel de Markov (M, no pausa) y exportar el Event Log (E; por ahora solo escribe en la consola).
     const { markov, log } = BOTONES;
     this.botonMarkov = this._boton(markov.x, markov.y, markov.ancho, markov.alto, 'Markov', emitir(ACCIONES.PANEL_MARKOV), 'Panel de Markov (M): la cadena de desgaste de la herramienta. No pausa la simulación', { fuente: '10px' });
@@ -363,19 +364,22 @@ export class HUDGeneral extends Phaser.Scene {
     };
     this.add.text(BOTONES.ir1.x, BOTONES.ir1.y - 11, 'BRAZO', ESTILO({ fontSize: '8px', fontStyle: 'bold', color: '#8794a3' }));
     this.controles = {};
-    for (const v of VERBOS) {
+    // Fase 2: junto a cada «Fresar», el cambio preventivo de la herramienta de esa CNC (Y y U).
+    const verbos = this.celda.herramientas ? [...VERBOS, ...PREVENTIVOS] : VERBOS;
+    for (const v of verbos) {
       const { x, y, ancho, alto } = BOTONES[BOTON_DE_VERBO[v.id]];
-      const cnc = v.grupo === 'CNC1' || v.grupo === 'CNC2';
+      const cnc = v.id.startsWith('fresar');
+      const herr = v.id.startsWith('herr');
       // Todo el botón va en un contenedor: al pulsarlo se hunde 2 px.
       const caja = this.add.container(x, y);
       const rect = this.add.rectangle(0, 0, ancho, alto, COLORES.banda).setOrigin(0).setInteractive({ useHandCursor: true });
       resaltable(rect, [2, COLORES.texto, 0.5]);
-      const texto = this.add.text(cnc ? 34 : ancho / 2, cnc ? 6 : alto / 2 + 4, ROTULO[v.id], ESTILO({ fontSize: cnc ? '13px' : '9px', fontStyle: 'bold', align: 'center' })).setOrigin(cnc ? 0 : 0.5, cnc ? 0 : 0.5);
+      const texto = this.add.text(cnc ? 30 : ancho / 2, cnc ? 7 : alto / 2 + 4, ROTULO[v.id] ?? '', ESTILO({ fontSize: cnc ? '11px' : '9px', fontStyle: 'bold', align: 'center' })).setOrigin(cnc ? 0 : 0.5, cnc ? 0 : 0.5);
       // La tecla, en una esquinita del botón.
       const tecla = this.add.text(3, 2, v.tecla, ESTILO({ fontSize: '9px', fontStyle: 'bold', backgroundColor: 'rgba(22,27,34,0.6)', padding: { x: 3, y: 1 } }));
       const extra = this.add.graphics(); // CNC: luz de estado y barra de progreso del fresado
       caja.add([rect, extra, texto, tecla]);
-      const b = { id: v.id, caja, rect, texto, tecla, extra, x, y, ancho, alto, cnc, firma: '' };
+      const b = { id: v.id, caja, rect, texto, tecla, extra, x, y, ancho, alto, cnc, herr, firma: '' };
       // Mouse: al pasar por encima sale el tooltip (en rojo o gris, la razón en 2 líneas: simple y formal).
       // Táctil: mantener presionado 0,5 s muestra el tooltip y al soltar no dispara el evento.
       rect.on('pointerdown', (p) => {
@@ -427,6 +431,12 @@ export class HUDGeneral extends Phaser.Scene {
     return r;
   }
 
+  /** Fase 2: posición (centro de arriba) del botón «Markov» o «Log». Lo usa la flecha del tutorial. */
+  posicionBoton(clave) {
+    const b = BOTONES[clave];
+    return b ? { x: b.x + b.ancho / 2, y: b.y } : null;
+  }
+
   /** Posición en pantalla (centro de arriba) del botón de un verbo. Lo usa la flecha del tutorial. */
   posicionControl(id) {
     const b = this.controles?.[id];
@@ -448,6 +458,13 @@ export class HUDGeneral extends Phaser.Scene {
         b.texto.setColor(activo || d.fresando ? TEXTO_HEX.texto : '#8794a3');
         b.tecla.setAlpha(activo ? 1 : 0.6);
         if (b.cnc) b.texto.setText(`CNC ${b.id.slice(6)} · ${d.fresando ? 'Fresando' : d.verbo}`);
+      }
+      if (b.herr) {
+        // Ícono de la herramienta de esa CNC (mismo dibujo que en la planta), un poco más chico para dejar ver la tecla.
+        const estado = c.herramientas.estado(`CNC${b.id.slice(4)}`);
+        b.extra.clear();
+        dibujarHerramienta(b.extra, estado, b.ancho / 2 + 2, b.alto / 2 + 4, this.time.now / 1000, colorHerramienta(estado), 1.1);
+        continue;
       }
       if (!b.cnc) continue;
       // Luz con el color del estado de la CNC y barra de progreso del fresado.

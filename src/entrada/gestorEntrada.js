@@ -2,10 +2,11 @@
 // Las demás capas escuchan acciones y nunca leen el dispositivo directamente.
 
 import { RES, VELOCIDADES } from '../config.js';
-import { VERBOS } from '../sed/controles.js';
+import { VERBOS, PREVENTIVOS } from '../sed/controles.js';
 
 // Tecla de cada verbo de la barra de control: z → 'ir1', a → 'abrir'... (docs/GDD.md, sección 18.20).
-const TECLA_VERBO = new Map(VERBOS.map((v) => [v.tecla.toLowerCase(), v.id]));
+// Fase 2: Y y U, cambio preventivo de la herramienta de la CNC 1 y la CNC 2 (lista aparte, src/sed/controles.js).
+const TECLA_VERBO = new Map([...VERBOS, ...PREVENTIVOS].map((v) => [v.tecla.toLowerCase(), v.id]));
 
 /** Nombres de las acciones que emite el gestor. */
 export const ACCIONES = {
@@ -20,11 +21,12 @@ export const ACCIONES = {
   FPS: 'fps', // tecla F1
   FORZAR_FALLA: 'forzarFalla', // tecla F3: solo en desarrollo, fuerza falla_husillo en la CNC que fresa
   AYUDA: 'ayuda', // tecla ?: controles y leyenda de colores
-  PANTALLA_COMPLETA: 'pantallaCompleta', // tecla L: entra o sale de pantalla completa (F y G son «Fresar»)
+  PANTALLA_COMPLETA: 'pantallaCompleta', // tecla K: entra o sale de pantalla completa (F y G son «Fresar»; L es la lista del log)
   RED_PETRI: 'redPetri', // tecla R: vista de la red de Petri sobre la planta
   SILENCIO: 'silencio', // tecla N: activa o desactiva los sonidos (era M; M es el panel de Markov en la Fase 2)
   PANEL_MARKOV: 'panelMarkov', // tecla M: abre o cierra el panel de Markov (Fase 2, guía 5.6)
   EXPORTAR_LOG: 'exportarLog', // tecla E: exporta el Event Log (Fase 2, guía 5.6; «Cerrar pinza» pasó a S)
+  LISTA_LOG: 'listaLog', // tecla L: lista de los últimos eventos del log (Fase 2, guía 5.7.5; decisión F2-6)
   DEMO: 'demo', // tecla F2: modo demostración (el piloto juega solo); D es «Sacar pieza»
   PUNTERO: 'puntero', // el puntero se mueve: {x, y}
   ARRASTRE: 'arrastre', // arrastre con mouse o un dedo: {dx, dy}
@@ -148,7 +150,8 @@ export class GestorEntrada {
     else if (k === 'm') this._emitir(ACCIONES.PANEL_MARKOV);
     else if (k === 'e') this._emitir(ACCIONES.EXPORTAR_LOG);
     else if (k === '?') this._emitir(ACCIONES.AYUDA);
-    else if (k === 'l') this._emitir(ACCIONES.PANTALLA_COMPLETA);
+    else if (k === 'k') this._emitir(ACCIONES.PANTALLA_COMPLETA);
+    else if (k === 'l') this._emitir(ACCIONES.LISTA_LOG);
     else if (k === 'Escape') this._emitir(ACCIONES.CERRAR);
     else if (k === 'F1') {
       evento.preventDefault(); // evita la ayuda del navegador

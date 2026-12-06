@@ -231,8 +231,21 @@ export class CadenaMarkov {
    *   controlable de la Fase 1 que dispara el estado nuevo (por ejemplo «falla_husillo» al entrar en Ruptura), o null.
    */
   paso() {
+    return this.aplicar(this.sortear());
+  }
+
+  /**
+   * Sortea el siguiente estado SIN cambiar la cadena (el juego sortea al iniciar el fresado y aplica el paso al terminarlo).
+   * @returns {{desde:number, hacia:number}} Índices.
+   */
+  sortear() {
     const desde = this._i;
-    return this._registrar(desde, this._muestrear(this.matrizVigente(this._k)[desde]), false);
+    return { desde, hacia: this._muestrear(this.matrizVigente(this._k)[desde]) };
+  }
+
+  /** Aplica un paso ya sorteado con sortear() (o impuesto, con forzado = true). */
+  aplicar({ hacia, forzado = false }) {
+    return this._registrar(this._i, typeof hacia === 'number' ? hacia : this.indice(hacia), forzado);
   }
 
   /**

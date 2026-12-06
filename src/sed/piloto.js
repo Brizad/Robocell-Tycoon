@@ -13,11 +13,13 @@ const PALABRA_REPARACION = 'HCTCR'; // pertenece a ^H(CT?)+R$
 export class Piloto {
   /**
    * @param {import('./celda.js').Celda} celda
-   * @param {{periodo?:number}} [opciones] periodo: segundos de simulación entre acciones (1 s, como el
-   *   supuesto de clic del GDD, sección 15).
+   * @param {{periodo?:number, preventivo?:boolean}} [opciones] periodo: segundos de simulación entre acciones (1 s, como el
+   *   supuesto de clic del GDD, sección 15). preventivo (Fase 2): cambia la herramienta en cuanto entra en Alerta_Vibracion
+   *   (política del log MEJORADO de la guía 5.9).
    */
-  constructor(celda, { periodo = 1 } = {}) {
+  constructor(celda, { periodo = 1, preventivo = false } = {}) {
     this.celda = celda;
+    this.preventivo = preventivo;
     this.reloj = celda.reloj;
     this.periodo = periodo;
     this.activo = false;
@@ -65,7 +67,7 @@ export class Piloto {
     const accion = this._elegir();
     if (!accion) return null;
     const [maquina, evento, opciones] = accion;
-    const r = this.celda.solicitar(maquina, evento, opciones);
+    const r = evento === 'cambio_preventivo' ? this.celda.cambioPreventivo(maquina) : this.celda.solicitar(maquina, evento, opciones);
     if (!r.ok) throw new Error(`El piloto pidió ${maquina}.${evento} y fue rechazado: ${r.motivo}`);
     this.acciones++;
     if (maquina.startsWith('AGV')) this._ciclosDespachados++;
@@ -92,6 +94,12 @@ export class Piloto {
     // 1. Reparar una CNC en Falla con una palabra válida de la consola.
     for (const cnc of CNCS) {
       if (c.estado(cnc) === 'Falla' && !this._ocupada(cnc, 'reset')) return [cnc, 'reset', { palabra: PALABRA_REPARACION }];
+    }
+    // 1b. Fase 2, política preventiva: cambiar la herramienta en Alerta_Vibracion antes de volver a fresar.
+    if (this.preventivo) {
+      for (const cnc of CNCS) {
+        if (!this.bloqueadas.has(cnc) && c.motivoSinPreventivo(cnc) === null) return [cnc, 'cambio_preventivo'];
+      }
     }
     // 2. Iniciar el fresado de una CNC cargada (si el supervisor lo permite).
     for (const cnc of CNCS) {

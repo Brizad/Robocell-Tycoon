@@ -16,7 +16,8 @@ import { camaraLogica } from './camara.js';
 import { PANEL_MAQUINA } from '../disposicion.js';
 import { resaltable, fijarBorde } from './resaltar.js';
 import { alMantener } from './mantener.js';
-import { verbosDe, describir, progresoFresado, razones, textoTooltip } from '../sed/controles.js';
+import { verbosDe, verbosFase2De, describir, progresoFresado, razones, textoTooltip } from '../sed/controles.js';
+import { dibujarHerramienta, colorHerramienta } from '../arte/herramienta.js';
 
 const PANEL = PANEL_MAQUINA; // termina en y = 396: no tapa la barra de control (y 400) // docs/arte.md, sección 7 y docs/GDD.md, sección 18.2
 const ANCHO_UTIL = PANEL.ancho - 24; // ancho del contenido del panel
@@ -911,6 +912,10 @@ Regla: ${this.celda.razonSupervisor}`,
 
   /** Ícono sencillo de cada verbo (24 px) con centro en (cx, cy). */
   _iconoVerbo(g, id, cx, cy, color) {
+    if (id === 'herr1' || id === 'herr2') {
+      const estado = this.celda.herramientas?.estado(`CNC${id.slice(4)}`) ?? 'Nueva';
+      return dibujarHerramienta(g, estado, cx, cy, 0, colorHerramienta(estado), 1.2);
+    }
     g.lineStyle(3, color, 1);
     g.fillStyle(color, 1);
     const flecha = (dx) => {
@@ -961,8 +966,10 @@ Regla: ${this.celda.razonSupervisor}`,
     const estado = this.automata.estado;
     const consola = this._modoConsola; // CNC en Falla: la consola ocupa el sitio de los botones
     const contexto = this.tipo === 'CNC' ? { cnc: id } : {};
-    const ds = consola ? [] : verbosDe(id).map((v) => describir(c, v, contexto));
-    const columnas = ds.length > 3 ? 2 : 1;
+    // Fase 2: en el panel de una CNC, además, el cambio preventivo de su herramienta (guía 5.7.2).
+    const ids = c.herramientas ? [...verbosDe(id), ...verbosFase2De(id)] : verbosDe(id);
+    const ds = consola ? [] : ids.map((v) => describir(c, v, contexto));
+    const columnas = ds.length > 4 ? 2 : 1;
     const ancho = (ANCHO_UTIL - (columnas - 1) * 8) / columnas;
     const lugar = (i) => ({ x: ACC.x + (i % columnas) * (ancho + 8), y: ACC.y + Math.floor(i / columnas) * (ACC.alto + ACC.hueco) });
     const firma = [estado, consola, ...ds.map((d) => `${d.verbo}|${d.tipo}|${d.tip}`)].join('#');

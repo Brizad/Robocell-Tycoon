@@ -43,14 +43,17 @@ export const BOTONES = {
   sacar: boton(248, 400, 56, 46),
   cerrar: boton(308, 400, 56, 46),
   volver: boton(368, 400, 56, 46),
-  fresar1: boton(600, 400, 174, 46),
-  fresar2: boton(778, 400, 174, 46),
+  // Fase 2 (guía 5.7.2): cada «Fresar» cede 50 px al botón del cambio preventivo de su herramienta (teclas Y y U).
+  fresar1: boton(600, 400, 124, 46),
+  herr1: boton(728, 400, 46, 46),
+  fresar2: boton(778, 400, 124, 46),
+  herr2: boton(906, 400, 46, 46),
 };
 
 // Botón de la barra de control de cada verbo (ids de src/sed/controles.js).
 export const BOTON_DE_VERBO = {
   ir1: 'ir1', ir2: 'ir2', abrir: 'abrir', meter: 'meter', sacar: 'sacar', cerrar: 'cerrar', volver: 'volver',
-  fresar1: 'fresar1', fresar2: 'fresar2', agv1: 'despachoAGV1', agv2: 'despachoAGV2',
+  fresar1: 'fresar1', fresar2: 'fresar2', agv1: 'despachoAGV1', agv2: 'despachoAGV2', herr1: 'herr1', herr2: 'herr2',
 };
 
 // Panel de la máquina seleccionada (HUDMaquina): a la izquierda o a la derecha, de y = 56 a y = 396. No tapa la barra de control.

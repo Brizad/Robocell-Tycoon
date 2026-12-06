@@ -5,12 +5,16 @@
 /**
  * Cada paso pide UN botón (un evento del autómata) con una frase corta. Las pistas del siguiente paso solo existen aquí, en el tutorial.
  * objetivo: qué señala la flecha. {tipo:'barra', clave} (botón de la barra de control: id del verbo de src/sed/controles.js) |
- *           {tipo:'maquina', id} | {tipo:'ninguno'}.
+ *           {tipo:'maquina', id} | {tipo:'hud', clave} (botón «markov» o «log» del HUD, Fase 2) | {tipo:'ninguno'}.
  * evento: [máquina, evento]: el paso se cumple cuando ese evento ocurre en el modelo DESPUÉS del paso anterior (se consulta la
  *   bitácora de la Celda en orden; así un jugador rápido no se salta pasos y la guía puede avanzar varios de golpe).
- * hecho(celda, ctx): condición por estado, para los pasos sin evento. ctx = {hud: id de la máquina con el HUD abierto o null}.
+ * hecho(celda, ctx): condición por estado, para los pasos sin evento. ctx = {hud: id de la máquina con el HUD abierto o null,
+ *   panelMarkov: el panel de Markov está abierto, exportado: veces que se descargó el Event Log}.
  * minimo: milisegundos que el mensaje se queda aunque la condición ya se cumpla (para pasos que solo informan).
  */
+/** Fase 2: estado inicial de las herramientas en el tutorial (la de la CNC 2 en Alerta_Vibracion para practicar el cambio). */
+export const ESTADOS_TUTORIAL = { CNC1: 'Nueva', CNC2: 'Alerta_Vibracion' };
+
 export const PASOS = [
   { id: 'ir', mensaje: 'Manda el brazo a la CNC 1: pulsa «Ir a CNC 1» (tecla Z).', objetivo: { tipo: 'barra', clave: 'ir1' }, evento: ['BRAZO', 'mover'] },
   { id: 'llegar', mensaje: 'El brazo viaja 2 s. Espera a que llegue.', objetivo: { tipo: 'ninguno' }, evento: ['BRAZO', 'llegar'] },
@@ -23,6 +27,12 @@ export const PASOS = [
   { id: 'ir2', mensaje: 'Pieza lista. Manda el brazo otra vez a la CNC 1 (Z).', objetivo: { tipo: 'barra', clave: 'ir1' }, evento: ['BRAZO', 'mover'] },
   { id: 'abrir2', mensaje: 'Cuando llegue, abre la pinza (A).', objetivo: { tipo: 'barra', clave: 'abrir' }, evento: ['BRAZO', 'abrir_mandril'] },
   { id: 'sacar', mensaje: 'Saca la pieza (D). ¡Son 100 puntos!', objetivo: { tipo: 'barra', clave: 'sacar' }, evento: ['CNC1', 'descargar'] },
+  // Fase 2 (guía 5.8): estado de la herramienta, cambio preventivo, panel de Markov y exportación del log. En el tutorial la
+  // herramienta de la CNC 2 empieza en Alerta_Vibracion para practicar el cambio.
+  { id: 'herramienta', mensaje: 'Fase 2: el círculo junto a cada CNC es su herramienta. La de la CNC 2 vibra (naranja).', objetivo: { tipo: 'maquina', id: 'CNC2' }, minimo: 3500, hecho: () => true },
+  { id: 'preventivo', mensaje: 'Cámbiala antes de que se rompa: «Herramienta» de la CNC 2 (U). +30 puntos.', objetivo: { tipo: 'barra', clave: 'herr2' }, hecho: (c) => c.bitacora.some((e) => e.tipo === 'preventivo') },
+  { id: 'markov', mensaje: 'Pulsa M: el panel de Markov muestra la matriz P y el riesgo de Ruptura.', objetivo: { tipo: 'hud', clave: 'markov' }, hecho: (c, x) => !!x.panelMarkov },
+  { id: 'exportar', mensaje: 'Pulsa E: descarga el Event Log de la partida (CSV y XES).', objetivo: { tipo: 'hud', clave: 'log' }, hecho: (c, x) => (x.exportado ?? 0) > 0 },
   { id: 'agv', mensaje: 'Llegó metal. Atiende el AGV 1 (Q).', objetivo: { tipo: 'barra', clave: 'agv1' }, evento: ['AGV1', 'reservar'] },
   { id: 'ciclo', mensaje: 'El AGV descarga con la mesa y el robot. Mira el radar: amarillo y otra vez verde.', objetivo: { tipo: 'ninguno' }, evento: ['AGV1', 'fin_descarga'] },
   { id: 'deadlock1', mensaje: 'Ahora traba la celda a propósito. Atiende el AGV 1 (Q)…', objetivo: { tipo: 'barra', clave: 'agv1' }, evento: ['AGV1', 'reservar'] },
