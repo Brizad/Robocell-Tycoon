@@ -23,7 +23,7 @@ const send = (method, params = {}) => Promise.race([new Promise((r) => { pend[++
 const ev = async (x) => { const r = await send('Runtime.evaluate', { expression: x, returnByValue: true, awaitPromise: true }); if (r.exceptionDetails) console.log('  excepción:', x.slice(0, 90), r.exceptionDetails.exception?.description?.slice(0, 300)); return r.result?.value; };
 await send('Runtime.enable'); await send('Page.enable'); await send('Page.setDownloadBehavior', { behavior: 'deny' }); // las descargas no llegan a la carpeta del usuario await send('Emulation.setFocusEmulationEnabled', { enabled: true });
 const cuadros = async (k = 3) => { const f0 = (await ev('window.juego ? window.juego.loop.frame : -1')) ?? -1; for (let i = 0; i < 100; i++) { await sl(100); if (((await ev('window.juego ? window.juego.loop.frame : -1')) ?? -1) >= f0 + k) return; } };
-const VK = { KeyM: 77, KeyE: 69, KeyL: 76, Escape: 27, KeyU: 85, KeyY: 89 };
+const VK = { KeyM: 77, KeyE: 69, KeyL: 76, Escape: 27, KeyU: 85, KeyY: 89, KeyH: 72 };
 const tecla = async (key, code) => { for (const tp of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type: tp, key, code, windowsVirtualKeyCode: VK[code], text: tp === 'keyDown' && key.length === 1 ? key : undefined }); await cuadros(3); };
 fs.mkdirSync('docs/capturas', { recursive: true });
 const foto = async (nombre) => { await cuadros(4); for (let i = 0; i < 3; i++) { const s = await send('Page.captureScreenshot', { format: 'png' }); if (s.data) { fs.writeFileSync(`docs/capturas/fase2_${nombre}.png`, Buffer.from(s.data, 'base64')); return; } } console.log('  sin captura:', nombre); };
@@ -189,6 +189,31 @@ if (secciones === 'all' || secciones.includes('576')) {
   ok('5.7.6: XES «solo casos cerrados» con una traza por caso cerrado', x.trazas === x.cerrados && x.n.endsWith('_cerrados.xes'), `${x.n} · ${x.trazas} trazas`);
   await tecla('e', 'KeyE');
   ok('5.7.6: E otra vez cierra el menú', !(await ev(`${J}('HUDGeneral').menuExportarAbierto`)));
+}
+
+if (secciones === 'all' || secciones.includes('58')) {
+  await correr(240);
+  await ev(`(()=>{const P=${J}('PanelMarkov');P.abierto&&P.cerrar();const H=${J}('HUDGeneral');H.menuExportarAbierto&&H.alternarMenuExportar();H.listaLogAbierta&&H.alternarListaLog();${J}('Planta').reloj.pausar();return 1})()`); await cuadros(3);
+  await tecla('h', 'KeyH'); await cuadros(4);
+  const calor = JSON.parse(await ev(`JSON.stringify({v:${J}('Planta').mapaCalor.visible,e:${J}('Planta').registrador.esperasPorLugar()})`));
+  ok('5.8: H muestra el mapa de calor de las esperas calculado desde el registrador', calor.v && Object.values(calor.e).some((x) => x > 0), JSON.stringify(calor.e, (k, v) => (typeof v === 'number' ? Math.round(v) : v)));
+  await foto('58_mapa_calor');
+  await tecla('h', 'KeyH');
+  ok('5.8: H otra vez lo oculta', !(await ev(`${J}('Planta').mapaCalor.visible`)));
+  // Edge sin ventana (SwiftShader, sin GPU) no da fps reales: se compara con el panel cerrado y abierto, a x4. Los 60 fps se miden
+  // en un equipo normal con F1 (ver docs/REPORTE_FASE2.md).
+  await ev(`(()=>{const P=${J}('Planta');P.reloj.velocidad=4;P.reloj.reanudar();return 1})()`);
+  await sl(4000);
+  const fps0 = await ev(`window.juego.loop.actualFps`);
+  await ev(`(()=>{${J}('Planta').abrirPanelMarkov('CNC1');return 1})()`);
+  await ev(`${J}('PanelMarkov').elegirPestana(1)`);
+  await sl(4000);
+  const fps = await ev(`window.juego.loop.actualFps`);
+  ok('5.8: el panel de Markov abierto no baja los fps (x4; mismo equipo)', fps >= 0.85 * fps0, `${fps0.toFixed(1)} fps cerrado → ${fps.toFixed(1)} fps abierto`);
+  await ev(`${J}('Planta').reloj.pausar()`);
+  await foto('58_panel_barras');
+  await ev(`(()=>{const P=${J}('PanelMarkov');P.cerrar();return 1})()`); await cuadros(2);
+  await foto('58_planta');
 }
 
 if (secciones === 'all' || secciones.includes('577')) {

@@ -24,7 +24,9 @@ export class Resultados extends Phaser.Scene {
 
   create() {
     camaraLogica(this);
-    this.cameras.main.fadeIn(300, 22, 27, 34);
+    // Guía 5.8: transición de barrido (wipe) de izquierda a derecha al abrir Resultados.
+    const cortina = this.add.rectangle(0, 0, ANCHO, 540, COLORES.panel).setOrigin(0).setDepth(1000);
+    this.tweens.add({ targets: cortina, x: ANCHO, duration: 450, ease: 'Cubic.easeInOut', onComplete: () => cortina.destroy() });
     const planta = this.scene.get('Planta');
     this.planta = planta;
     this.abierto = true;

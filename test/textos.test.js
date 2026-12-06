@@ -65,14 +65,14 @@ test('las teclas de la ayuda y de la tabla de controles son las de la barra de c
   for (const v of VERBOS) assert.ok(!'1248PINMELKHTRYU'.includes(v.tecla), `${v.tecla} choca con otra función`);
 });
 
-test('Fase 2: M es el panel de Markov, E exporta el log, L lo lista, K es pantalla completa, Y y U cambian la herramienta', () => {
+test('Fase 2: M es el panel de Markov, E exporta el log, L lo lista, H es el mapa de calor, K es pantalla completa, Y y U cambian la herramienta', () => {
   const ayuda = ATAJOS.map((a) => a.join(' ')).join(' | ');
-  assert.ok(ayuda.includes('M · E · L panel de Markov · exportar · lista del log'));
+  assert.ok(ayuda.includes('M · E · L · H panel de Markov · exportar · lista del log · mapa de calor'));
   assert.ok(ayuda.includes('Y · U cambiar herramienta CNC 1 · CNC 2'));
   assert.ok(CONTROLES.some(([que, teclas]) => /herramienta/.test(que) && teclas === 'Y y U'));
   assert.ok(CONTROLES.some(([que, teclas]) => /pantalla completa/.test(que) && teclas.includes('K')));
   assert.ok(ayuda.includes('P · I · N pausa · inspector · silencio'));
-  assert.ok(CONTROLES.some(([que, teclas]) => /Markov/.test(que) && teclas === 'M, E y L'));
+  assert.ok(CONTROLES.some(([que, teclas]) => /Markov/.test(que) && teclas === 'M, E, L y H'));
   assert.ok(CONTROLES.some(([que, teclas]) => /Silenciar/.test(que) && teclas.startsWith('N')));
   assert.equal(VERBOS.find((v) => v.id === 'cerrar').tecla, 'S');
   assert.ok(CONTROLES.length <= 17, 'la tabla de controles del título tiene sitio para 17 filas');

@@ -8,6 +8,7 @@ import { GestorEntrada, ACCIONES } from '../entrada/gestorEntrada.js';
 import { MODELOS, MARKOV } from '../modelos.js';
 import { Herramientas } from '../sed/herramientas.js';
 import { Registrador } from '../telemetria/registrador.js';
+import { MapaCalor } from '../entidades/MapaCalor.js';
 import { ESTADOS_TUTORIAL } from '../sed/tutorial.js';
 import { Celda } from '../sed/celda.js';
 import { Piloto } from '../sed/piloto.js';
@@ -125,6 +126,7 @@ export class Planta extends Phaser.Scene {
     this._vigilarFps(dt);
     this.reloj.avanzar(dt * this.reloj.velocidad);
     this._dibujar();
+    this.mapaCalor?.actualizar();
   }
 
   // ---- Dibujo estático ----
@@ -228,6 +230,7 @@ export class Planta extends Phaser.Scene {
     this.estaciones = new Estaciones(this, this.celda);
     this.etiquetas = new Etiquetas(this, this.celda, () => this.fichas);
     this.vistaRed = new VistaRed(this, this.celda, () => this.fichas);
+    this.mapaCalor = new MapaCalor(this, () => this.registrador); // tecla H (guía 5.8)
     this.piezas = new Piezas(this, this.celda, () => this.entidades);
     this.efectos = new Efectos(this, this.celda, () => this.entidades);
     this.piezas.efectos = this.efectos;
@@ -260,6 +263,11 @@ export class Planta extends Phaser.Scene {
       if (e.tipo === 'controlador') {
         this.fichas.destruir();
         this.fichas = new FichasPlanta(this, this.celda);
+      }
+      // Fase 2 (guía 5.8): bloom breve al entrar en un estado peligroso de la herramienta y temblor leve en la Ruptura.
+      if (e.tipo === 'markov' && e.hacia !== e.desde && (e.hacia === 'Alerta_Vibracion' || e.hacia === 'Ruptura')) {
+        this.efectos.pulsoBloom(e.hacia === 'Ruptura' ? 700 : 450);
+        if (e.hacia === 'Ruptura') this.cameras.main.shake(250, 0.004);
       }
       if (e.tipo === 'restaurado') {
         this.piloto.reprogramar();
@@ -424,6 +432,11 @@ export class Planta extends Phaser.Scene {
       const h = hud();
       if (h.consolaAbierta) return;
       this.vistaRed.alternar();
+    });
+    e.on(ACCIONES.MAPA_CALOR, () => {
+      // Con la consola de reparación abierta, H es una letra de la palabra (H C T C R): no abre el mapa.
+      if (hud().consolaAbierta) return;
+      this.mapaCalor.alternar();
     });
     e.on(ACCIONES.CERRAR, () => {
       // Esc cierra primero la ayuda, luego el menú de pausa y por último los paneles.

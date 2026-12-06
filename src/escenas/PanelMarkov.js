@@ -123,6 +123,8 @@ export class PanelMarkov extends Phaser.Scene {
     const firma = [memoria.pestana, memoria.cnc, c.estado, c.k, memoria.n, memoria.desde, memoria.m, memoria.nCK, memoria.conjunta, this.herramientas.repuestos, this.herramientas.pasos].join('|');
     if (firma === this._firma) return;
     this._firma = firma;
+    this._tweenBarras?.remove();
+    this._tweenBarras = null;
     this.contenido.removeAll(true);
     this.dinamico.clear();
     [this._matriz, this._transitorio, this._chapman, this._largoPlazo, this._datos][memoria.pestana].call(this);
@@ -225,16 +227,28 @@ export class PanelMarkov extends Phaser.Scene {
       g.lineBetween(bx - 6, base - q * h, bx + 4 * (bw + sep), base - q * h);
       this._t(bx - 10, base - q * h, num(q, 2), { fontSize: '9px', color: GRIS }, [1, 0.5]);
     }
-    dist.forEach((p, j) => {
-      const e = c.estados[j];
-      const hx = bx + j * (bw + sep);
-      const alto = Math.max(0, p * h);
-      g.fillStyle(colorHerramienta(e), 1);
-      if (alto > 4) g.fillRoundedRect(hx, base - alto, bw, alto, { tl: 4, tr: 4, bl: 0, br: 0 });
-      else if (alto > 0) g.fillRect(hx, base - alto, bw, alto);
-      this._t(hx + bw / 2, base - alto - 14, num(p, 4), { fontSize: '11px', fontStyle: 'bold' }, [0.5, 0]);
-      this._t(hx + bw / 2, base + 4, CORTO[e], { fontSize: '10px', color: GRIS }, [0.5, 0]);
+    // Guía 5.8: las barras crecen con un tween desde los valores anteriores (al mover n o al llegar un paso nuevo).
+    const previa = this._barrasPrev?.length === dist.length ? this._barrasPrev : dist.map(() => 0);
+    this._barrasPrev = dist;
+    const gb = this._g();
+    const valores = dist.map((p, j) => {
+      this._t(bx + j * (bw + sep) + bw / 2, base + 4, CORTO[c.estados[j]], { fontSize: '10px', color: GRIS }, [0.5, 0]);
+      return this._t(bx + j * (bw + sep) + bw / 2, base - 14, '', { fontSize: '11px', fontStyle: 'bold' }, [0.5, 0]);
     });
+    const dibujarBarras = (k) => {
+      gb.clear();
+      dist.forEach((p, j) => {
+        const v = previa[j] + (p - previa[j]) * k;
+        const hx = bx + j * (bw + sep);
+        const alto = Math.max(0, v * h);
+        gb.fillStyle(colorHerramienta(c.estados[j]), 1);
+        if (alto > 4) gb.fillRoundedRect(hx, base - alto, bw, alto, { tl: 4, tr: 4, bl: 0, br: 0 });
+        else if (alto > 0) gb.fillRect(hx, base - alto, bw, alto);
+        valores[j].setText(num(v, 4)).setY(base - alto - 14);
+      });
+    };
+    dibujarBarras(0);
+    this._tweenBarras = this.tweens.addCounter({ from: 0, to: 1, duration: 320, ease: 'Cubic.easeOut', onUpdate: (tw) => dibujarBarras(tw.getValue()) });
     g.lineStyle(1, COLORES.texto, 0.6).lineBetween(bx - 6, base, bx + 4 * (bw + sep), base);
     this._t(x + 20, y + 84, `π^(${n}) = π^(0) · P^${n} con π^(0) en ${desde} (vector con un 1 en ese estado)`, { fontSize: '11px', color: GRIS });
 

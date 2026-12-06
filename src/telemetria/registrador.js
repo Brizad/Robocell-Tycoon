@@ -331,6 +331,34 @@ export class Registrador {
     return this._casos.filter((c) => c.resultado === 'terminada').map((c) => ({ id: c.id, ciclo: ultimo.get(c.id) - primero.get(c.id) }));
   }
 
+  /**
+   * Espera acumulada (s) por lugar de la planta, para el mapa de calor (guía 5.8, tecla H). Entre el fin de una actividad y el
+   * inicio de la siguiente el caso espera en el lugar de la siguiente: MESA (antes de Cargar_CNC), la CNC (antes de Fresar o de
+   * Descargar_CNC) e INSPECCION (cola del inspector). Lo que Transportar_AGV dura de más sobre el viaje y la descarga nominales
+   * (4 s + 5 s) es la espera del AGV en su estación (S1 o S2).
+   */
+  esperasPorLugar({ viajeNominal = 9 } = {}) {
+    const esperas = { MESA: 0, CNC1: 0, CNC2: 0, S1: 0, S2: 0, INSPECCION: 0 };
+    const porCaso = new Map();
+    for (const e of this._eventos) {
+      if (!porCaso.has(e.caso)) porCaso.set(e.caso, []);
+      porCaso.get(e.caso).push(e);
+    }
+    const cncDe = new Map(this._casos.map((c) => [c.id, c.cnc]));
+    for (const [id, lista] of porCaso) {
+      lista.sort((a, b) => a.ini - b.ini || a.seq - b.seq);
+      lista.forEach((e, i) => {
+        if (e.actividad === 'Transportar_AGV') esperas[e.recurso === 'AGV_1' ? 'S1' : 'S2'] += Math.max(0, e.fin - e.ini - viajeNominal);
+        if (i === 0) return;
+        const espera = Math.max(0, e.ini - lista[i - 1].fin);
+        if (e.actividad === 'Cargar_CNC') esperas.MESA += espera;
+        else if (e.actividad === 'Fresar' || e.actividad === 'Descargar_CNC') esperas[cncDe.get(id)] += espera;
+        else if (e.actividad === 'Inspeccionar') esperas.INSPECCION += espera;
+      });
+    }
+    return esperas;
+  }
+
   /** Frecuencia de cada actividad en el log. */
   frecuenciasActividad() {
     const f = {};

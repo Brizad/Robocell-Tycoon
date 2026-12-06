@@ -11,7 +11,7 @@
   "piezasMax": 13,
   "margen": 7,
   "tiempoAlGanar": 88.6,
-  "puntaje": 803,
+  "puntaje": 806,
   "entregasPerdidas": 0,
   "bloqueos": 0,
   "deadlocks": 0
@@ -28,7 +28,7 @@
   "piezasMax": 11,
   "margen": 5,
   "tiempoAlGanar": 92.4,
-  "puntaje": 807,
+  "puntaje": 809,
   "entregasPerdidas": 0,
   "bloqueos": 0,
   "deadlocks": 0
@@ -45,7 +45,7 @@
   "piezasMax": 8,
   "margen": 2,
   "tiempoAlGanar": 141.5,
-  "puntaje": 933,
+  "puntaje": 936,
   "entregasPerdidas": 0,
   "bloqueos": 0,
   "deadlocks": 0
@@ -62,7 +62,7 @@
   "piezasMax": 13,
   "margen": 5,
   "tiempoAlGanar": 111.2,
-  "puntaje": 1099,
+  "puntaje": 1109,
   "entregasPerdidas": 0,
   "bloqueos": 0,
   "deadlocks": 0
@@ -79,7 +79,7 @@
   "piezasMax": 10,
   "margen": 2,
   "tiempoAlGanar": 138.4,
-  "puntaje": 1203,
+  "puntaje": 1214,
   "entregasPerdidas": 0,
   "bloqueos": 0,
   "deadlocks": 0
@@ -96,7 +96,7 @@
   "piezasMax": 7,
   "margen": -1,
   "tiempoAlGanar": 0,
-  "puntaje": 1179,
+  "puntaje": 1188,
   "entregasPerdidas": 0,
   "bloqueos": 0,
   "deadlocks": 0
@@ -113,7 +113,7 @@
   "piezasMax": 11,
   "margen": 2,
   "tiempoAlGanar": 152.8,
-  "puntaje": 1374,
+  "puntaje": 1383,
   "entregasPerdidas": 0,
   "bloqueos": 0,
   "deadlocks": 0
@@ -130,7 +130,7 @@
   "piezasMax": 9,
   "margen": 0,
   "tiempoAlGanar": 171.6,
-  "puntaje": 1437,
+  "puntaje": 1446,
   "entregasPerdidas": 1.6,
   "bloqueos": 0,
   "deadlocks": 0
@@ -147,7 +147,7 @@
   "piezasMax": 6,
   "margen": -3,
   "tiempoAlGanar": 0,
-  "puntaje": 1189,
+  "puntaje": 1195,
   "entregasPerdidas": 0.2,
   "bloqueos": 0,
   "deadlocks": 0

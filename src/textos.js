@@ -15,7 +15,7 @@ export const CONTROLES = [
   ['Consola de reparación', 'H, C, T, R, Retroceso y Enter', 'Botones de comandos'],
   ['Velocidad x1, x2, x4 y x8', '1, 2, 4 y 8', 'Botones x1, x2, x4, x8'],
   ['Pausa y menú, y ayuda', 'P y ?', 'Botones de pausa y "?"'],
-  ['Panel de Markov, exportar y lista del log (Fase 2)', 'M, E y L', 'Botones «Markov» y «Log»'],
+  ['Panel de Markov, exportar, lista del log y mapa de calor (Fase 2)', 'M, E, L y H', 'Botones «Markov» y «Log»'],
   ['Inspector (ecuación de estado y árbol)', 'I', 'Botón "Insp."'],
   ['Vista de la red de Petri', 'R', 'Botón "Red"'],
   ['Mover y acercar la cámara', 'Arrastrar y rueda', 'Arrastrar y pellizco'],
@@ -69,7 +69,7 @@ export const ATAJOS = [
   ['Q · W', 'atender AGV 1 · AGV 2'],
   ['1 · 2 · 4 · 8', 'velocidad x1 · x2 · x4 · x8'],
   ['P · I · N', 'pausa · inspector · silencio'],
-  ['M · E · L', 'panel de Markov · exportar · lista del log'],
+  ['M · E · L · H', 'panel de Markov · exportar · lista del log · mapa de calor de las esperas'],
   ['Y · U', 'cambiar herramienta CNC 1 · CNC 2'],
 ];
 

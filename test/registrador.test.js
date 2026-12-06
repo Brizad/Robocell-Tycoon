@@ -149,3 +149,13 @@ test('resumen del HUD y lista de los últimos 10 eventos', () => {
   assert.equal(registrador.ultimos(10).length, 10);
   assert.ok(registrador.tiemposDeCiclo().every((c) => c.ciclo > 0));
 });
+
+test('mapa de calor (guía 5.8): las esperas por lugar salen del log y no son negativas', () => {
+  const { reloj, celda, registrador } = nueva();
+  new Piloto(celda).activar();
+  reloj.avanzar(600);
+  const esp = registrador.esperasPorLugar();
+  assert.deepEqual(Object.keys(esp).sort(), ['CNC1', 'CNC2', 'INSPECCION', 'MESA', 'S1', 'S2']);
+  assert.ok(Object.values(esp).every((v) => v >= 0));
+  assert.ok(esp.CNC1 + esp.CNC2 + esp.MESA > 0, 'con el piloto hay esperas en las máquinas o en la mesa');
+});
