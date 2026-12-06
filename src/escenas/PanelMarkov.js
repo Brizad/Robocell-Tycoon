@@ -6,6 +6,7 @@ import { COLORES, TEXTO_HEX, UMBRAL_AVISO, PASOS_AVISO } from '../config.js';
 import { camaraLogica } from './camara.js';
 import { colorHerramienta, mezclar } from '../arte/herramienta.js';
 import { resaltable } from './resaltar.js';
+import { conclusionChi2 } from '../sed/markov.js';
 
 export const PANEL_MARKOV = { x: 160, y: 70, ancho: 640, alto: 400 };
 const PESTANAS = ['Matriz', 'Transitorio', 'Chapman-Kolmogorov', 'Largo plazo', 'Datos de la partida'];
@@ -18,8 +19,17 @@ const CORTO = { Nueva: 'Nueva', Desgaste_Medio: 'Desgaste', Alerta_Vibracion: 'A
 export const num = (x, d = 4) => (Number.isFinite(x) ? x.toFixed(d).replace('.', ',').replace(/^-(0,0+)$/, '$1') : '∞');
 const vec = (v, d = 4) => `(${v.map((x) => num(x, d)).join('; ')})`;
 
+/** Rayas a 45° dentro de un rectángulo (textura de la barra observada, docs/arte.md 13.4). */
+function rayar(g, rx, ry, rw, rh, paso = 5) {
+  g.lineStyle(1, COLORES.panel, 0.7);
+  for (let k = -rh; k < rw; k += paso) {
+    const s0 = Math.max(0, -k), s1 = Math.min(rh, rw - k);
+    if (s1 > s0) g.lineBetween(rx + k + s0, ry + rh - s0, rx + k + s1, ry + rh - s1);
+  }
+}
+
 // Lo que el panel recuerda entre aperturas (pestaña, CNC y deslizadores).
-const memoria = { pestana: 0, cnc: 'CNC1', n: 3, desde: 'actual', m: 2, nCK: 3 };
+const memoria = { pestana: 0, cnc: 'CNC1', n: 3, desde: 'actual', m: 2, nCK: 3, conjunta: true };
 
 export class PanelMarkov extends Phaser.Scene {
   constructor() {
@@ -106,11 +116,11 @@ export class PanelMarkov extends Phaser.Scene {
     if (!this.cadena) return;
     const c = this.cadena;
     const k = this.planta.markov?.k ?? 0;
-    this.txtSub.setText(`${memoria.cnc === 'CNC1' ? 'CNC 1' : 'CNC 2'} · herramienta en ${c.estado} · pasos de esta cadena: ${c.k} · paso k del reloj = ${k}`);
+    this.txtSub.setText(`${memoria.cnc === 'CNC1' ? 'CNC 1' : 'CNC 2'} · herramienta en ${c.estado} · pasos: ${c.k} · reloj k = ${k}`);
     for (const [cnc, s] of Object.entries(this.selector)) s.r.setFillStyle(cnc === memoria.cnc ? COLORES.mantenimiento : COLORES.banda);
     this.pestanas.forEach((p, i) => p.r.setFillStyle(i === memoria.pestana ? COLORES.mantenimiento : COLORES.banda));
     // Se redibuja solo si algo cambió (estado de la cadena, pestaña, CNC, deslizadores o datos de la partida).
-    const firma = [memoria.pestana, memoria.cnc, c.estado, c.k, memoria.n, memoria.desde, memoria.m, memoria.nCK, this.herramientas.repuestos].join('|');
+    const firma = [memoria.pestana, memoria.cnc, c.estado, c.k, memoria.n, memoria.desde, memoria.m, memoria.nCK, memoria.conjunta, this.herramientas.repuestos, this.herramientas.pasos].join('|');
     if (firma === this._firma) return;
     this._firma = firma;
     this.contenido.removeAll(true);
@@ -303,16 +313,123 @@ export class PanelMarkov extends Phaser.Scene {
     this._t(x + 214, y0 + 4 * ch + 34, 'Cada celda (i, j): probabilidad de ir del estado i al j en ese número de pasos.', { fontSize: '10px', color: GRIS });
   }
 
-  // ---- Pestañas de la sección 5.7.4 ----
+  // ---- Pestaña «Largo plazo» (sección 5.7.4) ----
 
   _largoPlazo() {
-    const { x, y, ancho } = PANEL_MARKOV;
-    this._t(x + ancho / 2, y + 200, 'Largo plazo: sección 5.7.4 de la guía.', { color: GRIS }, [0.5, 0.5]);
+    const c = this.cadena;
+    const h = this.herramientas;
+    const { x, y } = PANEL_MARKOV;
+    const pi = c.estacionaria();
+    const ret = c.retornoMedio();
+    const clas = c.clasificar();
+    // Clasificación de estados.
+    this._t(x + 20, y + 82, 'Clasificación de estados', { fontStyle: 'bold' });
+    const cols = [x + 20, x + 118, x + 158, x + 238];
+    ['Estado', 'Clase', 'Tipo', 'Periodo'].forEach((e, k) => this._t(cols[k], y + 100, e, { fontSize: '10px', color: GRIS }));
+    clas.estados.forEach((e, i) => {
+      const yy = y + 116 + i * 17;
+      const g = this._g();
+      g.fillStyle(colorHerramienta(e.estado), 1).fillRect(cols[0], yy + 2, 9, 9);
+      this._t(cols[0] + 13, yy, CORTO[e.estado], { fontSize: '11px' });
+      this._t(cols[1] + 8, yy, String(e.clase), { fontSize: '11px' });
+      this._t(cols[2], yy, e.tipo, { fontSize: '11px' });
+      this._t(cols[3] + 14, yy, String(e.periodo ?? '—'), { fontSize: '11px' });
+    });
+    this._t(x + 20, y + 186, clas.ergodica ? 'Una sola clase, recurrente y aperiódica: la cadena es ERGÓDICA\n(existe π y no depende del estado inicial).' : 'La cadena no es ergódica.', { fontSize: '10px', color: TEXTO_HEX.operacion, lineSpacing: 2 });
+    // Versión absorbente (vida útil de una herramienta nueva).
+    const a = c.absorcion([c.json.peligroso ?? 'Ruptura']);
+    if (a) {
+      this._t(x + 20, y + 222, 'Vida útil (Ruptura absorbente): N = (I − Q)⁻¹', { fontSize: '11px', fontStyle: 'bold' });
+      a.N.forEach((fila, i) => this._t(x + 20, y + 240 + i * 14, `${CORTO[a.transitorios[i]].padEnd(9)} ${fila.map((v) => num(v, 2).padStart(5)).join('  ')}`, { fontSize: '10px', fontFamily: 'Consolas, monospace' }));
+      this._t(x + 20, y + 286, `t = N·1 = ${vec(a.t, 2)} pasos · B = ${vec(a.B.map((r) => r[0]), 0)}`, { fontSize: '10px' });
+      this._t(x + 20, y + 300, `Una herramienta nueva dura ${num(a.t[0], 1)} fresados en promedio (${num(a.t[0] * 10, 0)} s).`, { fontSize: '10px', color: GRIS });
+      this._t(x + 20, y + 314, `P(Ruptura en 10) = ${num(c.probLlegarEn(10, 'Ruptura', 'Nueva'), 4)} · en 20 = ${num(c.probLlegarEn(20, 'Ruptura', 'Nueva'), 4)}`, { fontSize: '10px', color: GRIS });
+    }
+
+    // Barras agrupadas: π teórico (relleno) contra frecuencia observada (mismo color, 45 % y rayado).
+    const fr = h.frecuencias();
+    const bx = x + 350, base = y + 246, alto = 110, grupo = 64, bw = 24;
+    const g = this._g();
+    this._t(bx - 10, y + 82, 'π teórico y frecuencia observada', { fontSize: '11px', fontStyle: 'bold' });
+    this._t(bx - 10, y + 96, `(las 2 CNC, ${fr.total} pasos)`, { fontSize: '9px', color: GRIS });
+    g.lineStyle(1, COLORES.banda, 0.5);
+    for (const q of [0.25, 0.5]) g.lineBetween(bx - 4, base - q * alto * 2, bx + 4 * grupo, base - q * alto * 2);
+    pi.forEach((p, j) => {
+      const e = c.estados[j];
+      const col = colorHerramienta(e);
+      const gx = bx + j * grupo;
+      const h1 = Math.min(alto, p * alto * 2), h2 = Math.min(alto, fr.frecuencias[j] * alto * 2);
+      g.fillStyle(col, 1).fillRect(gx, base - h1, bw, h1);
+      g.fillStyle(col, 0.45).fillRect(gx + bw + 2, base - h2, bw, h2);
+      rayar(g, gx + bw + 2, base - h2, bw, h2); // rayado diagonal de la barra observada
+      this._t(gx + bw / 2, base - h1 - 12, num(p, 3), { fontSize: '9px' }, [0.5, 0]);
+      this._t(gx + bw * 1.5 + 2, base - h2 - 24, num(fr.frecuencias[j], 3), { fontSize: '9px', color: GRIS }, [0.5, 0]);
+      this._t(gx + bw + 1, base + 4, CORTO[e], { fontSize: '9px', color: GRIS }, [0.5, 0]);
+      this._t(gx + bw + 1, base + 16, `1/π = ${num(ret[j], 2)}`, { fontSize: '9px' }, [0.5, 0]);
+    });
+    g.lineStyle(1, COLORES.texto, 0.6).lineBetween(bx - 4, base, bx + 4 * grupo, base);
+    this._t(bx - 10, base + 30, 'Relleno: π · claro rayado: observado · 1/π: pasos medios para volver', { fontSize: '9px', color: GRIS });
+
+    // Calculadora de dimensionamiento (GDD 19.8): repuestos de herramienta.
+    const d = h.dimensionamiento();
+    const cy = y + 284, cx = x + 336, cw = 292;
+    const caja = this._g();
+    caja.lineStyle(1, COLORES.mantenimiento, 0.8).strokeRect(cx, cy - 4, cw, 92);
+    this._t(cx + 8, cy, 'Dimensionamiento: repuestos de herramienta', { fontSize: '11px', fontStyle: 'bold' });
+    this._t(cx + 8, cy + 16, [
+      `${d.cncs} CNC × π_Ruptura = ${num(d.rotasPorPaso, 3)} rotas en promedio por paso`,
+      `${d.fresadosPorTurno} fresados/turno × ${num(d.piRuptura, 4)} = ${num(d.rupturasPorTurno, 2)} rupturas → recomendados: ${d.recomendados}`,
+    ].join('\n'), { fontSize: '9px', lineSpacing: 2 });
+    const quedan = h.repuestos;
+    this._t(cx + 8, cy + 50, `Almacén (Repuestos): ${quedan === Infinity ? '∞' : quedan}`, { fontSize: '11px', fontStyle: 'bold', color: quedan < d.recomendados ? TEXTO_HEX.espera : TEXTO_HEX.operacion });
+    this._boton(cx + cw - 104, cy + 42, 96, 'Comprar −20', () => {
+      const r = this.celda.comprarRepuesto();
+      if (!r.ok) this.planta.scene.get('HUDGeneral')?.alertas?.avisar(r.motivo === 'almacen_lleno' ? 'El almacén de repuestos está lleno (9).' : 'Ahora no se puede comprar.', 'espera');
+      this._firma = '';
+    }, quedan !== Infinity && !this.celda.terminado);
+    this._t(cx + 8, cy + 74, 'Comprar dispara tr_comprar: +1 ficha en Repuestos.', { fontSize: '9px', color: GRIS });
   }
 
+  // ---- Pestaña «Datos de la partida» (sección 5.7.4) ----
+
   _datos() {
-    const { x, y, ancho } = PANEL_MARKOV;
-    this._t(x + ancho / 2, y + 200, 'Datos de la partida: sección 5.7.4 de la guía.', { color: GRIS }, [0.5, 0.5]);
+    const h = this.herramientas;
+    const c = memoria.conjunta === false ? this.cadena : h.cadenaConjunta();
+    const { x, y } = PANEL_MARKOV;
+    const Pe = c.matrizEstimada();
+    this._boton(x + 420, y + 80, 96, 'Esta CNC', () => { memoria.conjunta = false; }, memoria.conjunta !== false ? true : false);
+    this._boton(x + 522, y + 80, 96, 'Las dos CNC', () => { memoria.conjunta = true; }, memoria.conjunta === false);
+    this._t(x + 20, y + 84, `P estimada: p̂_ij = n_ij / n_i (${memoria.conjunta === false ? memoria.cnc.replace('CNC', 'CNC ') : 'las dos CNC'})`, { fontStyle: 'bold' });
+    this._t(x + 20, y + 264, 'Entre paréntesis: p̂ − p (verde si |p̂ − p| < 0,05). Los cambios preventivos no cuentan: no son pasos de P.', { fontSize: '9px', color: GRIS });
+    const x0 = x + 130, y0 = y + 128, cw = 92, ch = 32;
+    c.estados.forEach((e, j) => this._t(x0 + j * cw + cw / 2, y0 - 16, CORTO[e], { fontSize: '10px', color: GRIS }, [0.5, 0]));
+    this._t(x0 + 4 * cw + 30, y0 - 16, 'n_i', { fontSize: '10px', color: GRIS }, [0.5, 0]);
+    const g = this._g();
+    c.estados.forEach((e, i) => {
+      const yy = y0 + i * ch;
+      g.fillStyle(colorHerramienta(e), 1).fillRect(x + 20, yy + ch / 2 - 5, 10, 10);
+      this._t(x + 34, yy + ch / 2, CORTO[e], { fontSize: '11px' }, [0, 0.5]);
+      const ni = c.conteos[i].reduce((a, b) => a + b, 0);
+      this._t(x0 + 4 * cw + 30, yy + ch / 2, String(ni), { fontSize: '11px', fontStyle: 'bold' }, [0.5, 0.5]);
+      c.estados.forEach((_, j) => {
+        const p = c.P[i][j];
+        const ph = Pe[i] ? Pe[i][j] : null;
+        g.fillStyle(mezclar(ESCALA[0], ESCALA[1], ph ?? 0), 1).fillRect(x0 + j * cw + 1, yy + 1, cw - 2, ch - 2);
+        if (ph === null) { this._t(x0 + j * cw + cw / 2, yy + ch / 2, '—', { color: GRIS }, [0.5, 0.5]); return; }
+        const dif = ph - p;
+        const oscuro = ph >= 0.5;
+        this._t(x0 + j * cw + cw / 2 - 2, yy + ch / 2, num(ph, 3), { fontSize: '11px', fontStyle: 'bold', color: oscuro ? '#161b22' : TEXTO_HEX.texto }, [1, 0.5]);
+        this._t(x0 + j * cw + cw / 2 + 2, yy + ch / 2, `(${dif >= 0 ? '+' : ''}${num(dif, 3)})`, { fontSize: '9px', color: Math.abs(dif) < 0.05 ? (oscuro ? '#1b5e35' : TEXTO_HEX.operacion) : TEXTO_HEX.espera }, [0, 0.5]);
+      });
+    });
+    // Prueba chi-cuadrado.
+    const r = c.chiCuadrado();
+    const cy = y + 280;
+    const caja = this._g();
+    caja.lineStyle(1, r.rechaza ? COLORES.fallo : COLORES.operacion, 0.9).strokeRect(x + 20, cy, 600, 76);
+    this._t(x + 30, cy + 6, `Prueba chi-cuadrado (α = 0,05) con ${r.transiciones} transiciones observadas`, { fontSize: '11px', fontStyle: 'bold' });
+    this._t(x + 30, cy + 24, `χ² = ${num(r.estadistico, 3)}   ·   grados de libertad = ${r.gl}   ·   valor p = ${num(r.valorP, 3)}`, { fontSize: '13px', fontStyle: 'bold', color: TEXTO_HEX.espera });
+    this._t(x + 30, cy + 46, conclusionChi2(r), { fontSize: '11px', color: r.rechaza ? TEXTO_HEX.fallo : TEXTO_HEX.operacion, wordWrap: { width: 580 } });
   }
 
   // ---- Escena ----

@@ -86,6 +86,40 @@ export class Herramientas {
     return { visitas: v, frecuencias: v.map((x) => (total ? x / total : 0)), total };
   }
 
+  /**
+   * Las dos cadenas juntas (misma P): suma los conteos n_ij y las visitas para estimar P y hacer la prueba chi-cuadrado con más
+   * datos (guía 5.7.4). No usa el generador.
+   */
+  cadenaConjunta() {
+    const c = new CadenaMarkov(this.json, () => 0, { estadoInicial: this.json.estados[0] });
+    const n = this.json.estados.length;
+    c.conteos = Array.from({ length: n }, (_, i) => Array.from({ length: n }, (_, j) => this.cncs.reduce((s, x) => s + this.cadenas[x].conteos[i][j], 0)));
+    c.visitas = Array.from({ length: n }, (_, j) => this.cncs.reduce((s, x) => s + this.cadenas[x].visitas[j], 0));
+    c._k = this.pasos;
+    return c;
+  }
+
+  /**
+   * Dimensionamiento (guía 5.7.4, calculadora del GDD 19.8): herramientas rotas esperadas y repuestos recomendados por turno.
+   * @param {number} fresadosPorTurno Fresados que se esperan en un turno (por defecto el máximo: 2 CNC × 18 ciclos de 10 s).
+   */
+  dimensionamiento(fresadosPorTurno = this.cncs.length * 18) {
+    const pi = this.cadenas[this.cncs[0]].estacionaria();
+    const iR = this.json.estados.indexOf(this.peligroso);
+    const iA = this.json.estados.indexOf('Alerta_Vibracion');
+    const rotasPorPaso = this.cncs.length * pi[iR];
+    const rupturasPorTurno = fresadosPorTurno * pi[iR];
+    return {
+      piRuptura: pi[iR],
+      piAlerta: iA >= 0 ? pi[iA] : 0,
+      cncs: this.cncs.length,
+      rotasPorPaso, // ocupación esperada: herramientas rotas en promedio en cada paso
+      fresadosPorTurno,
+      rupturasPorTurno,
+      recomendados: Math.ceil(rupturasPorTurno),
+    };
+  }
+
   // ---- Fresado ----
 
   /**

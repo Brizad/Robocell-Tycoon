@@ -166,3 +166,23 @@ test('la herramienta conserva su estado de un turno al siguiente (continuacion)'
   assert.equal(h2.estado('CNC2'), herramientas.estado('CNC2'));
   assert.equal(h2.rng.obtenerEstado(), herramientas.rng.obtenerEstado());
 });
+
+test('dimensionamiento (guía 5.7.4): 2 CNC × π_Ruptura = 0,129 rotas por paso; 36 fresados por turno → 2,32 rupturas, 3 repuestos', () => {
+  const h = new Herramientas({ json: CADENA, redRepuestos: RED_REP });
+  const d = h.dimensionamiento();
+  assert.equal(d.rotasPorPaso.toFixed(3), '0.129');
+  assert.equal(d.fresadosPorTurno, 36);
+  assert.equal(d.rupturasPorTurno.toFixed(2), '2.32');
+  assert.equal(d.recomendados, 3);
+});
+
+test('la cadena conjunta suma los conteos de las dos CNC sin usar el generador', () => {
+  const { reloj, celda, herramientas } = nueva({ repuestos: Infinity });
+  new Piloto(celda, { periodo: 0.8 }).activar();
+  reloj.avanzar(600);
+  const rng = herramientas.rng.obtenerEstado();
+  const c = herramientas.cadenaConjunta();
+  assert.equal(herramientas.rng.obtenerEstado(), rng);
+  assert.equal(c.transiciones, herramientas.cadenas.CNC1.transiciones + herramientas.cadenas.CNC2.transiciones);
+  assert.equal(c.chiCuadrado().imposibles, 0);
+});

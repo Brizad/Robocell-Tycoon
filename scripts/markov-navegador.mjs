@@ -110,5 +110,32 @@ if (secciones === 'all' || secciones.includes('573')) {
   await ev(`(()=>{${J}('Planta').reloj.reanudar();return 1})()`);
 }
 
+if (secciones === 'all' || secciones.includes('574')) {
+  const k = await hastaPasos(1000);
+  ok('5.7.4: 1000 pasos de herramienta con el piloto a x8', k >= 1000, `${k} pasos`);
+  await ev(`(()=>{${J}('Planta').reloj.pausar();return 1})()`);
+  await ev(`${J}('Planta').abrirPanelMarkov('CNC1')`); await cuadros(3);
+  await ev(`${J}('PanelMarkov').elegirPestana(3)`); await cuadros(4);
+  await foto('574_largo_plazo');
+  const pi = JSON.parse(await ev(`JSON.stringify(${J}('PanelMarkov').cadena.estacionaria())`));
+  const t = JSON.parse(await ev(`JSON.stringify(${J}('PanelMarkov').cadena.absorcion(['Ruptura']).t)`));
+  ok('5.7.4: π y t del panel coinciden con Python', Math.max(...pi.map((x, j) => Math.abs(x - PY.pi[j]))) < 1e-9 && Math.abs(t[0] - 14.5) < 1e-9);
+  await ev(`${J}('PanelMarkov').elegirPestana(4)`); await cuadros(4);
+  await foto('574_datos_partida');
+  const chi = JSON.parse(await ev(`JSON.stringify(${J}('Planta').celda.herramientas.cadenaConjunta().chiCuadrado())`));
+  const pe = JSON.parse(await ev(`JSON.stringify(${J}('Planta').celda.herramientas.cadenaConjunta().matrizEstimada())`));
+  const dmax = Math.max(...pe.flatMap((f, i) => f.map((p, j) => Math.abs(p - PY.P[i][j]))));
+  ok('5.7.4: la P estimada se acerca a P y chi-cuadrado no la rechaza', !chi.rechaza && dmax < 0.06, `χ² = ${chi.estadistico.toFixed(3)}, gl = ${chi.gl}, p = ${chi.valorP.toFixed(3)}, máx |p̂ − p| = ${dmax.toFixed(3)}`);
+  fs.writeFileSync('docs/datos/fase2_1000_pasos.json', JSON.stringify({ pasos: k, chi, Pestimada: pe, frecuencias: JSON.parse(await ev(`JSON.stringify(${J}('Planta').celda.herramientas.frecuencias())`)), pi: PY.pi }, null, 1));
+  // Compra: tr_comprar pone una ficha en Repuestos (red aparte; la red de la Fase 1 no cambia).
+  await ev(`${J}('PanelMarkov').elegirPestana(3)`); await cuadros(3);
+  const antes = await ev(`JSON.stringify({rep:${J}('Planta').celda.herramientas.repuestos,M:${J}('Planta').celda.red.marcado(),pts:${J}('Planta').celda.puntaje})`);
+  await ev(`${J}('Planta').celda.comprarRepuesto()`); await cuadros(3);
+  const despues = await ev(`JSON.stringify({rep:${J}('Planta').celda.herramientas.repuestos,M:${J}('Planta').celda.red.marcado(),pts:${J}('Planta').celda.puntaje,ult:${J}('Planta').celda.herramientas.red.historial.at(-1)})`);
+  const a0 = JSON.parse(antes), a1 = JSON.parse(despues);
+  ok('5.7.4: la compra suma un token en Repuestos (tr_comprar), −20, y la red de la Fase 1 no cambia', a1.rep === a0.rep + 1 && a1.pts === a0.pts - 20 && a1.ult === 'tr_comprar' && JSON.stringify(a0.M) === JSON.stringify(a1.M), `${a0.rep} → ${a1.rep}`);
+  await foto('574_compra');
+}
+
 console.log('errores de página:', errs.length); errs.slice(0, 5).forEach((e) => console.log('  ', e));
 edge.kill(); process.exit(filas.some((f) => f.startsWith('FALLA')) || errs.length ? 1 : 0);
