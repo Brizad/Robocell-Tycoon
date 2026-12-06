@@ -32,7 +32,7 @@ export const PASOS = [
   { id: 'herramienta', mensaje: 'Fase 2: el círculo junto a cada CNC es su herramienta. La de la CNC 2 vibra (naranja).', objetivo: { tipo: 'maquina', id: 'CNC2' }, minimo: 3500, hecho: () => true },
   { id: 'preventivo', mensaje: 'Cámbiala antes de que se rompa: «Herramienta» de la CNC 2 (U). +30 puntos.', objetivo: { tipo: 'barra', clave: 'herr2' }, hecho: (c) => c.bitacora.some((e) => e.tipo === 'preventivo') },
   { id: 'markov', mensaje: 'Pulsa M: el panel de Markov muestra la matriz P y el riesgo de Ruptura.', objetivo: { tipo: 'hud', clave: 'markov' }, hecho: (c, x) => !!x.panelMarkov },
-  { id: 'exportar', mensaje: 'Pulsa E: descarga el Event Log de la partida (CSV y XES).', objetivo: { tipo: 'hud', clave: 'log' }, hecho: (c, x) => (x.exportado ?? 0) > 0 },
+  { id: 'exportar', mensaje: 'Pulsa E y elige CSV o XES: descarga el Event Log de la partida.', objetivo: { tipo: 'hud', clave: 'log' }, hecho: (c, x) => (x.exportado ?? 0) > 0 },
   { id: 'agv', mensaje: 'Llegó metal. Atiende el AGV 1 (Q).', objetivo: { tipo: 'barra', clave: 'agv1' }, evento: ['AGV1', 'reservar'] },
   { id: 'ciclo', mensaje: 'El AGV descarga con la mesa y el robot. Mira el radar: amarillo y otra vez verde.', objetivo: { tipo: 'ninguno' }, evento: ['AGV1', 'fin_descarga'] },
   { id: 'deadlock1', mensaje: 'Ahora traba la celda a propósito. Atiende el AGV 1 (Q)…', objetivo: { tipo: 'barra', clave: 'agv1' }, evento: ['AGV1', 'reservar'] },

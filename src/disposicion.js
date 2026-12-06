@@ -12,8 +12,6 @@ export const ZONAS = {
   fichas: { x: 8, y: 450, ancho: 352, alto: 82 }, // Fase 2: 10 lugares de 34 px; a su derecha, los botones Markov y Log
   alertas: { x: 540, y: 450, ancho: 412, alto: 82 },
   tarjetas: { x: 300, y: 52, ancho: 366, alto: 34 }, // 3 tarjetas de 118 px
-  // Fase 2 (guía 5.7.5): contador del Event Log bajo el radar; con las tarjetas corridas a la derecha baja a y 90.
-  contadorLog: { x: 770, y: 52, ancho: 182, alto: 18 },
 };
 
 const boton = (x, y, ancho = BOTON_TACTIL, alto = BOTON_TACTIL) => ({ x, y, ancho, alto });
@@ -59,8 +57,10 @@ export const BOTON_DE_VERBO = {
 };
 
 // Panel de la máquina seleccionada (HUDMaquina): a la izquierda o a la derecha, de y = 56 a y = 396. No tapa la barra de control.
-// Lista de los últimos 10 eventos del log (tecla L, decisión F2-6), a la derecha y bajo el contador.
+// Lista de los últimos 10 eventos del log (tecla L, decisión F2-6), a la derecha, bajo el aviso de logro.
 export const LISTA_LOG = { x: 560, y: 112, ancho: 392, alto: 196 }; // bajo el aviso de logro (y 50–107)
+// Menú «Exportar Event Log» (tecla E, guía 5.7.6): encima del botón Log, sin tapar la barra de control (y 400).
+export const MENU_EXPORTAR = { x: 364, y: 282, ancho: 236, alto: 114 };
 
 export const PANEL_MAQUINA = { y: 56, alto: 340, ancho: 460, xIzquierda: 8, xDerecha: 492 };
 

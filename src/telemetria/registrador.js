@@ -141,6 +141,7 @@ export class Registrador {
   _cerrar(caso, resultado) {
     caso.abierto = false;
     caso.resultado = resultado;
+    caso.orden = this._cierres = (this._cierres ?? 0) + 1;
   }
 
   /** Atiende un evento del núcleo. */
@@ -271,8 +272,10 @@ export class Registrador {
   // ---- Consultas ----
 
   /** Eventos internos ordenados por inicio (y orden de llegada): {caso, actividad, ini, fin, recurso, markov}. */
-  eventosCrudos({ soloCerrados = false } = {}) {
-    const validos = soloCerrados ? new Set(this._casos.filter((c) => c.resultado === 'terminada' || c.resultado === 'desechada').map((c) => c.id)) : null;
+  eventosCrudos({ soloCerrados = false, maxCasos = Infinity } = {}) {
+    // soloCerrados: solo casos terminados o desechados; maxCasos: los primeros que se cerraron (el modo rápido pide exactamente N).
+    const cerrados = this._casos.filter((c) => c.resultado === 'terminada' || c.resultado === 'desechada').sort((a, b) => a.orden - b.orden);
+    const validos = soloCerrados ? new Set(cerrados.slice(0, maxCasos).map((c) => c.id)) : null;
     return this._eventos
       .filter((e) => !validos || validos.has(e.caso))
       .slice()

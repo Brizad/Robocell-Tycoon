@@ -1,0 +1,44 @@
+{
+  "base": {
+    "politica": "política automática del GDD (piloto)",
+    "casos": 300,
+    "eventos": 1958,
+    "eventosXES": 3916,
+    "segundosSimulados": 4222,
+    "reintentos": 0,
+    "cicloMedio": 38.667,
+    "fresados": 320,
+    "fresarRepetido": 20,
+    "casosConFresarRepetido": 20,
+    "desechadas": 0,
+    "rupturas": 21,
+    "preventivos": 0,
+    "frecuenciasMarkov": [
+      0.3582554517133956,
+      0.3177570093457944,
+      0.2585669781931464,
+      0.06542056074766354
+    ]
+  },
+  "mejorado": {
+    "politica": "GDD + cambio preventivo en Alerta_Vibracion",
+    "casos": 300,
+    "eventos": 1902,
+    "eventosXES": 3804,
+    "segundosSimulados": 4022,
+    "reintentos": 0,
+    "cicloMedio": 37.553,
+    "fresados": 302,
+    "fresarRepetido": 2,
+    "casosConFresarRepetido": 2,
+    "desechadas": 0,
+    "rupturas": 2,
+    "preventivos": 26,
+    "frecuenciasMarkov": [
+      0.44370860927152317,
+      0.46357615894039733,
+      0.08609271523178808,
+      0.006622516556291391
+    ]
+  }
+}

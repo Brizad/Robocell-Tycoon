@@ -408,9 +408,8 @@ export class Planta extends Phaser.Scene {
       this.scene.get('HUDGeneral')?.alternarListaLog?.();
     });
     e.on(ACCIONES.EXPORTAR_LOG, () => {
-      this.exportaciones = (this.exportaciones ?? 0) + 1;
-      // Sección 5.6: solo avisa en la consola. El menú CSV / XES se programa en la 5.7.6 (src/telemetria/).
-      console.info(`[Fase 2] Exportar Event Log: pendiente (sección 5.7.6). Turno ${this.partida.turno + 1}, k = ${this.markov.k}, t = ${this.reloj.ahora.toFixed(1)} s`);
+      // Sección 5.7.6: menú CSV / XES / «Solo casos cerrados» (la descarga la cuenta HUDGeneral.exportarLog).
+      this.scene.get('HUDGeneral')?.alternarMenuExportar?.();
     });
     e.on(ACCIONES.SILENCIO, () => {
       // N o el botón del altavoz. Al volver a activar el sonido suena un clic para confirmarlo.
@@ -429,6 +428,7 @@ export class Planta extends Phaser.Scene {
       if (ayuda.scene.isActive()) return ayuda.cerrar();
       if (menu.scene.isActive()) return menu.cerrar();
       if (this.scene.get('PanelMarkov').abierto) return this.scene.get('PanelMarkov').cerrar();
+      if (this.scene.get('HUDGeneral')?.menuExportarAbierto) return this.scene.get('HUDGeneral').alternarMenuExportar();
       if (this.scene.get('HUDGeneral')?.listaLogAbierta) return this.scene.get('HUDGeneral').alternarListaLog();
       if (inspector().cerrarFicha?.()) return; // Esc con la ficha de un logro abierta: cierra solo la ficha
       hud().cerrar?.();

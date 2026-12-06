@@ -22,7 +22,10 @@ import { dibujarHerramienta, colorHerramienta } from '../arte/herramienta.js';
 import { aspectoDe } from '../arte/estados.js';
 import { resaltable, fijarBorde } from './resaltar.js';
 import { alMantener } from './mantener.js';
-import { ZONAS, BOTONES, BOTON_TACTIL, BOTON_DE_VERBO, LISTA_LOG } from '../disposicion.js';
+import { ZONAS, BOTONES, BOTON_TACTIL, BOTON_DE_VERBO, LISTA_LOG, MENU_EXPORTAR } from '../disposicion.js';
+import { exportarCSV } from '../telemetria/exportarCSV.js';
+import { exportarXES } from '../telemetria/exportarXES.js';
+import { descargar, nombreArchivo } from '../telemetria/descarga.js';
 
 const NIVELES = { verde: COLORES.operacion, amarillo: COLORES.espera, rojo: COLORES.fallo };
 const ESTILO = (extra = {}) => ({ fontFamily: 'Arial', fontSize: '11px', color: TEXTO_HEX.texto, ...extra });
@@ -53,6 +56,7 @@ export class HUDGeneral extends Phaser.Scene {
     this._botonesTactiles();
     this._barraControl();
     this._contadorLog();
+    this._menuExportar();
     this._tooltip();
     this._avisoLogro();
     this._tarjetaInicio();
@@ -96,19 +100,10 @@ export class HUDGeneral extends Phaser.Scene {
   // ---- Event Log (guía 5.7.5): contador bajo el radar y lista de los últimos 10 eventos (tecla L) ----
 
   _contadorLog() {
-    const z = ZONAS.contadorLog;
-    this.contLog = this.add.container(0, 0).setDepth(5);
-    const fondo = this.add.graphics();
-    fondo.fillStyle(COLORES.panel, 0.85).fillRect(z.x, z.y, z.ancho, z.alto);
-    fondo.lineStyle(1, COLORES.banda, 1).strokeRect(z.x, z.y, z.ancho, z.alto);
-    this.txtLog = this.add.text(z.x + z.ancho / 2, z.y + z.alto / 2, '', ESTILO({ fontSize: '10px' })).setOrigin(0.5);
-    const zona = this.add.zone(z.x, z.y, z.ancho, z.alto).setOrigin(0).setInteractive({ useHandCursor: true });
-    zona.on('pointerover', () => { this._sobre = { texto: 'Event Log: casos abiertos / cerrados (terminados o desechados) y eventos registrados. Clic o L: últimos 10 eventos; E: exportar' }; });
-    zona.on('pointerout', () => { this._sobre = null; });
-    zona.on('pointerup', () => this.alternarListaLog());
-    this.contLog.add([fondo, this.txtLog, zona]);
-    this._rectLog = { ...z };
-    this._zona(this._rectLog);
+    // El contador va dentro del botón «Log» (docs/arte.md 13.3): «Log» y debajo los casos cerrados; el detalle, al pasar el mouse.
+    const b = BOTONES.log;
+    this.botonLog.texto.setY(b.y + 15);
+    this.txtLog = this.add.text(b.x + b.ancho / 2, b.y + 32, '0', ESTILO({ fontSize: '9px', color: '#8b949e' })).setOrigin(0.5);
     // Lista (oculta hasta pulsar L).
     const L = LISTA_LOG;
     this.listaLog = this.add.container(0, 0).setDepth(60).setVisible(false);
@@ -120,6 +115,81 @@ export class HUDGeneral extends Phaser.Scene {
     this.txtLista = this.add.text(L.x + 8, L.y + 24, '', { fontFamily: 'Consolas, monospace', fontSize: '10px', color: TEXTO_HEX.texto, lineSpacing: 4 });
     this.listaLog.add([g, this.txtListaTitulo, cerrar, this.txtLista]);
     this._firmaLista = '';
+  }
+
+  /** Menú de la tecla E (guía 5.7.6): CSV, XES y «Solo casos cerrados». Botones de 44 px de alto para el dedo. */
+  _menuExportar() {
+    const M = MENU_EXPORTAR;
+    this.soloCerrados = false;
+    this.menuExportar = this.add.container(0, 0).setDepth(60).setVisible(false);
+    const g = this.add.graphics();
+    g.fillStyle(COLORES.panel, 0.97).fillRect(M.x, M.y, M.ancho, M.alto);
+    g.lineStyle(2, COLORES.mantenimiento, 1).strokeRect(M.x, M.y, M.ancho, M.alto);
+    const titulo = this.add.text(M.x + 8, M.y + 6, 'Exportar Event Log', ESTILO({ fontStyle: 'bold' }));
+    const ayuda = this.add.text(M.x + M.ancho - 8, M.y + 7, 'E o Esc: cerrar', ESTILO({ fontSize: '9px', color: '#8b949e' })).setOrigin(1, 0);
+    // Casilla «Solo casos cerrados».
+    const caja = this.add.rectangle(M.x + 8, M.y + 26, M.ancho - 16, 32, COLORES.banda).setOrigin(0).setInteractive({ useHandCursor: true });
+    this.marcaCerrados = this.add.graphics();
+    const txtCaja = this.add.text(M.x + 36, M.y + 42, 'Solo casos cerrados', ESTILO({ fontSize: '12px' })).setOrigin(0, 0.5);
+    caja.on('pointerup', () => { this.soloCerrados = !this.soloCerrados; this._dibujarMarcaCerrados(); this.planta.sonidos.clic(); });
+    const hijos = [g, titulo, ayuda, caja, this.marcaCerrados, txtCaja];
+    this.botonesExportar = {};
+    [['csv', 'CSV (Excel)'], ['xes', 'XES (PM4Py)']].forEach(([formato, etiqueta], i) => {
+      const x = M.x + 8 + i * 114;
+      const r = this.add.rectangle(x, M.y + 64, 106, 44, COLORES.operacion).setOrigin(0).setInteractive({ useHandCursor: true });
+      resaltable(r, [2, COLORES.texto, 0.5]);
+      const t = this.add.text(x + 53, M.y + 86, etiqueta, ESTILO({ fontSize: '12px', fontStyle: 'bold' })).setOrigin(0.5);
+      r.on('pointerup', () => this.exportarLog(formato));
+      hijos.push(r, t);
+      this.botonesExportar[formato] = r;
+    });
+    this.menuExportar.add(hijos);
+    this._dibujarMarcaCerrados();
+  }
+
+  _dibujarMarcaCerrados() {
+    const M = MENU_EXPORTAR;
+    const g = this.marcaCerrados.clear();
+    g.lineStyle(2, COLORES.texto, 1).strokeRect(M.x + 14, M.y + 34, 16, 16);
+    if (this.soloCerrados) g.lineStyle(3, COLORES.operacion, 1).lineBetween(M.x + 17, M.y + 42, M.x + 21, M.y + 47).lineBetween(M.x + 21, M.y + 47, M.x + 28, M.y + 37);
+  }
+
+  get menuExportarAbierto() {
+    return this.menuExportar?.visible ?? false;
+  }
+
+  /** Tecla E, botón Log o Esc: abre o cierra el menú de exportación. */
+  alternarMenuExportar() {
+    const ver = !this.menuExportar.visible;
+    this.menuExportar.setVisible(ver);
+    if (ver) {
+      this._zonaMenu = { ...MENU_EXPORTAR };
+      this._zona(this._zonaMenu);
+    } else {
+      this.rects = this.rects.filter((r) => r !== this._zonaMenu);
+    }
+    this.planta.sonidos?.clic?.();
+  }
+
+  /** Descarga el log de la partida en CSV o XES (guía 5.7.6). */
+  exportarLog(formato) {
+    const reg = this.planta.registrador;
+    if (!reg) return null;
+    const op = { soloCerrados: this.soloCerrados };
+    const contenido = formato === 'csv' ? exportarCSV(reg, op) : exportarXES(reg, op);
+    const nombre = nombreArchivo(reg, formato, this.soloCerrados ? '_cerrados' : '');
+    descargar(nombre, contenido, formato === 'csv' ? 'text/csv' : 'application/xml');
+    this.planta.exportaciones = (this.planta.exportaciones ?? 0) + 1;
+    const casos = new Set(reg.filas(op).map((f) => f.Case_ID)).size;
+    this.alertas.avisar(`Log exportado: ${nombre} (${casos} casos)`, 'operacion');
+    this.planta.sonidos.clic();
+    return nombre;
+  }
+
+  /** Texto del contador: «Casos: abiertos / cerrados · Eventos: n» (guía 5.7.5). */
+  get textoContadorLog() {
+    const r = this.planta.registrador?.resumen ?? { abiertos: 0, cerrados: 0, eventos: 0 };
+    return `Casos: ${r.abiertos} / ${r.cerrados} · Eventos: ${r.eventos}`;
   }
 
   get listaLogAbierta() {
@@ -144,15 +214,9 @@ export class HUDGeneral extends Phaser.Scene {
     const reg = this.planta.registrador;
     if (!reg) return;
     const r = reg.resumen;
-    this.txtLog.setText(`Casos ${r.abiertos} abiertos / ${r.cerrados} cerrados · Eventos ${r.eventos}`);
-    // Si las tarjetas de pedidos se corren a la derecha (panel de máquina a la izquierda), el contador baja.
-    const dy = this.contTarjetas?.x > 0 ? 38 : 0;
-    this.contLog.y = dy;
-    this._rectLog.y = ZONAS.contadorLog.y + dy;
+    this.txtLog.setText(String(r.cerrados));
     if (!this.listaLog.visible) return;
-    this.listaLog.y = dy;
-    if (this._zonaLista) this._zonaLista.y = LISTA_LOG.y + dy;
-    const firma = `${r.eventos}|${dy}`;
+    const firma = String(r.eventos);
     if (firma === this._firmaLista) return;
     this._firmaLista = firma;
     const filas = reg.ultimos(10);
@@ -387,10 +451,10 @@ export class HUDGeneral extends Phaser.Scene {
     this.botonSilencio = this._boton(BOTONES.silencio.x, BOTONES.silencio.y, BOTON_TACTIL, BOTON_TACTIL, '', emitir(ACCIONES.SILENCIO), () => (this.planta.sonidos.silenciado ? 'Activar el sonido (N)' : 'Silenciar el sonido (N)'));
     this.iconoSilencio = this.add.graphics();
     this.botonPantalla = this._boton(BOTONES.pantalla.x, BOTONES.pantalla.y, BOTON_TACTIL, BOTON_TACTIL, '⛶', emitir(ACCIONES.PANTALLA_COMPLETA), 'Pantalla completa (K)', { fuente: '22px' });
-    // Fase 2 (guía 5.6): panel de Markov (M, no pausa) y exportar el Event Log (E; por ahora solo escribe en la consola).
+    // Fase 2: panel de Markov (M, no pausa) y exportar el Event Log (E: menú CSV / XES, guía 5.7.6).
     const { markov, log } = BOTONES;
     this.botonMarkov = this._boton(markov.x, markov.y, markov.ancho, markov.alto, 'Markov', emitir(ACCIONES.PANEL_MARKOV), 'Panel de Markov (M): la cadena de desgaste de la herramienta. No pausa la simulación', { fuente: '10px' });
-    this.botonLog = this._boton(log.x, log.y, log.ancho, log.alto, 'Log', emitir(ACCIONES.EXPORTAR_LOG), 'Exportar el Event Log (E). Por ahora solo escribe en la consola (sección 5.7.6)', { fuente: '11px' });
+    this.botonLog = this._boton(log.x, log.y, log.ancho, log.alto, 'Log', emitir(ACCIONES.EXPORTAR_LOG), () => `${this.textoContadorLog}. E: exportar CSV o XES · L: últimos 10 eventos`, { fuente: '11px' });
   }
 
   _dibujarTactiles() {

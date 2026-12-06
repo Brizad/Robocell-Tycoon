@@ -21,7 +21,7 @@ ws.onmessage = (e) => {
 };
 const send = (method, params = {}) => Promise.race([new Promise((r) => { pend[++n] = r; ws.send(JSON.stringify({ id: n, method, params })); }), sl(30000).then(() => ({}))]);
 const ev = async (x) => { const r = await send('Runtime.evaluate', { expression: x, returnByValue: true, awaitPromise: true }); if (r.exceptionDetails) console.log('  excepción:', x.slice(0, 90), r.exceptionDetails.exception?.description?.slice(0, 300)); return r.result?.value; };
-await send('Runtime.enable'); await send('Page.enable'); await send('Emulation.setFocusEmulationEnabled', { enabled: true });
+await send('Runtime.enable'); await send('Page.enable'); await send('Page.setDownloadBehavior', { behavior: 'deny' }); // las descargas no llegan a la carpeta del usuario await send('Emulation.setFocusEmulationEnabled', { enabled: true });
 const cuadros = async (k = 3) => { const f0 = (await ev('window.juego ? window.juego.loop.frame : -1')) ?? -1; for (let i = 0; i < 100; i++) { await sl(100); if (((await ev('window.juego ? window.juego.loop.frame : -1')) ?? -1) >= f0 + k) return; } };
 const VK = { KeyM: 77, KeyE: 69, KeyL: 76, Escape: 27, KeyU: 85, KeyY: 89 };
 const tecla = async (key, code) => { for (const tp of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type: tp, key, code, windowsVirtualKeyCode: VK[code], text: tp === 'keyDown' && key.length === 1 ? key : undefined }); await cuadros(3); };
@@ -42,6 +42,21 @@ for (const _ of [1, 2]) {
   await send('Page.navigate', { url: `http://localhost:${web}/?intro=0&efectos=0` });
   for (let i = 0; i < 60; i++) { await sl(1000); if (await ev(`!!(window.juego&&${J}('Titulo')?.scene.isActive())`)) break; }
   await ev(`import('/src/guardado.js').then((g)=>{g.fijarJugador('Prueba');return 1})`);
+}
+if (secciones === 'all' || secciones.includes('576')) {
+  // Modo rápido desde el título: 300 casos cerrados sin dibujar, barra de progreso y descarga de CSV y XES.
+  const t0 = Date.now();
+  await ev(`${J}('Titulo')._generarLog()`);
+  await cuadros(2);
+  await foto('576_generando');
+  for (let i = 0; i < 120 && !(await ev(`!!${J}('Titulo').ultimoLog`)); i++) await sl(250);
+  const u = JSON.parse(await ev(`JSON.stringify(${J}('Titulo').ultimoLog)`) ?? 'null');
+  const d = JSON.parse(await ev(`JSON.stringify({nombre:window.__ultimaDescarga?.nombre,trazas:(window.__ultimaDescarga?.contenido?.match(/<trace>/g)||[]).length,eventos:(window.__ultimaDescarga?.contenido?.match(/<event>/g)||[]).length})`));
+  ok('5.7.6: «Generar log» llega a 300 casos cerrados y descarga CSV y XES', !!u && u.nombres.length === 2 && d.nombre === u.nombres[1] && d.trazas === 300 && d.eventos === 2 * u.eventos, `${u?.nombres?.join(' y ')} · ${d.trazas} trazas, ${d.eventos} eventos XES, ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+  const ref = JSON.parse(fs.readFileSync('analisis/logs/entrega/resumen.json', 'utf8')).base;
+  ok('5.7.6: el log del navegador es el mismo que el log base de Node (misma semilla)', u && u.eventos === ref.eventos, `${u?.eventos} = ${ref.eventos}`);
+  await foto('576_log_listo');
+  await ev(`(()=>{const T=${J}('Titulo');T._modal.destroy();T._libre();return 1})()`);
 }
 await ev(`${J}('Titulo')._iniciar(false)`);
 for (let i = 0; i < 40; i++) { await sl(500); if (await ev(`${J}('Planta').scene.isActive() && !!${J}('Planta').celda`)) break; }
@@ -156,6 +171,24 @@ if (secciones === 'all' || secciones.includes('575')) {
   ok('5.7.5: casos terminados = piezas descargadas y tiempos ordenados', chk.terminadas === chk.piezas && chk.orden && chk.finTrasInicio, JSON.stringify(chk));
   await tecla('l', 'KeyL');
   ok('5.7.5: L otra vez cierra la lista', !(await ev(`${J}('HUDGeneral').listaLogAbierta`)));
+}
+
+if (secciones === 'all' || secciones.includes('576')) {
+  await correr(90);
+  await ev(`(()=>{${J}('Planta').reloj.pausar();const P=${J}('PanelMarkov');P.abierto&&P.cerrar();const H=${J}('HUDGeneral');H.listaLogAbierta&&H.alternarListaLog();return 1})()`); await cuadros(3);
+  await tecla('e', 'KeyE'); await cuadros(3);
+  ok('5.7.6: E abre el menú CSV / XES / Solo casos cerrados', await ev(`${J}('HUDGeneral').menuExportarAbierto`));
+  await ev(`${J}('HUDGeneral').botonesExportar.csv.emit('pointerup')`); await cuadros(2);
+  const csv = JSON.parse(await ev(`JSON.stringify({n:window.__ultimaDescarga.nombre,bom:window.__ultimaDescarga.contenido.charCodeAt(0)===0xFEFF,cab:window.__ultimaDescarga.contenido.slice(1).split('\\r\\n')[0],filas:window.__ultimaDescarga.contenido.trim().split('\\r\\n').length-1,ev:${J}('Planta').registrador.resumen.eventos})`));
+  ok('5.7.6: CSV con BOM, encabezado de la guía y una fila por evento', csv.bom && csv.cab === 'Case_ID,Activity,Timestamp_Inicio,Timestamp_Fin,Resource_ID,Markov_State,Lifecycle' && csv.filas === csv.ev, `${csv.n} · ${csv.filas} filas`);
+  // Solo casos cerrados + XES.
+  await ev(`(()=>{const H=${J}('HUDGeneral');H.soloCerrados=true;H._dibujarMarcaCerrados();return 1})()`); await cuadros(2);
+  await foto('576_menu_exportar');
+  await ev(`${J}('HUDGeneral').botonesExportar.xes.emit('pointerup')`); await cuadros(2);
+  const x = JSON.parse(await ev(`JSON.stringify({n:window.__ultimaDescarga.nombre,trazas:(window.__ultimaDescarga.contenido.match(/<trace>/g)||[]).length,cerrados:${J}('Planta').registrador.cerrados})`));
+  ok('5.7.6: XES «solo casos cerrados» con una traza por caso cerrado', x.trazas === x.cerrados && x.n.endsWith('_cerrados.xes'), `${x.n} · ${x.trazas} trazas`);
+  await tecla('e', 'KeyE');
+  ok('5.7.6: E otra vez cierra el menú', !(await ev(`${J}('HUDGeneral').menuExportarAbierto`)));
 }
 
 console.log('errores de página:', errs.length); errs.slice(0, 5).forEach((e) => console.log('  ', e));
