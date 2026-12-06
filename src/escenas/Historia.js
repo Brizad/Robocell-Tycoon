@@ -9,6 +9,7 @@ import { camaraLogica } from './camara.js';
 import { fondoAnimado, retrato } from './personaje.js';
 import { historia, ROCIO } from '../textos.js';
 import { jugadorActual, marcarHistoria } from '../guardado.js';
+import { Siglas } from '../nombres.js';
 
 /** Milisegundos por letra del texto. */
 export const MS_POR_LETRA = 28;
@@ -34,7 +35,9 @@ export class Historia extends Phaser.Scene {
     this.siguiente = datos.siguiente ?? null;
     this.sonidos = this.registry.get('sonidos');
     this.jugador = jugadorActual() ?? '';
-    this.lineas = historia(this.jugador);
+    // Nombres sencillos (sección 19.16): «2 fresadoras (CNC)», «Los carritos (AGV)»: la sigla solo la primera vez.
+    const siglas = new Siglas();
+    this.lineas = historia(this.jugador).map((l) => ({ ...l, texto: siglas.texto(l.texto) }));
     this.indice = -1;
     this.terminada = false;
 

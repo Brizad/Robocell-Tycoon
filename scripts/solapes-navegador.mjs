@@ -74,6 +74,10 @@ const MEDIR = `(() => {
   }
   return { fuera, encima, escenas: activas.map((s) => s.sys.settings.key) };
 })()`;
+// Edge sin ventana puede ir a 2-3 cuadros por segundo: las entradas animadas (logo, tarjeta, final) se terminan antes de medir.
+const asentar = () => ev(`window.juego.scene.getScenes(true).forEach(s=>s.tweens.getTweens().forEach(t=>{if(t.loop!==-1&&t.repeat!==-1)t.complete()}))`);
+// Espera (sin forzar tweens: complete() en un tween que aún espera su retraso lo cancela) a que el logo del título baje.
+const logoEnSuSitio = async () => { for (let i = 0; i < 80 && !(await ev(`${J}('Titulo').children.list.filter(o=>o.type==='Text'&&o.visible&&o.text==='ROBOCELL').every(o=>o.getBounds().y>=0)`)); i++) await sl(300); };
 const revisar = async (nombre) => {
   await cuadros(3);
   const r = await ev(MEDIR);
@@ -94,18 +98,24 @@ await cuadros(4);
 await ev(`(()=>{const k='robocell-tycoon-2.5d';const g=JSON.parse(localStorage.getItem(k));const n=['Ana','Luis','Bea','Carlos','Dani','Eva','Fer','Gabi','Hugo','Inés','Juan'];g.puntajes=n.map((x,i)=>({id:'d'+i,nombre:x,puntaje:2400-i*170,turno:1+(i%3),fecha:new Date(2026,10,1+i).toISOString()}));localStorage.setItem(k,JSON.stringify(g));})()`);
 await abrir('?efectos=0&intro=0');
 await revisar('titulo');
-ok('el título muestra «Jugador: Ana · Cambiar jugador»', (await ev(`${J}('Titulo').txtJugador.text`)) === 'Jugador: Ana' && (await ev(`${J}('Titulo').botonCambiar.text`)) === 'Cambiar jugador');
+ok('el título muestra «👤 Ana ▾» (toca para cambiar de jugador)', (await ev(`${J}('Titulo').txtJugador.text`)) === '👤 Ana ▾' && (await ev(`${J}('Titulo').botonCambiar.input?.enabled`)) === true);
 await ev(`${J}('Titulo')._verLogros(true)`); await revisar('titulo_logros');
 await ev(`import('/src/sed/logros.js').then(m=>${J}('Titulo')._abrirFicha(m.LOGROS[5]))`); await revisar('ficha_logro');
 await ev(`${J}('Titulo')._modal?.cerrar()`); await ev(`${J}('Titulo')._verLogros(false)`);
+// Menú de 19.16: el submenú MÁS y «Mejores puntajes» (la tabla y «Borrar puntajes» viven ahí).
+await ev(`${J}('Titulo')._verSubmenu(true)`); await sl(500); await revisar('titulo_mas');
+ok('MÁS: 7 botones sin tocarse', await ev(`(()=>{const b=${J}('Titulo').botonesMas;return b.length===7&&b.every((x,i)=>i===0||x.y-b[i-1].y>=b[i-1].alto+6)})()`));
+await ev(`${J}('Titulo')._verSubmenu(false)`);
+ok('récord del título = el mejor de Ana en la tabla', (await ev(`${J}('Titulo').txtRecord.text`)) === '🏆 Récord: 2400');
+await ev(`${J}('Titulo')._verPuntajes(true)`); await revisar('titulo_puntajes');
 await ev(`${J}('Titulo').botonBorrar.emit('pointerup')`); await revisar('borrar_puntajes');
-await ev(`${J}('Titulo')._modal?.cerrar()`);
+await ev(`${J}('Titulo')._modal?.cerrar()`); await ev(`${J}('Titulo')._verPuntajes(false)`);
 await ev(`${J}('Titulo')._controles(true)`); await revisar('titulo_controles');
 await ev(`${J}('Titulo')._controles(false)`);
 // Vida de videojuego (sección 19.15): créditos, portada, historia, tarjeta de misión, Rocío en la partida y pantalla final.
 await ev(`${J}('Titulo')._creditos(true)`); await revisar('titulo_creditos');
 await ev(`${J}('Titulo')._creditos(false)`);
-await abrir('?efectos=0'); await sl(1500); await revisar('portada');
+await abrir('?efectos=0'); await sl(1500); await logoEnSuSitio(); await revisar('portada');
 await ev(`${J}('Titulo')._mostrarMenu(true)`); await cuadros(3);
 await ev(`${J}('Titulo')._verHistoria()`);
 for (let i = 0; i < 40 && !(await ev(`${J}('Historia').scene.isActive() && ${J}('Historia').indice >= 0`)); i++) await sl(300);
@@ -123,7 +133,7 @@ await sl(3500); await ev(`${J}('Planta').reloj.pausar()`);
 // Modos de vista (GDD 19.13): la partida empieza en Modo juego; O pasa a Modo análisis. Nada encimado en los dos.
 ok('la partida empieza en Modo juego', (await ev(`${J}('Planta').modoVista`)) === 'juego');
 await revisar('planta_modo_juego');
-await ev(`${J}('HUDGeneral')._tarjetaMision()`); await sl(900); await revisar('tarjeta_mision');
+await asentar(); await ev(`${J}('HUDGeneral')._tarjetaMision()`); await sl(900); await asentar(); await revisar('tarjeta_mision');
 await ev(`${J}('HUDGeneral').saltarMision()`); await cuadros(2);
 await ev(`(()=>{const H=${J}('HUDGeneral');H._decirRocio(H.comentarista.evento({tipo:'markov',maquina:'CNC2',desde:'Desgaste_Medio',hacia:'Alerta_Vibracion'},H.time.now));})()`);
 await sl(500); await ev(`${J}('Planta').reloj.pausar()`);
@@ -167,7 +177,16 @@ ok('al cerrar el Inspector vuelve el HUD', await ev(`${J}('HUDGeneral').sys.sett
 await ev(`${J}('Planta').scene.launch('MenuPausa')`); await sl(600); await revisar('pausa');
 await ev(`${J}('MenuPausa').cerrar()`); await cuadros(2);
 await ev(`${J}('Planta').scene.launch('Ayuda', {})`); await sl(600); await revisar('ayuda');
-await ev(`${J}('Ayuda')._mostrar('controles')`); await revisar('ayuda_controles');
+// «Cómo jugar» en 3 pestañas (19.16): además de los textos, cada letra y rótulo queda dentro de su tecla y de su tarjeta.
+const DENTRO = `(()=>{const a=${J}('Ayuda');const malos=[];const caja=(o)=>o.getBounds();
+  for(const t of a.teclas)for(const o of t.textos){const b=caja(o);if(b.x<t.x-1||b.y<t.y-1||b.right>t.x+t.ancho+1||b.bottom>t.y+t.alto+1)malos.push(o.text)}
+  for(const t of [...a.tarjetasFabrica,...a.tarjetasMision])for(const o of t.textos){const b=caja(o);if(b.x<t.x-1||b.y<t.y-1||b.right>t.x+t.ancho+1||b.bottom>t.y+t.alto+1)malos.push(o.text.slice(0,30))}
+  return malos})()`;
+for (const pag of ['fabrica', 'juego', 'teoria']) {
+  await ev(`${J}('Ayuda')._mostrar('${pag}')`); await revisar(`ayuda_${pag}`);
+}
+const fueraDeCaja = await ev(DENTRO);
+ok('«Cómo jugar»: ningún texto se sale de su tecla o tarjeta', Array.isArray(fueraDeCaja) && fueraDeCaja.length === 0, JSON.stringify(fueraDeCaja));
 await ev(`${J}('Ayuda').cerrar()`); await cuadros(2);
 // Game over: los dos AGV a la vez (interbloqueo).
 await ev(`(()=>{const P=${J}('Planta');P.pulsarControl('cerrar');})()`); await correr(1);
@@ -182,13 +201,27 @@ await sl(1800); await revisar('resultados');
 await ev(`(()=>{const r=${J}('Resultados');const z=r.children.list.find(o=>o.type==='Rectangle'&&o.input&&o.width===278);z.emit('pointerup');})()`); await revisar('resultados_ficha');
 await ev(`${J}('Planta').scene.start('Final', {puntaje: 4321, jugador: 'Ana'})`);
 for (let i = 0; i < 40 && !(await ev(`${J}('Final').scene.isActive()`)); i++) await sl(300);
-await sl(2500); await revisar('final');
+await sl(2500); for (let i = 0; i < 80 && (await ev(`${J}('Final').titulo.y`)) < 69; i++) await sl(300); await revisar('final');
 
 // Con el tutorial.
 await abrir('?efectos=0&intro=0');
 await ev(`${J}('Titulo')._iniciar(true)`);
 for (let i = 0; i < 40; i++) { await sl(500); if (await ev(`${J}('Planta').scene.isActive() && ${J}('Tutorial').scene.isActive()`)) break; }
-await sl(3200); await ev(`${J}('Planta').reloj.pausar()`);
+await sl(3200);
+// Presentación de la fábrica (19.16, punto D): cada parada sin textos encimados; Esc la salta.
+await ev(`${J}('Planta').scene.launch('Presentacion')`);
+for (let i = 0; i < 30 && !(await ev(`${J}('Presentacion').abierto`)); i++) await sl(300);
+for (let k = 0; k < 5; k++) { await sl(1400); await revisar(`presentacion_${k + 1}`); await ev(`${J}('Presentacion').avanzar()`); }
+for (let i = 0; i < 30 && (await ev(`${J}('Presentacion').abierto`)); i++) await sl(300);
+// La vista vuelve en 450 ms de juego (a 2-3 cuadros por segundo, varios segundos reales).
+for (let i = 0; i < 80 && (await ev(`${J}('Planta').vista.zoom`)) !== 1; i++) await sl(250);
+ok('al terminar la presentación la vista vuelve a la de siempre', (await ev(`JSON.stringify(${J}('Planta').vista)`)) === '{"zoom":1,"sx":0,"sy":0}');
+await ev(`${J}('Planta').reloj.pausar()`);
+// Etiqueta de Modo juego al pasar el mouse por la Fresadora 2 (19.16, punto E): dentro de la pantalla.
+await ev(`${J}('Planta')._sobreId='CNC2'`); await cuadros(3);
+ok('etiqueta de la máquina: dentro de la pantalla', await ev(`(()=>{const t=${J}('Planta').txtEtiqueta;if(!t||!t.visible)return false;const P=${J}('Planta');const v=P.vista;const b=t.getBounds();const x0=(b.x-v.sx-480)*v.zoom+480,x1=(b.right-v.sx-480)*v.zoom+480,y0=(b.y-v.sy-270)*v.zoom+270;return x0>=0&&x1<=960&&y0>=0})()`), await ev(`(()=>{const t=${J}('Planta').txtEtiqueta;const b=t?.getBounds();return t?.text+' '+JSON.stringify([b?.x,b?.y,b?.width,b?.height,t?.visible,${J}('Planta').vista])})()`));
+await foto('etiqueta_maquina');
+await ev(`${J}('Planta')._sobreId=null`); await cuadros(2);
 ok('el tutorial empieza en Modo juego aunque el jugador eligió Modo análisis', (await ev(`${J}('Planta').modoVista`)) === 'juego');
 await revisar('tutorial_planta');
 await ev(`${J}('HUDMaquina').abrir('CNC1','CNC 1')`); await revisar('tutorial_panel');
@@ -205,7 +238,7 @@ await ev(`${J}('MenuPausa').cerrar()`);
 
 // ================= Celular =================
 await tamano(844, 390, true);
-await abrir('?efectos=0'); await sl(1500); await revisar('movil_844x390_portada');
+await abrir('?efectos=0'); await sl(1500); await logoEnSuSitio(); await revisar('movil_844x390_portada');
 await abrir('?efectos=0&intro=0');
 await revisar('movil_844x390_titulo');
 await ev(`${J}('Titulo')._iniciar(false)`);

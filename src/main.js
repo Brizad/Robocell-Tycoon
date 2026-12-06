@@ -9,6 +9,7 @@ import { Inspector } from './escenas/Inspector.js';
 import { HUDGeneral } from './escenas/HUDGeneral.js';
 import { GameOver } from './escenas/GameOver.js';
 import { Tutorial } from './escenas/Tutorial.js';
+import { Presentacion } from './escenas/Presentacion.js';
 import { Resultados } from './escenas/Resultados.js';
 import { MenuPausa } from './escenas/MenuPausa.js';
 import { Ayuda } from './escenas/Ayuda.js';
@@ -35,7 +36,7 @@ const configuracion = {
     autoCenter: Phaser.Scale.CENTER_BOTH,
   },
   // El orden importa: las escenas de la derecha se dibujan encima (HUD e Inspector sobre la planta).
-  scene: [Arranque, Titulo, Historia, Final, Planta, HUDMaquina, Inspector, HUDGeneral, PanelMarkov, Tutorial, GameOver, Resultados, MenuPausa, Ayuda],
+  scene: [Arranque, Titulo, Historia, Final, Planta, HUDMaquina, Inspector, HUDGeneral, PanelMarkov, Tutorial, Presentacion, GameOver, Resultados, MenuPausa, Ayuda],
 };
 
 // Se deja accesible para las pruebas en el navegador (consola y scripts de verificación).

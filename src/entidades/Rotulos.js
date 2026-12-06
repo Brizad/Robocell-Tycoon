@@ -7,6 +7,7 @@
 import { COLORES, TEXTO_HEX, POSICIONES, ALTOS } from '../config.js';
 import { aPantalla } from '../iso/proyeccion.js';
 import { etiquetaPuntos } from '../textos.js';
+import { NOMBRE_JUEGO } from '../nombres.js';
 
 const PROFUNDIDAD = 420;
 const NOMBRES = { CNC1: 'CNC 1', CNC2: 'CNC 2', BRAZO: 'Brazo', AGV1: 'AGV 1', AGV2: 'AGV 2' };
@@ -69,6 +70,9 @@ export class Rotulos {
     this.fondo.fillStyle(COLORES.panel, 0.7);
     for (const [id, p] of pos) {
       const t = this.textos[id];
+      // Modo juego (sección 19.16): «Fresadora 1», «Brazo robot»; Modo análisis: «CNC 1», «Brazo».
+      const nombre = analisis ? NOMBRES[id] : NOMBRE_JUEGO[id];
+      if (t.text !== nombre) t.setText(nombre);
       t.setVisible(visible);
       if (!visible) continue;
       t.setPosition(p.x, p.y + 2);

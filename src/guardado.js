@@ -40,6 +40,7 @@ function normalizarJugador(j) {
   const jugador = { mejorPuntaje: Number.isFinite(j?.mejorPuntaje) ? j.mejorPuntaje : 0, logros };
   if (modoValido(j?.modoVista)) jugador.modoVista = j.modoVista; // último modo de vista elegido (docs/GDD.md, sección 19.13)
   if (j?.historia === true) jugador.historia = true; // ya vio la historia de introducción (sección 19.15)
+  if (Number.isFinite(j?.record)) jugador.record = j.record; // mejor puntaje real, con negativos (sección 19.16)
   return jugador;
 }
 
@@ -146,6 +147,7 @@ export function registrarPuntaje(datos, almacen = almacenPorDefecto()) {
   if (!fila) return g.puntajes;
   const j = (g.jugadores[fila.nombre] ??= normalizarJugador(null));
   j.mejorPuntaje = Math.max(j.mejorPuntaje, fila.puntaje);
+  j.record = Number.isFinite(j.record) ? Math.max(j.record, fila.puntaje) : fila.puntaje; // empieza en la primera partida, no en 0
   g.puntajes = ordenar([...g.puntajes.filter((p) => p.id !== fila.id), fila]);
   escribir(g, almacen);
   return g.puntajes;
@@ -160,9 +162,30 @@ export function mejoresPuntajes(almacen = almacenPorDefecto()) {
 export function borrarPuntajes(almacen = almacenPorDefecto()) {
   const g = leerGuardado(almacen);
   g.puntajes = [];
-  for (const j of Object.values(g.jugadores)) j.mejorPuntaje = 0;
+  for (const j of Object.values(g.jugadores)) {
+    j.mejorPuntaje = 0;
+    delete j.record;
+  }
   escribir(g, almacen);
   return g;
+}
+
+/**
+ * Récord del jugador (insignia «🏆 Récord» del título, sección 19.16): sale de la MISMA tabla «Mejores puntajes», así nunca
+ * dice otra cosa que ella. Si el jugador tiene filas en la tabla, es la mejor (la tabla está ordenada: si alguna partida suya
+ * entró, la mejor también). Si no tiene ninguna (las sacaron otras mejores), es su récord guardado; si nunca jugó, null.
+ * El tutorial no cuenta: nunca se registra en la tabla (Planta._guardarPuntaje).
+ * Antes «Tu mejor puntaje» usaba `mejorPuntaje`, que empieza en 0 y no baja: con solo partidas negativas decía 0 (o un valor
+ * viejo) mientras la tabla mostraba −175.
+ */
+export function recordJugador(nombre, almacen = almacenPorDefecto()) {
+  const n = validarNombre(nombre);
+  if (!n) return null;
+  const g = leerGuardado(almacen);
+  const propias = g.puntajes.filter((p) => p.nombre === n).map((p) => p.puntaje);
+  if (propias.length) return Math.max(...propias);
+  const r = g.jugadores[n]?.record;
+  return Number.isFinite(r) ? r : null;
 }
 
 /** Último modo de vista que eligió el jugador ('juego' o 'analisis'), o null si nunca eligió. Nunca lanza. */

@@ -37,6 +37,7 @@ node scripts/balance.mjs                 # mide el balance de los 3 turnos con e
 node scripts/azar-navegador.mjs juego 120 4   # clics y teclas al azar en Edge sin ventana (modos: juego, tutorial, flujos, galeria)
 node scripts/movil-navegador.mjs         # tamaños de celular: sin scroll, aviso de girar, toques y pellizco
 node scripts/juego-navegador.mjs 5173    # recorrido de los controles paso a paso, la barra, la consola, las entregas y el tutorial
+node scripts/claro-navegador.mjs 5199    # menú con teclado, «Cómo jugar», nombres sencillos, etiqueta y presentación del tutorial
 node scripts/costo-cuadro.mjs 5173       # costo de JS por cuadro (los fps reales se leen con F1)
 node scripts/revisar-tildes.mjs          # busca palabras sin tilde en los textos del juego
 ```
@@ -48,9 +49,12 @@ La tecla **F** (fuerza una falla del husillo para probar la consola de reparaci�
 
 ## Cómo se juega
 
-1. En el título: primero la portada (**Presiona cualquier tecla**); luego **Jugar**, **Tutorial** (Turno 0, paso a paso), **Controles**,
-   **Créditos**, **Logros** y **Ver historia**. La primera vez, la **Ing. Rocío**, jefa de planta, cuenta la historia (Espacio avanza,
-   Esc salta) y antes de cada turno da la misión (hora, meta y el reto del turno). El título muestra tu mejor puntaje y tus logros (se guardan en el navegador).
+1. En el título: primero la portada (**Presiona cualquier tecla**); luego tres botones: **▶ JUGAR**, **TUTORIAL** (Turno 0: primero
+   Rocío te presenta cada máquina y luego va paso a paso) y **MÁS** (Controles, Logros, Mejores puntajes, Créditos, Ver historia y
+   Generar log). Se eligen con el mouse, tocando o con las flechas (o W S) y Enter; Esc vuelve. La primera vez, la **Ing. Rocío**, jefa
+   de planta, cuenta la historia (Espacio avanza, Esc salta) y antes de cada turno da la misión. El título muestra tu récord (el mismo
+   de la tabla; el tutorial no cuenta). En **Modo juego** las máquinas se llaman **Fresadora** (CNC), **Brazo robot**, **Carrito** (AGV)
+   y **Mesa**, y la herramienta está **Nueva, Gastada, Vibra** o **Rota**; con **O** (Modo análisis) vuelven los nombres técnicos.
 2. **Opera el brazo paso a paso** con la barra de abajo (cada botón y cada tecla dispara UN evento del autómata): **Ir a CNC 2** (Z) o
    **Ir a CNC 1** (X), **Abrir pinza** (A), **Meter bloque** (D), **Cerrar pinza** (S; el brazo vuelve solo), y luego **Fresar** (F la
    CNC 2, G la CNC 1). Para descargar: ir (Z o X), abrir (A) y **Sacar pieza** (D), que suma +100. Verde = se puede, gris = ahora no (al pasar el mouse dice
@@ -62,7 +66,7 @@ La tecla **F** (fuerza una falla del husillo para probar la consola de reparaci�
    (−150) lo evita.
 5. Si una CNC falla, su botón dice **Reparar**: escribe en su consola una palabra del lenguaje `^H(CT?)+R$` (por ejemplo `HCTCR`) y pulsa Enter.
 6. Son 3 turnos de 180 s con metas de 6, 8 y 9 piezas (en la Fase 1 eran 6, 8 y 8). Hay 10 logros (6 de la Fase 1 y 4 de la Fase 2). Cada turno empieza con una tarjeta y la cuenta 3, 2, 1, ¡Ya!,
-   y si el radar se pone amarillo la zona de alertas dice qué AGV no atender. Con **?** se abre «Cómo jugar» en cualquier momento.
+   y si el radar se pone amarillo la zona de alertas dice qué AGV no atender. Con **?** se abre «Cómo jugar» en cualquier momento (3 pestañas: Tu fábrica, Misión y teclas, Colores y teoría).
 7. En el celular, usa el teléfono en horizontal (en vertical aparece un aviso para girarlo). El pellizco acerca y aleja la planta.
 
 ## Controles

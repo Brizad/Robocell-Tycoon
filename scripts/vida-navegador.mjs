@@ -76,7 +76,7 @@ await tecla('x');
 ok('una tecla cualquiera pasa al menú y pide el nombre', await esperar(`!!document.getElementById('campo-nombre')`) && (await titulo('_fase')) === 'menu');
 await ev(`(()=>{const c=document.getElementById('campo-nombre');c.value='Vida';c.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));})()`);
 await cuadros(4);
-ok('menú: el jugador y los botones Jugar, Tutorial, Controles, Créditos, Logros y Ver historia', (await titulo('txtJugador.text')) === 'Jugador: Vida' && (await ev(`${J}('Titulo').children.list.filter(o=>o.type==='Text').map(o=>o.text).join('|')`)).match(/Jugar\|.*Tutorial\|.*Controles\|.*Créditos\|.*Logros\|.*Ver historia/) !== null);
+ok('menú (19.16): el jugador arriba a la derecha y solo JUGAR, TUTORIAL y MÁS; en MÁS, Controles, Logros, Mejores puntajes, Créditos, Ver historia y Generar log', (await titulo('txtJugador.text')) === '👤 Vida ▾' && (await ev(`${J}('Titulo').botones.map(b=>b.texto.text).join('|')`)) === '▶ JUGAR|TUTORIAL|MÁS ▾' && /^Controles\|Logros\|Mejores puntajes\|Créditos\|Ver historia\|Generar log \(300 casos\)\|/.test(await ev(`${J}('Titulo').botonesMas.map(b=>b.texto.text).join('|')`)));
 await foto('menu');
 await tecla('r');
 const cred = await ev(`${J}('Titulo').panelCreditos.list.filter(o=>o.type==='Text').map(o=>o.text).join(' | ')`);
@@ -117,7 +117,7 @@ await sl(600);
 ok('herramienta que vibra: Rocío preocupada abajo a la izquierda', (await ev(`${HG}.rocioJuego.caja.visible`)) && (await ev(`${HG}.rocioJuego.foto.animo`)) === 'preocupada' && (await ev(`${HG}.rocioJuego.globo.texto.text`)).includes('vibra'));
 await foto('rocio_juego');
 ok('la música suena en Modo juego', await esperar(`!!${J}('Planta').sonidos._musica`, 3000));
-ok('a los 3 s Rocío se va', await esperar(`!${HG}.rocioJuego.caja.visible`, 15000));
+ok('a los 3 s Rocío se va', await esperar(`!${HG}.rocioJuego.caja.visible`, 30000)); // margen: en Edge sin ventana el juego corre a pocos fps
 await tecla('o');
 ok('en Modo análisis no hay música', await esperar(`${J}('Planta').sonidos._musica === null`, 3000));
 await ev(`${HG}.comentarista._ultima = -1e9`);
@@ -135,7 +135,7 @@ await tecla('n');
 
 // ---- 5. Resultados ----
 await ev(`${J}('Planta').celda._terminarTurno('victoria')`);
-ok('victoria: resultados con confeti, 3 estrellas y Rocío feliz', await esperar(`${J}('Resultados').scene.isActive()`) && (await esperar(`!!${J}('Resultados').confeti`, 3000)) && (await ev(`${J}('Resultados').estrellasG.length`)) === 3 && (await ev(`${J}('Resultados').fraseRocio`)).startsWith('¡Excelente, Vida!'));
+ok('victoria: resultados con confeti, 3 estrellas y Rocío feliz', await esperar(`${J}('Resultados').scene.isActive()`) && (await esperar(`!!${J}('Resultados').confeti`, 10000)) && (await ev(`${J}('Resultados').estrellasG.length`)) === 3 && (await ev(`${J}('Resultados').fraseRocio`)).startsWith('¡Excelente, Vida!'));
 await sl(1400); await foto('victoria');
 await tecla('Escape');
 ok('Esc salta las animaciones (estrellas en su sitio)', await ev(`${J}('Resultados').estrellasG.every(g=>g.scale===1) && !${J}('Resultados').confeti`));
@@ -148,7 +148,7 @@ await sl(1400); await foto('derrota');
 // Final: turno 3 ganado.
 await ev(`(()=>{const P=${J}('Planta');P.partida.turno=2;${J}('Resultados').scene.stop();P.scene.restart()})()`);
 await esperar(`${J}('HUDGeneral').scene.isActive() && !!${J}('HUDGeneral').tarjetaMision?.active`);
-ok('turno 3: misión de las 22:00', await ev(`${J}('HUDGeneral').tarjetaMision.list.some(o=>o.text==='22:00 · Turno de la noche')`));
+ok('turno 3: misión de las 22:00', await esperar(`!!${J}('HUDGeneral').tarjetaMision?.active && ${J}('HUDGeneral').tarjetaMision.list.some(o=>o.text==='22:00 · Turno de la noche')`, 15000)); // la tarjeta anterior puede seguir viva unos cuadros
 await sl(1200); await foto('mision_noche'); await tecla('Escape'); await esperar(`!${J}('HUDGeneral').enCuenta`, 4000);
 await ev(`${J}('Planta').celda._terminarTurno('victoria')`);
 await esperar(`${J}('Resultados').scene.isActive()`);

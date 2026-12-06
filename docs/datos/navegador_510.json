@@ -1,19 +1,19 @@
 {
  "lista": [
-  "PZA-0001 Fresar          CNC_1     Nueva    06:00:06→06:00:16",
-  "PZA-0002 Cargar_CNC      Brazo     Nueva    06:00:07→06:00:10",
-  "PZA-0002 Fresar          CNC_2     Nueva    06:00:12→06:00:22",
-  "PZA-0001 Descargar_CNC   Brazo     Nueva    06:00:16→06:00:19",
-  "PZA-0001 Inspeccionar    Inspector Nueva    06:00:19→06:00:22",
-  "PZA-0003 Cargar_CNC      Brazo     Nueva    06:00:20→06:00:23",
-  "PZA-0001 Despachar       Inspector Nueva    06:00:22→06:00:24",
-  "PZA-0002 Descargar_CNC   Brazo     Nueva    06:00:27→06:00:30",
-  "PZA-0002 Inspeccionar    Inspector Nueva    06:00:30→06:00:33",
-  "PZA-0002 Despachar       Inspector Nueva    06:00:33→06:00:35"
+  "PZA-0981 Fresar          CNC_1     Desgaste 08:55:42→08:55:52",
+  "PZA-0980 Descargar_CNC   Brazo     Desgaste 08:55:43→08:55:46",
+  "PZA-0980 Inspeccionar    Inspector Desgaste 08:55:46→08:55:49",
+  "PZA-0982 Cargar_CNC      Brazo     Desgaste 08:55:47→08:55:50",
+  "PZA-0980 Despachar       Inspector Desgaste 08:55:49→08:55:51",
+  "PZA-0982 Fresar          CNC_2     Desgaste 08:55:52→08:56:02",
+  "PZA-0981 Descargar_CNC   Brazo     Desgaste 08:55:53→08:55:56",
+  "PZA-0981 Inspeccionar    Inspector Desgaste 08:55:56→08:55:59",
+  "PZA-0983 Cargar_CNC      Brazo     Desgaste 08:55:57→08:56:00",
+  "PZA-0981 Despachar       Inspector Desgaste 08:55:59→08:56:01"
  ],
  "trazasCSV": [
-  "PZA-0001: Cargar_CNC → Fresar → Descargar_CNC → Inspeccionar → Despachar",
-  "PZA-0002: Cargar_CNC → Fresar → Descargar_CNC → Inspeccionar → Despachar",
-  "PZA-0003: Cargar_CNC"
+  "PZA-0981: Cargar_CNC → Fresar → Descargar_CNC → Inspeccionar → Despachar",
+  "PZA-0980: Cargar_CNC → Fresar → Descargar_CNC → Inspeccionar → Despachar",
+  "PZA-0982: Cargar_CNC → Fresar"
  ]
 }

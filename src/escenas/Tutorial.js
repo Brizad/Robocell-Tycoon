@@ -7,6 +7,7 @@ import { GuiaTutorial, PASOS } from '../sed/tutorial.js';
 import { Partida } from '../sed/partida.js';
 import { camaraLogica } from './camara.js';
 import { resaltable } from './resaltar.js';
+import { Siglas } from '../nombres.js';
 
 const CAJA = { x: 8, y: 56, ancho: 410, alto: 70 };
 const FIN_SUPERADO = 'Celda destrabada: atiende un AGV a la vez. Presiona O para ver la teoría (red, radar y Markov).';
@@ -23,6 +24,7 @@ export class Tutorial extends Phaser.Scene {
     this.guia = new GuiaTutorial();
     this.activo = true;
     this._mensaje = '';
+    this.siglas = new Siglas();
 
     const fondo = this.add.graphics();
     fondo.fillStyle(COLORES.panel, 0.94);
@@ -101,7 +103,7 @@ export class Tutorial extends Phaser.Scene {
     if (mensaje !== this._mensaje) {
       this._mensaje = mensaje;
       this.titulo.setText(`ING. ROCÍO TE GUÍA · TURNO 0 · PASO ${n} DE ${PASOS.length}`); // sección 19.15
-      this.texto.setText(mensaje);
+      this.texto.setText(this.siglas.texto(mensaje)); // nombres sencillos, la sigla solo la primera vez (19.16)
       this.texto.setAlpha(0.3);
       this.tweens.add({ targets: this.texto, alpha: 1, duration: 300 });
     }

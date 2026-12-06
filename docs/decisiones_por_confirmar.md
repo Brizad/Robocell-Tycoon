@@ -167,3 +167,19 @@ indicado.
 | VJ-8 | La frase del jefe de los resultados | La dice ahora Rocío en su globo (felicitación o consejo); `fraseJefe` queda en `src/textos.js` para sus pruebas | La jefa de planta es Rocío; repetir dos frases sería ruido |
 | VJ-9 | Botones del título | Jugar, Tutorial, Controles, Créditos, Logros y Ver historia (2 × 3) y Generar log debajo. Teclas: R créditos, H historia | El pedido nombra 4 botones; Logros y Generar log los pide la guía y «Ver historia» el punto 2 |
 | VJ-10 | El final tras ganar el turno 3 | «¡Ver el final!» reemplaza «Jugar de nuevo» en esos resultados; «Jugar de nuevo» está en la pantalla final | Una sola pantalla de cierre con los créditos |
+
+## Juego más claro (GDD, sección 19.16)
+
+| N.º | Duda | Decisión | Motivo |
+|---|---|---|---|
+| CJ-1 | «Una pieza: Z → A → D → S → C → F» del mockup | Se muestra **Z → A → D → S → F**, sin la C | Tras cerrar la pinza (S) el brazo vuelve solo (`tr_volver`), así que C quedaría gris; la secuencia sin C se ejecuta en el modelo en `test/claro.test.js` |
+| CJ-2 | ¿Dónde se convierten los nombres? | Al dibujar (`src/nombres.js`); los textos y el núcleo siguen con CNC y AGV | Así el log y Modo análisis no cambian y no hay dos copias de cada texto |
+| CJ-3 | «La sigla solo la primera vez en cada pantalla» | Una cuenta por pantalla: título, «Cómo jugar», historia, HUD de la partida (barra, tooltips, alertas y Rocío), panel de máquina, tutorial y resultados | Cada una se lee por separado |
+| CJ-4 | ¿El récord con solo partidas negativas? | Muestra el negativo (−175), igual que la tabla; sin partidas, «—» | «Récord y tabla del mismo dato» |
+| CJ-5 | Atajos del menú | Se quita la línea pero T, G, H, C, L y R siguen funcionando; W y S mueven el foco | El pedido quita la línea, no las teclas |
+| CJ-6 | Submenú de MÁS | Ocupa la columna de los 3 botones (que se esconden) e incluye «◀ Volver» además de Esc | En el celular no hay Esc |
+| CJ-7 | Rótulo del botón «Fresar» en Modo juego | «Fresar 2» con «FRESADORA 2» encima (como «BRAZO» sobre los del brazo) | «Fresadora 2 · Fresar» no cabe en 94 px |
+| CJ-8 | Entregas de metal en Modo juego | «¡Carrito 1!» (atiéndelo) y «Carrito 2 viene» | «Carrito 1 trae metal · 12 s» no cabe en la tarjeta de 118 px |
+| CJ-9 | Pestañas del panel de máquina | Empiezan en x 150 (antes 72) en los dos modos | El título «Fresadora 1 (CNC)» se encimaba con «Autómata» |
+| CJ-10 | Presentación del tutorial | Sale una vez por partida al empezar el tutorial; los carritos se presentan juntos, con la cámara entre los dos | El pedido nombra «carritos» como una parada |
+| CJ-11 | Mockups y dibujos de máquinas que agregó el equipo (`docs/mockups/`, `public/img/brazo, carrito, fresadora, mesa.webp`) | No se versionan en este commit ni se usan en el código; `docs/mockups/` queda fuera del ZIP completo | Las tarjetas usan recortes de `fondo_inicio.webp`, como pide el punto C; con los mockups el ZIP completo pasaba de 25 MB (27,9) |

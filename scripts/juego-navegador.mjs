@@ -20,12 +20,13 @@ ws.onmessage = (e) => { const m = JSON.parse(e.data); if (m.method === 'Runtime.
 const send = (method, params = {}) => Promise.race([new Promise((r) => { pend[++n] = r; ws.send(JSON.stringify({ id: n, method, params })); }), sl(20000).then(() => ({}))]);
 let ultima = ''; const ev = async (x) => { ultima = x; const r = await send('Runtime.evaluate', { expression: x, returnByValue: true, awaitPromise: true }); if (r.exceptionDetails) console.log('  excepción al evaluar:', x.slice(0, 80), r.exceptionDetails.exception?.description ?? r.exceptionDetails.text); return r.result?.value; };
 await send('Runtime.enable'); await send('Page.enable'); await send('Page.setDownloadBehavior', { behavior: 'deny' }); await send('Page.addScriptToEvaluateOnNewDocument', { source: `addEventListener('unhandledrejection', function (e) { try { sessionStorage.setItem('rej', (sessionStorage.getItem('rej') || '') + ' ## ' + String(e.reason && e.reason.stack || e.reason)); } catch (_) {} });` }); await send('Emulation.setFocusEmulationEnabled', { enabled: true });
-const VK = { KeyN: 78, KeyY: 89, KeyU: 85, KeyK: 75, KeyI: 73, Backspace: 8, Digit1: 49, Digit2: 50, Digit4: 52, Digit8: 56, KeyS: 83, Space: 32, KeyQ: 81, KeyW: 87, KeyZ: 90, KeyX: 88, KeyA: 65, KeyD: 68, KeyE: 69, KeyF: 70, KeyG: 71, KeyV: 86, KeyL: 76, Tab: 9, KeyM: 77, Escape: 27, KeyH: 72, KeyC: 67, KeyT: 84, KeyR: 82, KeyB: 66, KeyO: 79, Enter: 13, F1: 112, Slash: 191 };
+const VK = { ArrowRight: 39, ArrowLeft: 37, KeyN: 78, KeyY: 89, KeyU: 85, KeyK: 75, KeyI: 73, Backspace: 8, Digit1: 49, Digit2: 50, Digit4: 52, Digit8: 56, KeyS: 83, Space: 32, KeyQ: 81, KeyW: 87, KeyZ: 90, KeyX: 88, KeyA: 65, KeyD: 68, KeyE: 69, KeyF: 70, KeyG: 71, KeyV: 86, KeyL: 76, Tab: 9, KeyM: 77, Escape: 27, KeyH: 72, KeyC: 67, KeyT: 84, KeyR: 82, KeyB: 66, KeyO: 79, Enter: 13, F1: 112, Slash: 191 };
 // Edge sin GPU dibuja a pocos cuadros por segundo: en vez de esperar un tiempo fijo, se esperan cuadros del juego.
 const cuadros = async (k = 3) => { const f0 = (await ev('window.juego ? window.juego.loop.frame : -1')) ?? -1; for (let i = 0; i < 100; i++) { await sl(100); if (((await ev('window.juego ? window.juego.loop.frame : -1')) ?? -1) >= f0 + k) return; } };
 const tecla = async (key, code) => { for (const tp of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type: tp, key, code, windowsVirtualKeyCode: VK[code], text: tp === 'keyDown' && key.length === 1 ? key : undefined }); await cuadros(3); };
 fs.mkdirSync('tmp-capturas', { recursive: true });
 const foto = async (nombre) => { for (let i = 0; i < 3; i++) { const s = await send('Page.captureScreenshot', { format: 'png' }); if (s.data) { fs.writeFileSync(`tmp-capturas/j_${nombre}.png`, Buffer.from(s.data, 'base64')); return; } await send('Page.bringToFront'); } console.log('  sin captura:', nombre); };
+const esperar = async (cond, ms = 30000) => { for (let t = 0; t < ms; t += 250) { if (await ev(cond)) return true; await sl(250); } return false; };
 const J = "window.juego.scene.getScene";
 const filas = []; const ok = (nombre, cond, dato = '') => { filas.push(`${cond ? 'ok   ' : 'FALLA'} ${nombre} ${dato}`); console.log(filas.at(-1)); };
 const correr = async (s) => { await ev(`(()=>{const P=${J}('Planta');const c=P.celda;if(c.deadlock||c.terminado)return;P.reloj.reanudar();for(let i=0;i<${Math.round(s * 10) + 1}&&!c.deadlock&&!c.terminado;i++){P.reloj.avanzar(0.1);}if(!c.deadlock&&!c.terminado)P.reloj.pausar();})()`); await cuadros(3); };
@@ -49,9 +50,9 @@ ok('un nombre vacío no se acepta', await ev(`!!document.getElementById('campo-n
 for (const [k, c] of [['T', 'KeyT'], ['a', 'KeyA'], ['n', 'KeyN'], ['i', 'KeyI'], ['a', 'KeyA']]) await tecla(k, c);
 ok('las teclas del campo no llegan a los atajos del título (la T no abre el tutorial)', (await ev(`document.getElementById('campo-nombre').value`)) === 'Tania' && !(await ev(`${J}('Planta').scene.isActive()`)));
 await tecla('Enter', 'Enter'); await cuadros(3);
-ok('Enter acepta: el título dice «Jugador: Tania · Cambiar jugador»', (await ev(`${J}('Titulo').txtJugador.text`)) === 'Jugador: Tania' && (await ev(`${J}('Titulo').botonCambiar.text`)) === 'Cambiar jugador' && !(await ev(`!!document.getElementById('campo-nombre')`)));
+ok('Enter acepta: el título dice «👤 Tania ▾» (toca para cambiar de jugador)', (await ev(`${J}('Titulo').txtJugador.text`)) === '👤 Tania ▾' && (await ev(`${J}('Titulo').botonCambiar.input?.enabled`)) === true && !(await ev(`!!document.getElementById('campo-nombre')`)));
 await abrir('?efectos=0');
-ok('recuerda el último jugador al volver a entrar', (await ev(`${J}('Titulo').txtJugador.text`)) === 'Jugador: Tania' && !(await ev(`!!document.getElementById('campo-nombre')`)));
+ok('recuerda el último jugador al volver a entrar', (await ev(`${J}('Titulo').txtJugador.text`)) === '👤 Tania ▾' && !(await ev(`!!document.getElementById('campo-nombre')`)));
 await foto('00_titulo');
 // Este recorrido prueba el HUD completo de la guía: Tania juega en Modo análisis (la vista por defecto es Modo juego, GDD 19.13;
 // los dos modos se prueban en scripts/modos-navegador.mjs). El tutorial empieza igual en Modo juego.
@@ -65,9 +66,11 @@ await sl(1200); await tecla('Escape', 'Escape');
 for (let i = 0; i < 40; i++) { await sl(500); if (await ev(`${J}('Planta').scene.isActive() && ${J}('Ayuda').scene.isActive()`)) break; } await sl(1500);
 ok('Esc salta la historia y queda anotada para Tania', await ev(`import('/src/guardado.js').then(g=>g.historiaVista('Tania'))`));
 ok('la intro sale antes del turno 1 y pausa el reloj', await ev(`${J}('Ayuda').scene.isActive() && ${J}('Planta').reloj.enPausa`));
-ok('la intro tiene las líneas con las teclas', await ev(`${J}('Ayuda').paginas.juego.list.filter(o=>o.text&&(o.text.includes('(Z, X)')||o.text.includes('(Q, W)')||o.text.includes('H C T C R'))).length >= 3`));
+ok('«Cómo jugar» empieza en «1 · Tu fábrica» con las 4 máquinas y las 4 etiquetas de la herramienta (19.16)', (await ev(`${J}('Ayuda').pagina`)) === 'fabrica' && (await ev(`${J}('Ayuda').tarjetasFabrica.length`)) === 4 && (await ev(`${J}('Ayuda').etiquetasHerramienta.map(e=>e.texto.text).join()`)) === 'Nueva,Gastada,Vibra,Rota');
 await foto('01_intro');
-await ev(`${J}('Ayuda')._mostrar('controles')`); await cuadros(3); await foto('02_controles');
+await tecla('ArrowRight', 'ArrowRight'); await cuadros(3);
+ok('→ pasa a «2 · Misión y teclas»: 13 teclas, «Una pieza» y H C T C R', (await ev(`${J}('Ayuda').pagina`)) === 'juego' && (await ev(`${J}('Ayuda').teclas.length`)) === 13 && (await ev(`${J}('Ayuda').paginas.juego.list.filter(o=>o.type==='Text').map(o=>o.text).join(' ')`)).includes('Una pieza') && (await ev(`${J}('Ayuda').paginas.juego.list.some(o=>o.text&&o.text.includes('H C T C R'))`)));
+await foto('02_controles');
 await tecla('Escape', 'Escape'); await cuadros(3);
 ok('Esc cierra la intro; la cuenta 3, 2, 1 mantiene el reloj detenido', await ev(`!${J}('Ayuda').scene.isActive() && ${J}('HUDGeneral').enCuenta && ${J}('Planta').reloj.enPausa`));
 await foto('03_cuenta');
@@ -271,6 +274,13 @@ ok('con localStorage bloqueado el título se dibuja sin errores', await ev(`${J}
 // ---- 8. Tutorial: un botón por paso ----
 await abrir('?efectos=0');
 await ev(`${J}('Titulo')._iniciar(true)`); for (let i = 0; i < 40; i++) { await sl(500); if (await ev(`${J}('Planta').scene.isActive() && ${J}('Tutorial').scene.isActive()`)) break; } await sl(1500);
+// Presentación de la fábrica (19.16, punto D): sale sola al empezar el tutorial; Espacio avanza y Esc la salta.
+ok('tutorial: primero la presentación de la fábrica, con la cámara en la Fresadora 2', (await esperar(`${J}('Presentacion').abierto`, 8000)) && (await ev(`${J}('Planta').vista.zoom`)) > 1.5 && (await ev(`${J}('Presentacion').placa.texto.text`)) === 'Fresadora 2');
+await foto('17_presentacion');
+await tecla(' ', 'Space'); await sl(1200);
+ok('tutorial: Espacio pasa a la Fresadora 1', (await ev(`${J}('Presentacion').placa.texto.text`)) === 'Fresadora 1');
+await tecla('Escape', 'Escape');
+ok('tutorial: Esc salta la presentación y la vista vuelve', (await esperar(`!${J}('Presentacion').abierto && ${J}('Planta').vista.zoom === 1`, 8000)) && !(await ev(`${J}('MenuPausa').scene.isActive()`)));
 await ev(`${J}('Planta').reloj.pausar()`);
 const paso = () => ev(`${J}('Tutorial').guia.paso.id`);
 const llegar = async (id, accion) => { for (let i = 0; i < 14; i++) { if ((await paso()) === id) return true; if (accion && i % 4 === 0) await accion(); await sl(700); } return (await paso()) === id; };

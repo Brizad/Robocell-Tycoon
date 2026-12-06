@@ -427,9 +427,31 @@ las pantallas fuera de la partida. La partida sigue dibujada en código con la p
 - **Portada**: zoom lento de la imagen (1 → 1,06 en 16 s), 24 chispas (amarillo y naranja, mezcla aditiva) en la punta de los
   husillos y 12 luces que parpadean (naranja de las balizas, rojo de los botones y amarillo de los faros). «Presiona cualquier
   tecla» en blanco y amarillo, sobre una franja negra al 55 %, parpadeando cada 650 ms.
-- **Menú del título**: la imagen al 38 % (velo negro al 62 %) y paneles `#0d1117` al 82–86 % detrás de cada columna.
+- **Menú del título**: desde la sección 15 (GDD 19.16), la imagen completa con un degradado solo en los bordes, sin paneles.
 - **Cuadro de diálogo** (historia): 530 × 168 px, `#161b22` al 95 %, borde dorado de 3 px y una pestaña dorada con «Ing. Rocío»; texto
   de 21 px en negrita y un ▼ que late cuando la frase está completa.
 - **Globo** (partida y resultados): caja redondeada `#161b22` con borde amarillo (o verde al ganar) y una punta hacia Rocío.
 - **Confeti**: rectángulos de 5–9 × 8–14 px con los colores de la paleta, que caen girando (siempre con la misma semilla).
 - **Estrellas de los resultados**: entran una por una (cada 380 ms) con rebote y un tono más agudo cada una.
+
+## 15. Juego más claro: menú, «Cómo jugar» y presentación (GDD, sección 19.16)
+
+Mismo estilo que `fondo_inicio.webp`: **caricatura retro** con contorno grueso `#1a1206`, sombra sólida abajo (7 px) y amarillo
+`#ffc12e` con naranja. Componentes en `src/escenas/botonJuego.js`:
+
+| Pieza | Aspecto |
+|---|---|
+| Botón caricatura (`botonCaricatura`) | Rectángulo redondeado con contorno de 4 px, mitad de abajo en el tono oscuro (efecto 3D), sombra de 7 px, brillo blanco arriba al 22 %; texto blanco Arial Black con contorno. Con foco: escala 1,08 y un halo de 4 aros (amarillo y el tono claro) que aparece |
+| Tonos | verde `#52d97c`/`#22a04e` (JUGAR, ¡A JUGAR!), azul `#5aa6f5`/`#2c66cc` (TUTORIAL, Siguiente), naranja `#ffaa45`/`#e2711c` (MÁS), gris, morado, dorado y rojo |
+| Placa de título (`placaTitulo`) | Naranja `#f0a020` con la cara amarilla, borde `#1a1206` de 4 px, sombra y texto oscuro en negrita: «CÓMO JUGAR», «¿QUÉ HAY EN TU FÁBRICA?», el nombre de cada parada de la presentación |
+| Rocío en marco circular (`rocioCircular`) | Recorte circular de su imagen (textura de lienzo, porque en Phaser 4 las máscaras son filtros) con aro dorado de 4 px, contorno oscuro de 3 px y sombra. Menú 60 px de radio, «Cómo jugar» 48–52, presentación 44 |
+| Globo (`globoCaricatura`) | Blanco con contorno oscuro de 3 px, punta hacia Rocío y texto oscuro en negrita |
+| Insignia de récord y chip del jugador | Píldora oscura al 85 % con borde dorado; 🏆 y 👤 |
+| Tarjetas de «Cómo jugar» | Fondo `#1d2533`, contorno oscuro de 3 px y sombra; recorte de la imagen arriba con una línea oscura; nombre en amarillo 19 px y la sigla en gris 11 px |
+| Teclas del teclado | 70 × 54 px, cara del tono claro con el canto oscuro abajo; letra 19 px y rótulo 10–11 px (se achica hasta caber) |
+| Etiqueta de máquina (Modo juego) | Amarillo `#ffc12e` con texto `#1a1206` en negrita 11 px, sobre la máquina |
+| Presentación | Franjas negras al 75 % arriba (46 px) y abajo (112 px) como en el cine, aro dorado elíptico que late alrededor de la máquina |
+
+Los recortes de las tarjetas salen de la misma imagen (`RECORTES_FABRICA`, en píxeles de 1920 × 1081): fresadora (250, 350,
+420 × 284), brazo (780, 320, 440 × 297), carrito (380, 690, 310 × 209) y mesa (712, 730, 488 × 330). Sin imagen, cada tarjeta muestra
+un ícono grande.

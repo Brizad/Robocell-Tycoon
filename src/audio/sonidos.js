@@ -162,6 +162,12 @@ export class Sonidos {
     this._tono({ frecuencia: 440, fin: 300, duracion: 0.05, tipo: 'square', volumen: 0.45 });
   }
 
+  /** Tic suave al mover el foco de un menú (mouse, flechas o W/S): más agudo y corto que el clic. */
+  foco() {
+    if (!this._libre('foco', 60)) return;
+    this._tono({ frecuencia: 660, fin: 990, duracion: 0.045, tipo: 'triangle', volumen: 0.28 });
+  }
+
   /** "Ding" al terminar una pieza (la CNC queda Terminada). */
   ding() {
     this._tono({ frecuencia: 1318, duracion: 0.28, tipo: 'sine', volumen: 0.9 });

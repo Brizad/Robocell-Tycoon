@@ -3,11 +3,17 @@ ok    titulo_nombre: ningún texto se encima con otro
 ok    la primera vez el título pide el nombre 
 ok    titulo: ningún texto se sale de la pantalla 
 ok    titulo: ningún texto se encima con otro 
-ok    el título muestra «Jugador: Ana · Cambiar jugador» 
+ok    el título muestra «👤 Ana ▾» (toca para cambiar de jugador) 
 ok    titulo_logros: ningún texto se sale de la pantalla 
 ok    titulo_logros: ningún texto se encima con otro 
 ok    ficha_logro: ningún texto se sale de la pantalla 
 ok    ficha_logro: ningún texto se encima con otro 
+ok    titulo_mas: ningún texto se sale de la pantalla 
+ok    titulo_mas: ningún texto se encima con otro 
+ok    MÁS: 7 botones sin tocarse 
+ok    récord del título = el mejor de Ana en la tabla 
+ok    titulo_puntajes: ningún texto se sale de la pantalla 
+ok    titulo_puntajes: ningún texto se encima con otro 
 ok    borrar_puntajes: ningún texto se sale de la pantalla 
 ok    borrar_puntajes: ningún texto se encima con otro 
 ok    titulo_controles: ningún texto se sale de la pantalla 
@@ -62,8 +68,13 @@ ok    pausa: ningún texto se sale de la pantalla
 ok    pausa: ningún texto se encima con otro 
 ok    ayuda: ningún texto se sale de la pantalla 
 ok    ayuda: ningún texto se encima con otro 
-ok    ayuda_controles: ningún texto se sale de la pantalla 
-ok    ayuda_controles: ningún texto se encima con otro 
+ok    ayuda_fabrica: ningún texto se sale de la pantalla 
+ok    ayuda_fabrica: ningún texto se encima con otro 
+ok    ayuda_juego: ningún texto se sale de la pantalla 
+ok    ayuda_juego: ningún texto se encima con otro 
+ok    ayuda_teoria: ningún texto se sale de la pantalla 
+ok    ayuda_teoria: ningún texto se encima con otro 
+ok    «Cómo jugar»: ningún texto se sale de su tecla o tarjeta []
 ok    game_over: ningún texto se sale de la pantalla 
 ok    game_over: ningún texto se encima con otro 
 ok    resultados: ningún texto se sale de la pantalla 
@@ -72,6 +83,18 @@ ok    resultados_ficha: ningún texto se sale de la pantalla
 ok    resultados_ficha: ningún texto se encima con otro 
 ok    final: ningún texto se sale de la pantalla 
 ok    final: ningún texto se encima con otro 
+ok    presentacion_1: ningún texto se sale de la pantalla 
+ok    presentacion_1: ningún texto se encima con otro 
+ok    presentacion_2: ningún texto se sale de la pantalla 
+ok    presentacion_2: ningún texto se encima con otro 
+ok    presentacion_3: ningún texto se sale de la pantalla 
+ok    presentacion_3: ningún texto se encima con otro 
+ok    presentacion_4: ningún texto se sale de la pantalla 
+ok    presentacion_4: ningún texto se encima con otro 
+ok    presentacion_5: ningún texto se sale de la pantalla 
+ok    presentacion_5: ningún texto se encima con otro 
+ok    al terminar la presentación la vista vuelve a la de siempre 
+ok    etiqueta de la máquina: dentro de la pantalla Fresadora 2 · corta el metal · herramienta: Vibra [220,149,264,21,true,{"zoom":1,"sx":0,"sy":0}]
 ok    el tutorial empieza en Modo juego aunque el jugador eligió Modo análisis 
 ok    tutorial_planta: ningún texto se sale de la pantalla 
 ok    tutorial_planta: ningún texto se encima con otro 

@@ -1,20 +1,27 @@
-// Pantalla de título (docs/GDD.md, secciones 18.8, 18.21 y 19.15). Primero la portada: la fábrica (imagen generada con IA) con
-// zoom lento, chispas y luces, el logo «ROBOCELL TYCOON» en estilo caricatura y «Presiona cualquier tecla». Luego el menú:
-// integrantes, el jugador actual («Cambiar jugador»), los botones Jugar, Tutorial, Controles, Créditos, Logros y Ver historia,
-// y la tabla «Mejores puntajes» (top 10) con «Borrar puntajes».
+// Pantalla de título (docs/GDD.md, secciones 18.8, 18.21, 19.15 y 19.16). Primero la portada: la fábrica (imagen generada con
+// IA) con zoom lento, chispas y luces, el logo «ROBOCELL TYCOON» en estilo caricatura y «Presiona cualquier tecla». Luego el menú
+// principal (mockup_menu.png): la fábrica completa y con vida, con un degradado suave en los bordes; el logo arriba al centro;
+// solo 3 botones centrados («▶ JUGAR», «TUTORIAL» y «MÁS ▾» con su submenú); el jugador arriba a la derecha («👤 nombre ▾»); la
+// insignia «🏆 Récord» abajo a la izquierda y la Ing. Rocío en un marco circular dorado abajo a la derecha, con su saludo.
+// MÁS ▾: Controles, Logros, Mejores puntajes (top 10 y «Borrar puntajes»), Créditos, Ver historia y Generar log (300 casos).
+// Mouse o flechas / W-S mueven el foco (el botón se agranda, brilla y suena); Enter lo activa; Esc vuelve.
 // Al entrar por primera vez pide el nombre (máx. 16 caracteres, sin vacío) y recuerda el último.
-// La partida empieza solo con "Jugar" o con Enter; "Tutorial" abre el Turno 0 y "Controles" muestra la tabla de controles.
-// Fase 2 (guía 5.7.6): «Generar log» (G) corre solo el núcleo, sin dibujar, hasta 300 casos cerrados y descarga CSV y XES.
+// Fase 2 (guía 5.7.6): «Generar log» corre solo el núcleo, sin dibujar, hasta 300 casos cerrados y descarga CSV y XES.
 
 import { COLORES, TEXTO_HEX, ANCHO, ALTO } from '../config.js';
 import { resaltable } from './resaltar.js';
 import { LOGROS_TODOS as LOGROS, LOGROS_FASE2 } from '../sed/logros.js';
 import { CONTROLES, CREDITOS } from '../textos.js';
-import { jugadorActual, fijarJugador, datosJugador, mejoresPuntajes, borrarPuntajes, validarNombre, fechaCorta, guardarLogros, historiaVista } from '../guardado.js';
+import {
+  jugadorActual, fijarJugador, datosJugador, mejoresPuntajes, borrarPuntajes, validarNombre, fechaCorta, guardarLogros, historiaVista,
+  recordJugador,
+} from '../guardado.js';
 import { fondoAnimado, textoCaricatura, retrato } from './personaje.js';
+import { botonCaricatura, MenuNavegable, rocioCircular, globoCaricatura, CONTORNO, AMARILLO, AMARILLO_HEX } from './botonJuego.js';
 import { empezarPartida } from './Historia.js';
+import { Siglas } from '../nombres.js';
 import { camaraLogica } from './camara.js';
-import { ZONAS_TITULO } from '../disposicion.js';
+import { MENU_TITULO as M } from '../disposicion.js';
 import { fichaLogro, confirmar, pedirNombre } from './ventanas.js';
 import { MODELOS, MARKOV } from '../modelos.js';
 import { GeneradorLog } from '../telemetria/generarLog.js';
@@ -28,8 +35,11 @@ export const CASOS_LOG = 300;
 export const INTEGRANTES = CREDITOS.integrantes;
 const SIN_INTRO = () => new URLSearchParams(globalThis.location?.search ?? '').get('intro') === '0'; // pruebas automáticas
 
-const DISPOSICION_TITULO = ZONAS_TITULO; // columna izquierda (juego y botones) y derecha (mejores puntajes): no se enciman
 const GRIS = '#8794a3';
+const centro = (caja) => ({ x: caja.x + caja.ancho / 2, y: caja.y + caja.alto / 2 });
+
+/** Saludo de Rocío en el menú. */
+export const saludoRocio = (nombre) => `¡Hola, ${nombre || 'jefe'}! ¿Listo para el turno?`;
 
 export class Titulo extends Phaser.Scene {
   constructor() {
@@ -42,10 +52,11 @@ export class Titulo extends Phaser.Scene {
     this.cameras.main.fadeIn(350, 22, 27, 34);
     this._ya = false;
     this._modal = null;
+    this.submenu = false;
     this.sonidos = this.registry.get('sonidos');
-    // Fondo (imagen con zoom lento, chispas y luces) y un velo que lo oscurece cuando sale el menú.
+    // Fondo (imagen con zoom lento, chispas y luces) y un degradado suave en los bordes (sin paneles oscuros).
     this.fondo = fondoAnimado(this);
-    this.velo = this.add.rectangle(0, 0, ANCHO, ALTO, 0x000000, 0.62).setOrigin(0).setDepth(-5).setAlpha(0);
+    this.velo = this._degradadoBordes().setAlpha(0);
     this.logo = this._logo();
     // El menú se arma completo y queda oculto durante la portada.
     const antes = new Set(this.children.list);
@@ -56,6 +67,17 @@ export class Titulo extends Phaser.Scene {
     if (this.registry.get('portadaVista') || SIN_INTRO()) this._mostrarMenu(true);
     else this._portada();
     this.events.once('shutdown', () => this.input.keyboard?.removeAllListeners());
+  }
+
+  /** Degradado suave en los 4 bordes: oscurece las orillas para que se lean el logo, el jugador, el récord y Rocío. */
+  _degradadoBordes() {
+    const g = this.add.graphics().setDepth(-6);
+    const N = 0x0b0e13;
+    g.fillGradientStyle(N, N, N, N, 0.78, 0.78, 0, 0).fillRect(0, 0, ANCHO, 150);
+    g.fillGradientStyle(N, N, N, N, 0, 0, 0.82, 0.82).fillRect(0, ALTO - 150, ANCHO, 150);
+    g.fillGradientStyle(N, N, N, N, 0.6, 0, 0.6, 0).fillRect(0, 0, 170, ALTO);
+    g.fillGradientStyle(N, N, N, N, 0, 0.6, 0, 0.6).fillRect(ANCHO - 170, 0, 170, ALTO);
+    return g;
   }
 
   /** Logo «ROBOCELL TYCOON» en estilo caricatura: entra cayendo con rebote y luego flota suave. */
@@ -83,11 +105,10 @@ export class Titulo extends Phaser.Scene {
     this.input.on('pointerup', seguir);
   }
 
-  /** Pasa de la portada al menú: el logo sube y se achica, el fondo se oscurece y aparece el menú. */
+  /** Pasa de la portada al menú: el logo sube un poco y se achica, los bordes se oscurecen y aparece el menú. */
   _mostrarMenu(inmediato) {
     this.registry.set('portadaVista', true);
-    this._fase = 'transicion'; // la misma tecla que cerró la portada no activa un atajo del menú
-    const cx = DISPOSICION_TITULO.izquierda.x + DISPOSICION_TITULO.izquierda.ancho / 2;
+    this._fase = 'transicion'; // la misma tecla que cerró la portada no activa un botón del menú
     const listo = () => {
       this._fase = 'menu';
       if (!jugadorActual()) this._pedirNombre(false); // primera vez: se pide el nombre (sin cancelar)
@@ -97,7 +118,7 @@ export class Titulo extends Phaser.Scene {
     if (inmediato) {
       this.txtPresiona?.destroy();
       this.franjaPresiona?.destroy();
-      this.logo.setPosition(cx, 52).setScale(0.5);
+      this.logo.setPosition(M.logo.cx, M.logo.cy).setScale(M.logo.escala);
       this.velo.setAlpha(1);
       return listo();
     }
@@ -109,71 +130,61 @@ export class Titulo extends Phaser.Scene {
       o.setAlpha(0);
       this.tweens.add({ targets: o, alpha: 1, duration: 350, delay: 150 });
     }
+    // Rocío entra rebotando desde abajo.
+    this.rocio.y = ALTO + 120;
+    this.tweens.add({ targets: this.rocio, y: M.rocio.cy, duration: 600, delay: 250, ease: 'Back.easeOut' });
     this.tweens.add({ targets: this.velo, alpha: 1, duration: 400 });
-    this.tweens.add({ targets: this.logo, x: cx, y: 52, scale: 0.5, duration: 450, ease: 'Cubic.easeInOut', onComplete: listo });
+    this.tweens.add({ targets: this.logo, x: M.logo.cx, y: M.logo.cy, scale: M.logo.escala, duration: 450, ease: 'Cubic.easeInOut', onComplete: listo });
   }
 
-  /** Menú del título: jugador, botones (2 x 3 y «Generar log») y la tabla de mejores puntajes. */
+  /** ¿El menú acepta botones y teclas? (no en la portada, ni con un panel o una ventana abiertos). */
+  libre() {
+    return this._fase === 'menu' && !this._modal && ![this.panel, this.panelLogros, this.panelCreditos, this.panelPuntajes].some((p) => p?.visible);
+  }
+
+  /** Menú principal: 3 botones, el submenú de MÁS, el jugador, el récord y Rocío. */
   _menu() {
-    const t = (x, y, texto, estilo = {}) =>
-      this.add.text(x, y, texto, { fontFamily: 'Arial', color: TEXTO_HEX.texto, ...estilo }).setOrigin(0.5);
-    const iz = DISPOSICION_TITULO.izquierda;
-    const cx = iz.x + iz.ancho / 2;
-    // Panel oscuro detrás de la columna izquierda (se lee bien sobre la imagen).
-    this.add.graphics().fillStyle(0x0d1117, 0.82).fillRoundedRect(iz.x, iz.y, iz.ancho, iz.alto, 8);
-
-    t(cx, 100, 'Jefe de turno de una celda con 2 CNC, 1 brazo y 2 AGV', { fontSize: '14px', color: TEXTO_HEX.espera });
-    t(cx, 124, INTEGRANTES.join('  ·  '), { fontSize: '13px', fontStyle: 'bold', color: GRIS });
-
-    // Jugador actual y «Cambiar jugador».
-    this.txtJugador = this.add.text(cx - 8, 160, '', { fontFamily: 'Arial', fontSize: '16px', fontStyle: 'bold', color: TEXTO_HEX.texto }).setOrigin(1, 0.5);
-    this.add.text(cx, 160, '·', { fontFamily: 'Arial', fontSize: '16px', color: GRIS }).setOrigin(0.5);
-    const cambiar = this.add
-      .text(cx + 8, 160, 'Cambiar jugador', { fontFamily: 'Arial', fontSize: '14px', fontStyle: 'bold', color: TEXTO_HEX.espera, padding: { x: 4, y: 12 } })
-      .setOrigin(0, 0.5)
-      .setInteractive({ useHandCursor: true });
-    cambiar.on('pointerover', () => cambiar.setColor(TEXTO_HEX.texto));
-    cambiar.on('pointerout', () => cambiar.setColor(TEXTO_HEX.espera));
-    cambiar.on('pointerup', () => this._fase === 'menu' && this._pedirNombre(true));
-    this.botonCambiar = cambiar;
-    this.txtResumen = t(cx, 188, '', { fontSize: '13px', fontStyle: 'bold', color: '#d4af37' });
-
-    // Botones (2 x 3).
-    const boton = (x, y, etiqueta, color, accion, explicacion) => {
-      const rect = this.add.rectangle(x, y, 204, 46, color).setStrokeStyle(2, COLORES.texto, 0.9).setInteractive({ useHandCursor: true });
-      t(x, y, etiqueta, { fontSize: '18px', fontStyle: 'bold' });
-      rect.on('pointerover', () => {
-        rect.setStrokeStyle(3, COLORES.espera, 1);
-        this.explicacion.setText(explicacion);
-      });
-      rect.on('pointerout', () => {
-        rect.setStrokeStyle(2, COLORES.texto, 0.9);
-        this.explicacion.setText('');
-      });
-      rect.on('pointerup', () => !this._modal && this._fase === 'menu' && accion());
-      return rect;
+    const boton = (caja, texto, tono, accion, extra = {}) => {
+      const c = centro(caja);
+      return botonCaricatura(this, { x: c.x, y: c.y, ancho: caja.ancho, alto: caja.alto, texto, tono, accion: () => this.libre() && accion(), ...extra });
     };
-    this.botones = [
-      boton(cx - 110, 232, 'Jugar', COLORES.operacion, () => this._iniciar(false), 'Los 3 turnos de 180 s: cumple la meta de piezas sin bloquear la celda.'),
-      boton(cx + 110, 232, 'Tutorial', COLORES.mantenimiento, () => this._iniciar(true), 'Turno 0 guiado paso a paso, sin tiempo ni fallas.'),
-      boton(cx - 110, 284, 'Controles', COLORES.banda, () => this._controles(true), 'Tabla de teclas, clics y gestos táctiles.'),
-      boton(cx + 110, 284, 'Créditos', 0x2f5f8a, () => this._creditos(true), 'Quién hizo el juego, para qué curso y de dónde salen las imágenes.'),
-      boton(cx - 110, 336, 'Logros', 0x7a5c12, () => this._verLogros(true), 'Los 10 logros (6 de la Fase 1 y 4 de la Fase 2): toca uno para ver qué significa y cómo se gana.'),
-      boton(cx + 110, 336, 'Ver historia', 0x8a4a12, () => this._verHistoria(), 'La Ing. Rocío vuelve a contar cómo es la celda RoboCell.'),
-    ];
-    // Fase 2: modo rápido (ancho de los dos botones de arriba, más bajo).
-    this.botones.push(this._botonGenerar(cx, 386, boton));
-    t(cx, 422, 'Enter: jugar · T: tutorial · C: controles · R: créditos · L: logros · H: historia · G: log', { fontSize: '11px', color: GRIS });
-    this.explicacion = this.add.text(cx, 440, '', { fontFamily: 'Arial', fontSize: '13px', color: TEXTO_HEX.texto, align: 'center', wordWrap: { width: iz.ancho - 20 } }).setOrigin(0.5, 0);
+    // Los 3 botones del menú principal.
+    this.botonJugar = boton(M.jugar, '▶ JUGAR', 'verde', () => this._iniciar(false), { tamano: 34, pulso: true, radio: 16 });
+    this.botonTutorial = boton(M.tutorial, 'TUTORIAL', 'azul', () => this._iniciar(true), { tamano: 24 });
+    this.botonMas = boton(M.mas, 'MÁS ▾', 'naranja', () => this._verSubmenu(true), { tamano: 24 });
+    this.principal = [this.botonJugar, this.botonTutorial, this.botonMas];
+    this.navPrincipal = new MenuNavegable(this, this.principal, { activo: () => this.libre() && !this.submenu });
 
-    this._tablaPuntajes();
+    // Submenú de MÁS: en la misma columna (los 3 botones se esconden). Esc o «◀ Volver» regresan.
+    const s = M.submenu;
+    const fila = (i) => ({ x: s.x, y: s.y + i * s.paso, ancho: s.ancho, alto: s.alto });
+    const opciones = [
+      ['Controles', 'gris', () => this._controles(true)],
+      ['Logros', 'dorado', () => this._verLogros(true)],
+      ['Mejores puntajes', 'dorado', () => this._verPuntajes(true)],
+      ['Créditos', 'azul', () => this._creditos(true)],
+      ['Ver historia', 'naranja', () => this._verHistoria()],
+      [`Generar log (${CASOS_LOG} casos)`, 'morado', () => this._generarLog()],
+      ['◀ Volver', 'gris', () => this._verSubmenu(false)],
+    ];
+    this.botonesMas = opciones.map(([texto, tono, accion], i) => boton(fila(i), texto, tono, accion, { tamano: 17, radio: 10 }).setVisible(false));
+    this.navMas = new MenuNavegable(this, this.botonesMas, { activo: () => this.libre() && this.submenu });
+    this.navMas.soltar();
+    // Compatibilidad con las pruebas: la lista de los botones que se pueden pulsar ahora.
+    this.botones = this.principal;
+
+    this._jugadorChip();
+    this._recordInsignia();
+    this._rocio();
+
+    this._panelPuntajes();
     this._panel();
     this._panelLogros();
     this._panelCreditos();
     this._actualizarJugador();
-    const libre = () => this._fase === 'menu' && !this.panel.visible && !this.panelLogros.visible && !this.panelCreditos.visible && !this._modal;
-    const sinOtro = (panel) => this._fase === 'menu' && !this._modal && [this.panel, this.panelLogros, this.panelCreditos].every((p) => p === panel || !p.visible);
-    this.input.keyboard?.on('keydown-ENTER', () => libre() && this._iniciar(false));
+    // Atajos (sin la línea que los listaba, sección 19.16): siguen funcionando para quien los conoce.
+    const libre = () => this.libre();
+    const sinOtro = (panel) => this._fase === 'menu' && !this._modal && [this.panel, this.panelLogros, this.panelCreditos, this.panelPuntajes].every((p) => p === panel || !p.visible);
     this.input.keyboard?.on('keydown-T', () => libre() && this._iniciar(true));
     this.input.keyboard?.on('keydown-G', () => libre() && this._generarLog());
     this.input.keyboard?.on('keydown-H', () => libre() && this._verHistoria());
@@ -182,10 +193,75 @@ export class Titulo extends Phaser.Scene {
     this.input.keyboard?.on('keydown-R', () => sinOtro(this.panelCreditos) && this._creditos(!this.panelCreditos.visible));
     this.input.keyboard?.on('keydown-ESC', () => {
       if (this._fase !== 'menu' || this._modal) return;
+      const habia = [this.panel, this.panelLogros, this.panelCreditos, this.panelPuntajes].some((p) => p.visible);
       this._controles(false);
       this._verLogros(false);
       this._creditos(false);
+      this._verPuntajes(false);
+      if (!habia && this.submenu) this._verSubmenu(false); // Esc en el submenú vuelve a los 3 botones
     });
+  }
+
+  /** Muestra el submenú de MÁS (o vuelve a los 3 botones). */
+  _verSubmenu(ver) {
+    this.submenu = ver;
+    for (const b of this.principal) b.setVisible(!ver);
+    for (const b of this.botonesMas) b.setVisible(ver);
+    this.globo.setVisible(!ver); // el globo de Rocío quedaría bajo la columna del submenú
+    if (ver) {
+      this.navPrincipal.soltar();
+      this.navMas.enfocar(0);
+      this.botonesMas.forEach((b, i) => {
+        b.contenedor.setAlpha(0).setX(b.x + (i % 2 ? 30 : -30));
+        this.tweens.add({ targets: b.contenedor, alpha: 1, x: b.x, duration: 220, delay: i * 30, ease: 'Back.easeOut' });
+      });
+    } else {
+      this.navMas.soltar();
+      this.navPrincipal.enfocar(2);
+    }
+    this.botones = ver ? this.botonesMas : this.principal;
+  }
+
+  /** «👤 nombre ▾» arriba a la derecha: abre la ventana para cambiar de jugador. */
+  _jugadorChip() {
+    const z = M.jugador;
+    this.chipJugador = this.add.graphics();
+    this.txtJugador = this.add.text(z.x + z.ancho - 14, z.y + z.alto / 2, '', {
+      fontFamily: 'Arial', fontSize: '16px', fontStyle: 'bold', color: '#ffffff', stroke: '#1a1206', strokeThickness: 3,
+    }).setOrigin(1, 0.5);
+    this.botonCambiar = this.add.rectangle(z.x, z.y, z.ancho, z.alto, 0xffffff, 0).setOrigin(0).setInteractive({ useHandCursor: true });
+    this.botonCambiar.on('pointerover', () => { this._chipEncima = true; this._dibujarChip(); this.sonidos?.foco?.(); });
+    this.botonCambiar.on('pointerout', () => { this._chipEncima = false; this._dibujarChip(); });
+    this.botonCambiar.on('pointerup', () => this.libre() && this._pedirNombre(true));
+  }
+
+  _dibujarChip() {
+    const z = M.jugador;
+    const ancho = Math.min(z.ancho, this.txtJugador.width + 28);
+    const x = z.x + z.ancho - ancho;
+    const g = this.chipJugador.clear();
+    g.fillStyle(CONTORNO, 0.85).fillRoundedRect(x, z.y, ancho, z.alto, z.alto / 2);
+    g.lineStyle(this._chipEncima ? 3 : 2, AMARILLO, 1).strokeRoundedRect(x, z.y, ancho, z.alto, z.alto / 2);
+    this.botonCambiar.setPosition(x, z.y).setSize(ancho, z.alto);
+    this.botonCambiar.input?.hitArea.setSize(ancho, z.alto);
+  }
+
+  /** Insignia «🏆 Récord: N» abajo a la izquierda (sale de la tabla «Mejores puntajes»: el mismo dato). */
+  _recordInsignia() {
+    const z = M.record;
+    this.insignia = this.add.graphics();
+    this.txtRecord = this.add.text(z.x + 16, z.y + z.alto / 2, '', {
+      fontFamily: 'Arial', fontSize: '18px', fontStyle: 'bold', color: AMARILLO_HEX, stroke: '#1a1206', strokeThickness: 3,
+    }).setOrigin(0, 0.5);
+    // Compatibilidad: el resumen del jugador (récord y logros) lo leen las pruebas.
+    this.txtResumen = this.txtRecord;
+  }
+
+  /** Rocío feliz en su marco circular dorado y el globo con el saludo a su izquierda. */
+  _rocio() {
+    this.rocio = rocioCircular(this, M.rocio.cx, M.rocio.cy, M.rocio.radio, 'feliz');
+    this.tweens.add({ targets: this.rocio, angle: { from: -3, to: 3 }, duration: 1600, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    this.globo = globoCaricatura(this, M.globo.x, M.globo.y + M.globo.alto, M.globo.ancho, saludoRocio(jugadorActual()), { cola: 'derecha' });
   }
 
   /** Créditos: integrantes, curso, universidad y año, y la nota de las imágenes generadas con IA. */
@@ -251,31 +327,45 @@ export class Titulo extends Phaser.Scene {
   _actualizarJugador() {
     const nombre = jugadorActual();
     this.jugador = nombre;
-    this.txtJugador.setText(`Jugador: ${nombre ?? '—'}`);
-    const d = datosJugador(nombre ?? '');
-    const ganados = LOGROS.filter((l) => d.logros[l.id]).length;
-    this.txtResumen.setText(`Tu mejor puntaje: ${d.mejorPuntaje}   ·   Logros: ${ganados} de ${LOGROS.length}`);
+    this.txtJugador.setText(`👤 ${nombre ?? '—'} ▾`);
+    this._dibujarChip();
+    const r = recordJugador(nombre ?? '');
+    this.txtRecord.setText(`🏆 Récord: ${r ?? '—'}`);
+    const z = M.record;
+    this.insignia.clear();
+    const ancho = Math.max(z.ancho * 0.7, this.txtRecord.width + 32);
+    this.insignia.fillStyle(CONTORNO, 0.85).fillRoundedRect(z.x, z.y, ancho, z.alto, 10);
+    this.insignia.lineStyle(2, AMARILLO, 1).strokeRoundedRect(z.x, z.y, ancho, z.alto, 10);
+    this.globo?.fijar(saludoRocio(nombre));
     this._dibujarPuntajes();
     this._rehacerLogros();
   }
 
-  // ---- Mejores puntajes (top 10) ----
+  // ---- Mejores puntajes (top 10), en MÁS → Mejores puntajes ----
 
-  _tablaPuntajes() {
-    const z = DISPOSICION_TITULO.puntajes;
+  /** Panel con la tabla «Mejores puntajes» (top 10), «Borrar puntajes» y «Cerrar». */
+  _panelPuntajes() {
+    const z = { x: 220, y: 30, ancho: 520, alto: 480 };
+    this._geoPuntajes = z;
+    this.panelPuntajes = this.add.container(0, 0).setVisible(false).setDepth(10);
+    const fondo = this.add.rectangle(0, 0, ANCHO, ALTO, 0x000000, 0.7).setOrigin(0).setInteractive();
+    fondo.on('pointerup', () => this._verPuntajes(false));
     const g = this.add.graphics();
-    g.fillStyle(0x0d1117, 0.86).fillRoundedRect(z.x, z.y, z.ancho, z.alto, 8); // se lee bien sobre la imagen del fondo
-    g.lineStyle(2, 0xd4af37, 0.9).strokeRoundedRect(z.x, z.y, z.ancho, z.alto, 8);
-    this.add.text(z.x + 16, z.y + 12, 'Mejores puntajes', { fontFamily: 'Arial', fontSize: '20px', fontStyle: 'bold', color: '#d4af37' });
-    this.COLUMNAS = [z.x + 16, z.x + 46, z.x + 214, z.x + 290, z.x + 350];
-    ['#', 'Nombre', 'Puntaje', 'Turno', 'Fecha'].forEach((c, i) =>
-      this.add.text(this.COLUMNAS[i], z.y + 48, c, { fontFamily: 'Arial', fontSize: '12px', fontStyle: 'bold', color: GRIS }));
+    g.fillStyle(COLORES.panel, 0.97).fillRoundedRect(z.x, z.y, z.ancho, z.alto, 10);
+    g.lineStyle(3, AMARILLO, 1).strokeRoundedRect(z.x, z.y, z.ancho, z.alto, 10);
+    const atrapa = this.add.rectangle(z.x, z.y, z.ancho, z.alto, 0, 0).setOrigin(0).setInteractive();
+    const titulo = this.add.text(z.x + 20, z.y + 14, 'Mejores puntajes', { fontFamily: 'Arial', fontSize: '22px', fontStyle: 'bold', color: AMARILLO_HEX });
+    this.COLUMNAS = [z.x + 20, z.x + 52, z.x + 240, z.x + 330, z.x + 400];
+    const cabecera = ['#', 'Nombre', 'Puntaje', 'Turno', 'Fecha'].map((c, i) =>
+      this.add.text(this.COLUMNAS[i], z.y + 52, c, { fontFamily: 'Arial', fontSize: '12px', fontStyle: 'bold', color: GRIS }));
     this.filasPuntajes = this.add.container(0, 0);
-    // «Borrar puntajes» (pequeño, con confirmación dentro del juego).
-    const bx = z.x + z.ancho - 144;
-    const by = z.y + z.alto - 52;
-    const borrar = resaltable(this.add.rectangle(bx, by, 128, 44, COLORES.panel).setOrigin(0).setInteractive({ useHandCursor: true }), [1, COLORES.fallo, 0.8]);
-    this.add.text(bx + 64, by + 22, 'Borrar puntajes', { fontFamily: 'Arial', fontSize: '12px', fontStyle: 'bold', color: '#e57373' }).setOrigin(0.5);
+    this.txtSinPuntajes = this.add.text(z.x + z.ancho / 2, z.y + 200, 'Todavía no hay puntajes.\nJuega una partida para entrar en la tabla.\n(El tutorial no cuenta.)', {
+      fontFamily: 'Arial', fontSize: '14px', color: GRIS, align: 'center',
+    }).setOrigin(0.5);
+    // «Borrar puntajes» (con confirmación dentro del juego) y «Cerrar».
+    const by = z.y + z.alto - 56;
+    const borrar = resaltable(this.add.rectangle(z.x + 20, by, 150, 44, COLORES.panel).setOrigin(0).setInteractive({ useHandCursor: true }), [1, COLORES.fallo, 0.8]);
+    const tBorrar = this.add.text(z.x + 95, by + 22, 'Borrar puntajes', { fontFamily: 'Arial', fontSize: '13px', fontStyle: 'bold', color: '#e57373' }).setOrigin(0.5);
     borrar.on('pointerup', () => {
       if (this._modal) return;
       this._modal = confirmar(this, '¿Borrar la tabla de mejores puntajes?\nLos logros de cada jugador se conservan.', () => {
@@ -284,21 +374,27 @@ export class Titulo extends Phaser.Scene {
       }, { alCerrar: () => this._libre() });
     });
     this.botonBorrar = borrar;
-    this.txtSinPuntajes = this.add.text(z.x + z.ancho / 2, z.y + 200, 'Todavía no hay puntajes.\nJuega una partida para entrar en la tabla.', {
-      fontFamily: 'Arial', fontSize: '14px', color: GRIS, align: 'center',
-    }).setOrigin(0.5);
+    const cerrar = resaltable(this.add.rectangle(z.x + z.ancho - 160, by, 140, 44, COLORES.banda).setOrigin(0).setInteractive({ useHandCursor: true }));
+    cerrar.on('pointerup', () => this._verPuntajes(false));
+    const tCerrar = this.add.text(z.x + z.ancho - 90, by + 22, 'Cerrar', { fontFamily: 'Arial', fontSize: '14px', fontStyle: 'bold', color: TEXTO_HEX.texto }).setOrigin(0.5);
+    this.panelPuntajes.add([fondo, g, atrapa, titulo, ...cabecera, this.filasPuntajes, this.txtSinPuntajes, borrar, tBorrar, cerrar, tCerrar]);
+  }
+
+  _verPuntajes(ver) {
+    if (ver) this._dibujarPuntajes();
+    this.panelPuntajes.setVisible(ver);
   }
 
   _dibujarPuntajes() {
-    const z = DISPOSICION_TITULO.puntajes;
+    const z = this._geoPuntajes;
     const lista = mejoresPuntajes();
     this.filasPuntajes.removeAll(true);
     this.txtSinPuntajes.setVisible(lista.length === 0);
     lista.forEach((p, i) => {
-      const y = z.y + 72 + i * 36;
+      const y = z.y + 76 + i * 33;
       const yo = p.nombre === this.jugador;
-      if (i % 2 === 0) this.filasPuntajes.add(this.add.rectangle(z.x + 8, y - 6, z.ancho - 16, 32, 0xffffff, 0.04).setOrigin(0));
-      const estilo = { fontFamily: 'Arial', fontSize: '14px', fontStyle: yo ? 'bold' : 'normal', color: i === 0 ? '#d4af37' : yo ? TEXTO_HEX.espera : TEXTO_HEX.texto };
+      if (i % 2 === 0) this.filasPuntajes.add(this.add.rectangle(z.x + 10, y - 6, z.ancho - 20, 30, 0xffffff, 0.04).setOrigin(0));
+      const estilo = { fontFamily: 'Arial', fontSize: '14px', fontStyle: yo ? 'bold' : 'normal', color: i === 0 ? AMARILLO_HEX : yo ? TEXTO_HEX.espera : TEXTO_HEX.texto };
       [String(i + 1), p.nombre, String(p.puntaje), `${p.turno} de 3`, fechaCorta(p.fecha)].forEach((v, k) =>
         this.filasPuntajes.add(this.add.text(this.COLUMNAS[k], y, v, estilo)));
     });
@@ -381,7 +477,9 @@ export class Titulo extends Phaser.Scene {
     const estilo = (extra = {}) => ({ fontFamily: 'Arial', fontSize: '13px', color: TEXTO_HEX.texto, ...extra });
     const objetos = [fondo, marco, this.add.text(x0 + 16, y0 + 12, 'Controles', estilo({ fontSize: '20px', fontStyle: 'bold' }))];
     ['Acción', 'Mouse y teclado', 'Táctil'].forEach((c, i) => objetos.push(this.add.text(x0 + 16 + [0, 300, 530][i], y0 + 48, c, estilo({ fontStyle: 'bold', color: TEXTO_HEX.espera }))));
-    CONTROLES.forEach((fila, r) => fila.forEach((c, i) => objetos.push(this.add.text(x0 + 16 + [0, 300, 530][i], y0 + 72 + r * 20, c, estilo({ fontSize: '12px' })))));
+    // Nombres sencillos (sección 19.16): «Fresadora (CNC)» y «Carrito (AGV)», con la sigla solo la primera vez.
+    const siglas = new Siglas();
+    CONTROLES.forEach((fila, r) => fila.forEach((c, i) => objetos.push(this.add.text(x0 + 16 + [0, 300, 530][i], y0 + 72 + r * 20, siglas.texto(c), estilo({ fontSize: '12px' })))));
     const cerrar = resaltable(this.add.rectangle(x0 + ancho / 2, y0 + 442, 140, 34, COLORES.banda).setInteractive({ useHandCursor: true }));
     cerrar.on('pointerup', () => this._controles(false));
     objetos.push(cerrar, this.add.text(x0 + ancho / 2, y0 + 442, 'Cerrar', estilo({ fontStyle: 'bold' })).setOrigin(0.5));
@@ -390,14 +488,6 @@ export class Titulo extends Phaser.Scene {
 
   _controles(ver) {
     this.panel.setVisible(ver);
-  }
-
-  _botonGenerar(cx, y, boton) {
-    const r = boton(cx, y, `Generar log (${CASOS_LOG} casos)`, 0x2f5f8a, () => this._generarLog(),
-      `Corre solo el núcleo, sin dibujar, con el piloto automático hasta ${CASOS_LOG} casos cerrados y descarga el Event Log en CSV y XES (sección 5.7.6).`);
-    r.setSize(424, 40).setDisplaySize(424, 40);
-    r.input.hitArea.setSize(424, 40);
-    return r;
   }
 
   /**

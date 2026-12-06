@@ -547,7 +547,7 @@ Arriba al centro, debajo del puntaje, cada pedido pendiente es una tarjeta con s
 "vencido". Se muestran hasta 3 tarjetas (los pedidos más antiguos) y un "+n" si hay más. Los pedidos y su vencimiento son los de la
 sección 6; las tarjetas solo los muestran.
 
-### 18.8 Pantalla de título (ampliada en 19.15: portada, logo, créditos e historia)
+### 18.8 Pantalla de título (ampliada en 19.15: portada, logo, créditos e historia; menú de 3 botones en 19.16)
 
 Nombre del juego, integrantes del equipo (Brian Acevedo, Brayan Amado y Manuel Carvajal) y tres botones: **Jugar**, **Tutorial**
 (Turno 0, sección 18.5) y **Controles** (la tabla de controles de la sección 13 en un panel). La partida empieza solo con Jugar o con Enter.
@@ -850,7 +850,7 @@ o **bloqueado** (con el progreso del turno si se abre durante la partida). Los t
 - Al entrar por primera vez el título pide el nombre en una ventana del juego con un campo de texto real (sale el teclado del celular):
   de 1 a 16 caracteres, sin vacío. Recuerda el último y el título muestra «Jugador: Ana · Cambiar jugador».
 - Los logros se guardan **por jugador** y con la fecha en que se ganaron, en el momento de ganarlos.
-- Tabla «Mejores puntajes» (top 10) a la derecha del título: nombre, puntaje, turno alcanzado y fecha. Se guarda al terminar la partida o
+- Tabla «Mejores puntajes» (top 10; desde 19.16 en MÁS → Mejores puntajes): nombre, puntaje, turno alcanzado y fecha. Se guarda al terminar la partida o
   un turno (victoria, derrota o game over). Cada partida ocupa **una** fila: reintentar un turno o seguir jugando la actualiza (no duplica).
 - `localStorage` siempre dentro de `try/catch`: si falla (incógnito, ZIP en el aula virtual con bloqueo) el juego funciona igual, lo de la
   sesión queda en memoria y no se muestra ningún error. El guardado de la versión anterior (sin jugadores) pasa al jugador «Jugador».
@@ -1180,3 +1180,71 @@ objetos por cuadro. La música programa sus notas en cada cuadro solo para los p
 historia por jugador, música y su tempo, rutas de las imágenes y zonas sin solaparse), `scripts/vida-navegador.mjs` (todo el
 recorrido con teclas reales, también con las imágenes bloqueadas) y `scripts/solapes-navegador.mjs` (portada, créditos, historia,
 tarjeta de misión, Rocío en la partida y pantalla final en 960 × 540 y en el celular).
+
+### 19.16 Juego más claro: menú, «Tu fábrica», nombres sencillos y presentación
+
+Rediseño para que RoboCell **se vea y se entienda como videojuego**, siguiendo los mockups del equipo (`mockup_menu.png`,
+`mockup_tu_fabrica.png`, `mockup_como_jugar.png`). **No cambian reglas, modelos (autómatas, red de Petri, Markov), puntaje, teclas
+ni el log.** Estilo de `fondo_inicio.webp`: caricatura retro, contornos gruesos `#1a1206`, sombra abajo, amarillo `#ffc12e` y
+naranja. Los botones nuevos (`src/escenas/botonJuego.js`) crecen un 8 % y brillan con el mouse **o** con el foco del teclado
+(flechas o W S + Enter), suenan (un «tic» al enfocar, el clic al elegir) y se tocan en el celular. Decisiones CJ-1 a CJ-10 en
+`docs/decisiones_por_confirmar.md`.
+
+**A. Nombres sencillos para el jugador** (`src/nombres.js`, sin Phaser). En **Modo juego**, todos los textos del jugador (barra,
+tooltips, alertas, Rocío, tutorial, misión, historia, resultados, «Cómo jugar», mapa de la planta y panel de cada máquina) dicen
+**Fresadora 1 / 2** (CNC), **Brazo robot**, **Carrito 1 / 2** (AGV), **Mesa** y **Herramienta**; los estados de la herramienta son
+**Nueva, Gastada, Vibra, Rota** (con sus mismos colores). La sigla va en pequeño **solo la primera vez en cada pantalla** (clase
+`Siglas`: una instancia por pantalla). Los textos se escriben una sola vez en `src/textos.js` y `src/sed/` y se convierten al
+dibujarlos (`sencillo()`), así el núcleo y el log no los ven. En **Modo análisis (O)** el panel de máquina (pestaña Autómata),
+Markov, inspector y log mantienen los nombres técnicos (CNC, AGV, Desgaste_Medio, Alerta_Vibracion, Ruptura). **El log no cambia.**
+
+| Dónde | Modo juego | Modo análisis |
+|---|---|---|
+| Barra de control | «Ir a Fresadora 2», «Fresar 2», «Atender Carrito 1» (y «FRESADORA 2» sobre su botón) | «Ir a CNC 2», «CNC 2 · Fresar», «Atender AGV 1» |
+| Entregas de metal | «¡Carrito 1! · 12 s», «Carrito 2 viene · 8 s» | «AGV 1 trae metal · 12 s» |
+| Mapa de la planta | Fresadora 1, Fresadora 2, Brazo robot, Mesa | CNC 1, CNC 2, Brazo, Mesa (y los lugares de la red) |
+| Panel de máquina | «Fresadora 1 (CNC)», frase y botones con nombres sencillos; la pestaña Autómata sigue técnica | «CNC 1» |
+| Resultados (columna de la Fase 2) | «Herramientas rotas», barras Nueva, Gastada, Vibra, Rota | «Rupturas de herramienta», estados de la cadena |
+
+**B. Menú principal** (`mockup_menu.png`, `MENU_TITULO` en `src/disposicion.js`). Sin paneles oscuros: `fondo_inicio.webp` completo y
+con vida (zoom lento, chispas, luces) y un degradado suave solo en los bordes. Logo arriba al centro y **solo 3 botones centrados**:
+**▶ JUGAR** (el más grande, verde, con un pulso suave), **TUTORIAL** (azul) y **MÁS ▾** (naranja), cuyo submenú ocupa la misma
+columna: Controles, Logros, Mejores puntajes, Créditos, Ver historia, Generar log (300 casos) y ◀ Volver; **Esc vuelve**. Arriba a la
+derecha, pequeño, **«👤 nombre ▾»** para cambiar de jugador; abajo a la izquierda la insignia **«🏆 Récord: n»**; abajo a la derecha
+Rocío feliz en un **marco circular dorado** (su imagen tiene fondo oscuro) con su globo a la izquierda: «¡Hola, ‹nombre›! ¿Listo para
+el turno?», sin tapar MÁS. La tabla top 10 y «Borrar puntajes» están solo en MÁS → Mejores puntajes. Se quitó la línea de atajos
+(las teclas T, G, H, C, L y R siguen funcionando). **Arreglo:** el título decía «Tu mejor puntaje: 100» mientras la tabla mostraba
+−175 como el mejor, porque el dato viejo empezaba en 0 y solo subía. Ahora el récord sale de la **misma tabla** (`recordJugador` en
+`src/guardado.js`: el mejor del jugador en la tabla o, si quedó fuera del top 10, el récord guardado con sus partidas; negativo si solo
+tiene negativos). El tutorial **no cuenta** para los puntajes.
+
+**C. Cómo jugar** (botón **?** y antes del turno 1; `src/escenas/Ayuda.js`, `COMO_JUGAR` en `src/disposicion.js`). Placa dorada arriba
+(«¿QUÉ HAY EN TU FÁBRICA?», «CÓMO JUGAR»), panel con borde dorado y **la fábrica desenfocada detrás** (filtro de desenfoque de las
+cámaras de Phaser 4). Tres pestañas con «Siguiente ▶» entre ellas; ← → cambian de pestaña y Enter pulsa el botón principal.
+1. **1 · Tu fábrica** (`mockup_tu_fabrica.png`): 4 tarjetas con un **recorte de `fondo_inicio.webp`** de cada máquina (fresadora,
+   brazo, carrito, mesa; `RECORTES_FABRICA`) y una frase sencilla; debajo una franja morada «Herramienta: se gasta con cada pieza; si
+   vibra, cámbiala con V» con las 4 etiquetas Nueva, Gastada, Vibra, Rota. Rocío: «¡Conoce tu equipo antes de empezar!».
+2. **2 · Misión y teclas** (`mockup_como_jugar.png`): 4 tarjetas con ícono (la meta del turno, el brazo, «si algo falla: R y H C T C R»,
+   los carritos de a uno), el **teclado de 3 filas** coloreado por grupo (brazo naranja A S D Z X C, fresadoras verde F G, carritos azul
+   Q W, herramienta morado V, sistema gris E R) con su leyenda, **«Una pieza: Z → A → D → S → F»**, la línea «Espacio pausa · 1 2 4 8
+   velocidad · O ver la teoría · Esc cerrar» y el botón grande **¡A JUGAR!**.
+3. **3 · Colores y teoría**: lo técnico (verde, gris y rojo del supervisor, el radar, la red de Petri, Markov M, inspector I, log E y L,
+   mapa de calor H y vista de la red B) y la tabla de equivalencias de los nombres.
+
+Ningún texto se sale de su tecla o tarjeta (los rótulos largos se achican hasta caber; se prueba en el navegador).
+
+**D. Tutorial: presentación de la fábrica** (`src/escenas/Presentacion.js`). Al empezar el tutorial, antes del primer paso, la cámara
+se acerca a cada máquina en orden (**Fresadora 2, Fresadora 1, Brazo robot, Mesa, Carritos**) con un aro dorado que late, una placa
+con el nombre y Rocío presentándola en una frase («Esta es una fresadora (CNC): aquí se hace la pieza.»). Mientras tanto el reloj
+espera y el HUD y la caja del tutorial se ocultan. **Espacio, Enter o clic** avanza; **Esc** salta. Al terminar, la vista vuelve a la
+de siempre. Sale una vez por partida; con `?intro=0` no sale.
+
+**E. Al pasar el mouse por una máquina** (Modo juego): una etiqueta amarilla corta sobre la máquina, con el nombre sencillo y qué hace,
+por ejemplo **«Fresadora 2 · corta el metal · herramienta: Gastada»** («Carrito 1 · trae metal a la mesa · en camino»). Sigue a la
+cámara y no se sale de la pantalla. Con teclas no sale nada (velocidad). En Modo análisis queda la frase de siempre abajo.
+
+**Pruebas:** `test/claro.test.js` (nombres y siglas, barra por modo, teclado de la ayuda igual al del juego, «Una pieza» ejecutada en
+el modelo, récord = tabla con −175, etiqueta, presentación y que el núcleo y el log no usan los nombres sencillos),
+`test/disposicion.test.js` (menú y «Cómo jugar» sin encimarse y dentro de 960 × 540), `scripts/claro-navegador.mjs` (menú con
+flechas, W S, Enter y Esc, «Cómo jugar», nombres en los dos modos, etiqueta, presentación y celular) y `scripts/solapes-navegador.mjs`
+(menú, submenú, puntajes, las 3 pestañas, la presentación y la etiqueta, en 960 × 540 y en el celular).

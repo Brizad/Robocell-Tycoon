@@ -1086,3 +1086,111 @@ traen confeti y estrellas con sonido al ganar y el consejo de Rocío al perder; 
 con los créditos. Todo se salta con Esc. Pruebas: `npm test` (240, con `test/vida.test.js`), `scripts/vida-navegador.mjs` (recorrido
 completo con teclas reales), solapes en 960 × 540 y en el celular, y los scripts de juego, teclas al azar, modos y celular. Detalle
 en `docs/GDD.md` §19.15 y `docs/arte.md` §14; decisiones VJ-1 a VJ-10 en `docs/decisiones_por_confirmar.md`.
+
+## Prompt 38 · Funcionó (con decisiones anotadas)
+
+*Juego más claro: menú de 3 botones como el mockup, «Cómo jugar» con «Tu fábrica», nombres sencillos en Modo juego, presentación de
+la fábrica en el tutorial y etiqueta al pasar el mouse, sin cambiar reglas, modelos, puntaje, teclas ni el log.*
+
+Fecha: 2026-12-06
+
+```text
+Rediseño para que RoboCell se vea y se entienda como VIDEOJUEGO, siguiendo los
+mockups adjuntos (mockup_menu.png, mockup_tu_fabrica.png, mockup_como_jugar.png).
+No cambies reglas, modelos (autómatas, red de Petri, Markov), puntaje, teclas ni
+el log. Todo en español. Estilo: caricatura retro como fondo_inicio.webp
+(contornos gruesos #1a1206, sombras abajo, amarillo #ffc12e y naranja), botones
+que se agrandan y brillan con mouse o flechas/W-S + Enter, con sonido, y táctil.
+
+A. NOMBRES SENCILLOS PARA EL JUGADOR
+- En Modo juego, en todos los textos del jugador (barra, tooltips, alertas,
+  Rocío, tutorial, resultados): Fresadora (CNC), Brazo robot, Carrito (AGV),
+  Mesa, Herramienta. La sigla va en pequeño solo la primera vez en cada pantalla.
+  Estados de la herramienta para el jugador: Nueva, Gastada, Vibra, Rota.
+- En Modo análisis (O), en el panel de máquina (pestaña Autómata), Markov,
+  inspector y el log se mantienen los nombres técnicos (CNC, AGV,
+  Desgaste_Medio, Alerta_Vibracion, Ruptura...). El log NO cambia.
+
+B. MENÚ PRINCIPAL (mockup_menu.png)
+1. Sin paneles oscuros: fondo_inicio.webp completo y con vida (zoom lento,
+   chispas, luces) con un degradado suave en los bordes.
+2. Logo arriba al centro. Solo 3 botones centrados: "▶ JUGAR" (el más grande,
+   verde, pulso suave), "TUTORIAL" (azul) y "MÁS ▾" (naranja) con submenú:
+   Controles, Logros, Mejores puntajes, Créditos, Ver historia, Generar log
+   (300 casos). Esc vuelve.
+3. "👤 <nombre> ▾" pequeño arriba a la derecha para cambiar de jugador.
+4. Insignia "🏆 Récord: <mejor>" abajo a la izquierda. Tabla top 10 y "Borrar
+   puntajes" solo en MÁS → Mejores puntajes.
+5. Rocío feliz en MARCO CIRCULAR dorado abajo a la derecha (su imagen tiene
+   fondo oscuro) con globo a su izquierda "¡Hola, <nombre>! ¿Listo para el
+   turno?", sin tapar MÁS.
+6. Quita la línea de atajos del menú.
+7. BUG: "Tu mejor puntaje" dice 100 pero la tabla muestra -175 como el mejor.
+   Récord y tabla del mismo dato; el tutorial NO cuenta para los puntajes.
+
+C. CÓMO JUGAR (botón ? y antes del turno 1), 3 pestañas
+- Placa "CÓMO JUGAR" / "¿QUÉ HAY EN TU FÁBRICA?" arriba, panel con borde
+  dorado y la fábrica desenfocada detrás. Botón "Siguiente ▶" entre pestañas.
+1. "1 · Tu fábrica" (mockup_tu_fabrica.png): 4 tarjetas con un RECORTE de
+   fondo_inicio.webp de cada máquina (fresadora, brazo, carrito, mesa) y una
+   frase sencilla; debajo una franja morada "Herramienta: se gasta con cada
+   pieza; si vibra, cámbiala con V" con las 4 etiquetas de colores Nueva,
+   Gastada, Vibra, Rota. Rocío: "¡Conoce tu equipo antes de empezar!".
+2. "2 · Misión y teclas" (mockup_como_jugar.png): 4 tarjetas con ícono (meta,
+   brazo, si algo falla R + HCTCR, carritos de a uno), teclado de 3 filas
+   coloreado por grupo (brazo naranja A S D Z X C, fresadoras verde F G,
+   carritos azul Q W, herramienta morado V, sistema gris E R) con leyenda,
+   "Una pieza: Z → A → D → S → C → F", línea "Espacio pausa · 1 2 4 8
+   velocidad · O ver la teoría · Esc cerrar" y botón grande "¡A JUGAR!".
+3. "3 · Colores y teoría": lo técnico (verde/gris/rojo del supervisor, radar,
+   red de Petri, Markov M, inspector I, log E/L, calor H, red B).
+- Ningún texto se sale de su tecla o tarjeta.
+
+D. TUTORIAL: PRESENTACIÓN DE LA FÁBRICA
+Al empezar el tutorial, la cámara se acerca a cada máquina en orden (fresadora
+2, fresadora 1, brazo, mesa, carritos) con un resaltado y Rocío la presenta en
+una frase ("Esta es una fresadora: aquí se hace la pieza"). Espacio avanza,
+Esc salta.
+
+E. AL PASAR EL MOUSE POR UNA MÁQUINA (Modo juego)
+Etiqueta corta con el nombre sencillo y qué hace, por ejemplo "Fresadora 2 ·
+corta el metal · herramienta: Gastada". Con teclas no sale nada (velocidad).
+
+F. CIERRE
+Nada encimado a 960×540 ni en celular. npm test, scripts de navegador
+(actualiza coordenadas y textos), regenera el ZIP de la Fase 2, anota en GDD y
+PROMPTS.md, commit "Juego mas claro: menu, fabrica y tutorial" y push.
+```
+
+Resultado:
+
+- **A.** `src/nombres.js` (sin Phaser) convierte los textos al dibujarlos: Fresadora 1 / 2, Brazo robot, Carrito 1 / 2, Mesa y Nueva,
+  Gastada, Vibra, Rota, con la sigla solo la primera vez en cada pantalla. Cubre la barra («Ir a Fresadora 2», «Fresar 2» con
+  «FRESADORA 2» encima, «Atender Carrito 1»), tooltips, alertas, entregas («¡Carrito 1!»), mapa, panel de máquina («Fresadora 1
+  (CNC)»), Rocío, misión, historia, tutorial y resultados. Modo análisis, Markov, inspector y log siguen técnicos: el núcleo y la
+  telemetría no importan los nombres sencillos (se prueba).
+- **B.** Menú como el mockup: fondo completo con degradado en los bordes, logo, ▶ JUGAR (verde, con pulso), TUTORIAL y MÁS ▾ con su
+  submenú (y «◀ Volver»), «👤 nombre ▾», «🏆 Récord» y Rocío en marco circular dorado con su saludo, sin tapar MÁS. Flechas o W S y
+  Enter mueven el foco (el botón crece, brilla y suena); Esc vuelve. **Bug del récord:** el dato viejo empezaba en 0 y solo subía;
+  ahora el récord sale de la misma tabla (−175 en el caso del pedido) y el tutorial no se registra.
+- **C.** «Cómo jugar» en 3 pestañas con la fábrica desenfocada detrás: Tu fábrica (4 recortes de `fondo_inicio.webp`, franja morada de
+  la herramienta, Rocío), Misión y teclas (4 tarjetas, teclado de 3 filas por colores con leyenda, «Una pieza», atajos y ¡A JUGAR!) y
+  Colores y teoría. Los rótulos se achican hasta caber en su tecla.
+- **D.** Presentación de la fábrica al empezar el tutorial (Fresadora 2, Fresadora 1, Brazo robot, Mesa, Carritos) con zoom, aro
+  dorado y una frase de Rocío; Espacio, Enter o clic avanza y Esc salta. El reloj espera y la vista vuelve sola.
+- **E.** En Modo juego, al pasar el mouse por una máquina, etiqueta amarilla sobre ella: «Fresadora 2 · corta el metal · herramienta:
+  Gastada». Con teclas no sale; en Modo análisis queda la frase de siempre.
+- **Arreglo encontrado al probar:** Enter en «MÁS» abría el submenú y esa misma pulsación elegía «Controles». Ahora cada tecla la
+  atiende un solo menú.
+- **Pruebas:** `npm test` 251 de 251 (nuevo `test/claro.test.js`), `claro-navegador.mjs` 44 de 44 (nuevo), `solapes-navegador.mjs`
+  131 de 131, `juego-navegador.mjs` 97 bien, `vida-navegador.mjs` 38 de 38, `modos-navegador.mjs` 38 de 38, `markov-navegador.mjs`
+  32 de 32, `movil-navegador.mjs` 67 bien y `azar-navegador.mjs` (juego y tutorial) sin errores ni atascos. Costo por cuadro: 0,18 ms
+  (0,81 ms con el panel abierto).
+
+Decisiones (CJ-1 a CJ-10 en `docs/decisiones_por_confirmar.md`):
+
+- **«Una pieza» sin la C:** el mockup dice Z → A → D → S → C → F, pero tras cerrar la pinza (S) el brazo vuelve solo, así que la C
+  quedaría gris. Se muestra **Z → A → D → S → F**, que se ejecuta en el modelo en las pruebas.
+- Los atajos del menú siguen funcionando aunque ya no se listan; el submenú lleva «◀ Volver» para el celular.
+- El panel de máquina corre sus pestañas a la derecha (x 150) para que quepa «Fresadora 1 (CNC)».
+- Las entregas dicen «¡Carrito 1!» o «Carrito 2 viene» porque «Carrito 1 trae metal · 12 s» no cabe en la tarjeta.

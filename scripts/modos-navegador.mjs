@@ -67,7 +67,7 @@ ok('Modo juego: el radar es un solo círculo (sin M0, M1… ni el mini-grafo)', 
 ok('Modo juego: sin los botones Markov, Log, Insp. y Red', !v.markov && !v.log && !v.insp && !v.red);
 ok('Modo juego: el botón dice «Modo análisis (O)»', v.boton && v.textoBoton.replace('\n', ' ') === 'Modo análisis (O)', JSON.stringify(v.textoBoton));
 const soloCuatro = v.mapa.filter((x) => !/^[+−-]?\d/.test(x)); // fuera de números flotantes (+100) y cuentas
-ok('Modo juego: en el mapa solo CNC 1, CNC 2, Brazo y Mesa', ['Brazo', 'CNC 1', 'CNC 2', 'Mesa'].every((x) => soloCuatro.includes(x)) && !soloCuatro.some((x) => /^(AGV \d|S\d|D\d|Entrada|Piezas terminadas|\d+\/\d+)$/.test(x)), soloCuatro.join(', '));
+ok('Modo juego: en el mapa solo Fresadora 1, Fresadora 2, Brazo robot y Mesa (nombres sencillos, 19.16)', ['Brazo robot', 'Fresadora 1', 'Fresadora 2', 'Mesa'].every((x) => soloCuatro.includes(x)) && !soloCuatro.some((x) => /^(AGV \d|S\d|D\d|Entrada|Piezas terminadas|\d+\/\d+)$/.test(x)), soloCuatro.join(', '));
 await foto('juego');
 // Pasar el mouse por un rótulo escondido lo muestra (S1).
 const s1 = await ev(`(()=>{const P=${J}('Planta');const t=P.tecnicos.find(o=>o.type==='Text'&&o.text==='S1');P.etiquetas.mover(t.x,t.y+t.height/2);return P.etiquetas.texto.visible?P.etiquetas.texto.text:''})()`);
@@ -89,7 +89,7 @@ await ev(`${J}('HUDGeneral').pulsarControl('fresar1','puntero')`); await cuadros
 const alertaJuego = await ev(`${J}('HUDGeneral').alertas.textos.map(t=>t.text).filter(Boolean).join(' | ')`);
 ok('Modo juego: la alerta del supervisor es una frase simple', /Fresar bloqueado: cierra la pinza/.test(alertaJuego) && !/¬|∧/.test(alertaJuego), alertaJuego);
 const tipJuego = await ev(`(()=>{const H=${J}('HUDGeneral');H.controles.fresar1.rect.emit('pointerover',{wasTouch:false});return H._sobre?.texto})()`);
-ok('Modo juego: el tooltip del botón rojo es una línea sin fórmula', tipJuego === 'No puedes fresar: la pinza está abierta dentro de la CNC 1.', tipJuego);
+ok('Modo juego: el tooltip del botón rojo es una línea sin fórmula, con el nombre sencillo', /^No puedes fresar: la pinza está abierta dentro de la Fresadora 1( \(CNC\))?\.$/.test(tipJuego), tipJuego);
 await ev(`${J}('HUDGeneral').controles.fresar1.rect.emit('pointerout')`);
 await foto('juego_alerta');
 
@@ -100,7 +100,7 @@ v = await ev(VISTA);
 ok('Modo análisis: panel de fichas, k, indicador, radar con nombres y mini-grafo', v.fichas && v.k && v.indicador && v.radarNombre && v.radarMini);
 ok('Modo análisis: botones Markov, Log, Insp. y Red', v.markov && v.log && v.insp && v.red);
 ok('Modo análisis: el botón dice «Modo juego (O)»', v.textoBoton.replace('\n', ' ') === 'Modo juego (O)');
-ok('Modo análisis: en el mapa vuelven AGV 1, S1, D1, Entrada y los m/k', ['AGV 1', 'AGV 2', 'S1', 'D1', 'Entrada', 'Piezas terminadas'].every((x) => v.mapa.includes(x)) && v.mapa.some((x) => /^\d\/\d$/.test(x)), v.mapa.join(', '));
+ok('Modo análisis: en el mapa vuelven los nombres técnicos (CNC 1, Brazo), AGV 1, S1, D1, Entrada y los m/k', ['CNC 1', 'CNC 2', 'Brazo', 'AGV 1', 'AGV 2', 'S1', 'D1', 'Entrada', 'Piezas terminadas'].every((x) => v.mapa.includes(x)) && v.mapa.some((x) => /^\d\/\d$/.test(x)), v.mapa.join(', '));
 const alertaAnalisis = await ev(`${J}('HUDGeneral').alertas.textos.map(t=>t.text).filter(Boolean).join(' | ')`);
 ok('Modo análisis: la misma alerta muestra la razón formal del supervisor', /Bloqueado: ¬\(CNC = Fresando ∧ Brazo = Mandril_Abierto\)/.test(alertaAnalisis), alertaAnalisis);
 const tipAnalisis = await ev(`(()=>{const H=${J}('HUDGeneral');H.controles.fresar1.rect.emit('pointerover',{wasTouch:false});return H._sobre?.texto})()`);

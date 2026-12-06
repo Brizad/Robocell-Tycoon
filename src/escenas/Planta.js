@@ -1,7 +1,7 @@
 // Escena principal: la planta isométrica de 12 x 10 celdas (docs/arte.md).
 // El update solo avanza el reloj y dibuja. No hay reglas de juego aquí.
 
-import { COLORES, TEXTO_HEX, ANCHO, RES, PLANTA, ALTOS, SEMILLA, TURNOS, VELOCIDADES, REPUESTOS_INICIALES } from '../config.js';
+import { COLORES, TEXTO_HEX, ANCHO, RES, PLANTA, ALTOS, POSICIONES, SEMILLA, TURNOS, VELOCIDADES, REPUESTOS_INICIALES } from '../config.js';
 import { aPantalla } from '../iso/proyeccion.js';
 import { oscurecer, aclarar, puntoEnPoligono } from '../iso/formas.js';
 import { GestorEntrada, ACCIONES } from '../entrada/gestorEntrada.js';
@@ -33,6 +33,7 @@ import { alternarPantallaCompleta } from '../pantalla.js';
 import { guardarLogros, registrarPuntaje, jugadorActual, modoVistaGuardado, guardarModoVista } from '../guardado.js';
 import { MODO_ANALISIS, modoInicial, otroModo } from '../vista.js';
 import { DESCRIPCION_MAQUINA } from '../textos.js';
+import { etiquetaMaquina } from '../nombres.js';
 
 const ALTO_MURO = ALTOS.MURO; // px (docs/arte.md, sección 3)
 const ZOOM_MIN = 0.8;
@@ -128,6 +129,9 @@ export class Planta extends Phaser.Scene {
       this.partida.introVista = true;
       this.scene.launch('Ayuda', { inicio: true });
     }
+    // Tutorial (sección 19.16, punto D): primero la presentación de la fábrica, máquina por máquina, una vez por partida.
+    this.scene.stop('Presentacion');
+    if (this.partida.tutorial && !this.partida.presentacionVista && !sinIntro) this.scene.launch('Presentacion');
 
     this.events.once('shutdown', () => {
       this.piloto.desactivar();
@@ -168,6 +172,42 @@ export class Planta extends Phaser.Scene {
     this.reloj.avanzar(dt * this.reloj.velocidad);
     this._dibujar();
     this.mapaCalor?.actualizar();
+    this._etiquetaJuego();
+  }
+
+  /**
+   * Modo juego (sección 19.16, punto E): etiqueta corta sobre la máquina bajo el mouse, con su nombre sencillo y qué hace
+   * («Fresadora 2 · corta el metal · herramienta: Gastada»). Solo con el mouse: con teclas no sale nada.
+   */
+  _etiquetaJuego() {
+    const id = this.enAnalisis ? null : this._sobreId;
+    if (!id) {
+      this.txtEtiqueta?.setVisible(false);
+      return;
+    }
+    if (!this.txtEtiqueta) {
+      this.txtEtiqueta = this.add
+        .text(0, 0, '', { fontFamily: 'Arial', fontSize: '11px', fontStyle: 'bold', color: '#1a1206', backgroundColor: '#ffc12e', padding: { x: 7, y: 4 } })
+        .setOrigin(0.5, 1)
+        .setDepth(4500);
+    }
+    const texto = this._textoEtiqueta(id);
+    let p;
+    if (id.startsWith('AGV')) {
+      const e = this.entidades.find((q) => q.id === id);
+      p = aPantalla(e.fx, e.fy, ALTOS.AGV + 30);
+    } else {
+      const q = POSICIONES[id];
+      p = aPantalla(q.x + 0.5, q.y + 0.5, (id === 'BRAZO' ? ALTOS.BRAZO : ALTOS.CNC) + 40);
+    }
+    if (this.txtEtiqueta.text !== texto) this.txtEtiqueta.setText(texto);
+    // Dentro de la pantalla: si la etiqueta se saldría por un lado, se corre. Bordes visibles a partir de la vista
+    // (pantalla = (mundo − sx − 480)·zoom + 480).
+    const { zoom, sx } = this.vista;
+    const medio = this.txtEtiqueta.width / 2 / zoom;
+    const izq = -480 / zoom + 480 + sx + medio + 4;
+    const der = 480 / zoom + 480 + sx - medio - 4;
+    this.txtEtiqueta.setPosition(Phaser.Math.Clamp(p.x, izq, der), p.y).setScale(1 / this.vista.zoom).setVisible(true);
   }
 
   // ---- Dibujo estático ----
@@ -413,6 +453,7 @@ export class Planta extends Phaser.Scene {
     e.on(ACCIONES.PAUSA, () => {
       // El Inspector pausa por su cuenta y tras un deadlock o el fin del turno la simulación queda detenida.
       if (this.celda.deadlock || this.celda.terminado || this.scene.get('Inspector').abierto || this.scene.get('HUDGeneral')?.enCuenta) return;
+      if (this.scene.get('Presentacion')?.abierto) return; // durante la presentación del tutorial, Espacio avanza
       const menu = this.scene.get('MenuPausa');
       if (menu.scene.isActive()) menu.cerrar();
       else if (!this.scene.get('Ayuda').scene.isActive()) this.scene.launch('MenuPausa');
@@ -421,7 +462,7 @@ export class Planta extends Phaser.Scene {
     const alternarAyuda = () => {
       const ayuda = this.scene.get('Ayuda');
       if (ayuda.scene.isActive()) ayuda.cerrar();
-      else if (this.scene.get('HUDGeneral')?.enCuenta) return; // durante la cuenta 3, 2, 1 no se abre nada
+      else if (this.scene.get('HUDGeneral')?.enCuenta || this.scene.get('Presentacion')?.abierto) return; // ni en la cuenta ni en la presentación
       else if (!this.scene.get('Inspector').abierto && !this.celda.deadlock && !this.celda.terminado) this.scene.launch('Ayuda', {});
       else if (this.celda.deadlock || this.celda.terminado) this.scene.launch('Ayuda', {}); // la simulación ya está detenida
     };
@@ -506,7 +547,10 @@ export class Planta extends Phaser.Scene {
       let sobreAlguna = false;
       const bajo = this._entidadEn(mundo.x, mundo.y);
       const hud0 = this.scene.get('HUDGeneral');
-      if (hud0) hud0.sobreMaquina = bajo && !this._bajoPanel(x, y) ? DESCRIPCION_MAQUINA[bajo.id] ?? null : null;
+      const sobre = bajo && !this._bajoPanel(x, y) ? bajo : null;
+      // Modo análisis: la frase de siempre abajo; Modo juego: la etiqueta sobre la máquina (sección 19.16, punto E).
+      if (hud0) hud0.sobreMaquina = sobre && this.enAnalisis ? DESCRIPCION_MAQUINA[sobre.id] ?? null : null;
+      this._sobreId = sobre?.id ?? null;
       this.etiquetas.mover(mundo.x, mundo.y, this._bajoPanel(x, y) || !!bajo);
       for (const m of this.entidades) {
         const dentro = !this._bajoPanel(x, y) && m === bajo;
@@ -531,7 +575,7 @@ export class Planta extends Phaser.Scene {
       }
       if (m) this.scene.get('PanelMarkov').cerrar?.(); // el panel de la máquina ocuparía el mismo sitio
       if (!m) this.etiquetas.tocar(mundo.x, mundo.y); // toque sobre un lugar: muestra su etiqueta unos segundos
-      else this.scene.get('HUDGeneral')?.explicar?.(DESCRIPCION_MAQUINA[m.id]); // toque sobre una máquina: su frase unos segundos
+      else this.scene.get('HUDGeneral')?.explicar?.(this.enAnalisis ? DESCRIPCION_MAQUINA[m.id] : this._textoEtiqueta(m.id)); // toque: su frase unos segundos
       if (m) this.sonidos.clic();
       if (m) hud().abrir?.(m.id, m.nombre);
       else hud().cerrar?.();
@@ -553,7 +597,7 @@ export class Planta extends Phaser.Scene {
   /** ¿El juego acepta controles ahora? No durante la cuenta inicial, la pausa, la ayuda, el inspector, el interbloqueo ni tras el fin del turno. */
   juegoActivo() {
     const c = this.celda;
-    if (c.terminado || c.deadlock || this.scene.get('HUDGeneral')?.enCuenta) return false;
+    if (c.terminado || c.deadlock || this.scene.get('HUDGeneral')?.enCuenta || this.scene.get('Presentacion')?.abierto) return false;
     return !['Ayuda', 'MenuPausa'].some((k) => this.scene.get(k).scene.isActive()) && !this.scene.get('Inspector').abierto;
   }
 
@@ -583,6 +627,12 @@ export class Planta extends Phaser.Scene {
     return r;
   }
 
+  /** Texto de la etiqueta de Modo juego de una máquina (también al tocarla). */
+  _textoEtiqueta(id) {
+    const c = this.celda;
+    return etiquetaMaquina(id, { estado: c.estado(id), herramienta: id.startsWith('CNC') ? c.herramientas?.estado(id) : undefined });
+  }
+
   /** Pasa la vista lógica (zoom en torno al centro de 960x540) a la cámara de alta resolución (origen arriba a la izquierda). */
   _aplicarVista() {
     const { zoom, sx, sy } = this.vista;
@@ -606,6 +656,6 @@ export class Planta extends Phaser.Scene {
 
   /** Verdadero si el punto cae sobre un panel superpuesto abierto (el clic no llega a la planta). */
   _bajoPanel(x, y) {
-    return ['Ayuda', 'MenuPausa', 'HUDMaquina', 'Inspector', 'HUDGeneral', 'PanelMarkov', 'Tutorial', 'GameOver', 'Resultados'].some((c) => this.scene.get(c)?.contiene?.(x, y));
+    return ['Presentacion', 'Ayuda', 'MenuPausa', 'HUDMaquina', 'Inspector', 'HUDGeneral', 'PanelMarkov', 'Tutorial', 'GameOver', 'Resultados'].some((c) => this.scene.get(c)?.contiene?.(x, y));
   }
 }

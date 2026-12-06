@@ -11,6 +11,7 @@ import { COLORES, TEXTO_HEX, ANCHO, TURNOS, COLORES_HERRAMIENTA } from '../confi
 import { LOGROS_TODOS as LOGROS } from '../sed/logros.js';
 import { Partida } from '../sed/partida.js';
 import { camaraLogica } from './camara.js';
+import { Siglas, HERRAMIENTA_JUEGO } from '../nombres.js';
 import { estrellas, felicitacion, consejoDerrota } from '../textos.js';
 import { retrato, globo, confeti } from './personaje.js';
 import { resaltable } from './resaltar.js';
@@ -168,7 +169,7 @@ export class Resultados extends Phaser.Scene {
       ['Casos abiertos o incompletos', `${reg.casos.length - r.cerrados}`],
       ['Tiempo medio de ciclo', ciclos.length ? `${num(medio, 1)} s` : '—'],
       ['Eventos del log', `${r.eventos}`],
-      ['Rupturas de herramienta', `${c.rupturas}`],
+      [this.planta.enAnalisis ? 'Rupturas de herramienta' : 'Herramientas rotas', `${c.rupturas}`],
       ['Cambios preventivos', `${c.preventivos}`],
       ['Repuestos: comprados · emergencias', `${c.comprados} · ${c.emergencias}`],
     ];
@@ -185,7 +186,9 @@ export class Resultados extends Phaser.Scene {
     h.json.estados.forEach((e, j) => {
       const y = y0 + 266 + j * 26;
       const bx = x0 + X + 92;
-      texto(X, 266 + j * 26 + 3, e.replace('_', ' ').replace('Vibracion', 'vibración'), { fontSize: '10px', color: '#8794a3' });
+      // Modo juego: Nueva, Gastada, Vibra, Rota (sección 19.16); Modo análisis: el estado de la cadena.
+      const nombreEstado = this.planta.enAnalisis ? e.replace('_', ' ').replace('Vibracion', 'vibración') : HERRAMIENTA_JUEGO[e] ?? e;
+      texto(X, 266 + j * 26 + 3, nombreEstado, { fontSize: '10px', color: '#8794a3' });
       barras.fillStyle(COLORES_HERRAMIENTA[e], 1).fillRect(bx, y + 2, Math.min(150, f.frecuencias[j] * escala), 9);
       barras.lineStyle(1, COLORES.texto, 0.9).strokeRect(bx, y + 12, Math.min(150, pi[j] * escala), 5);
       texto(X + 92 + 156, 266 + j * 26 + 1, `${num(f.frecuencias[j])} / ${num(pi[j])}`, { fontSize: '10px' });
@@ -204,7 +207,7 @@ export class Resultados extends Phaser.Scene {
   /** Rocío arriba a la derecha (sobre la columna de la Fase 2): feliz si se ganó, preocupada con un consejo si se perdió. */
   _rocio(r, victoria, final, x0, y0) {
     const rupturas = this.planta.celda.herramientas?.contadores?.rupturas ?? 0;
-    const frase = victoria ? felicitacion(r, this.planta.jugador, final) : consejoDerrota(r, rupturas).texto;
+    const frase = new Siglas().texto(victoria ? felicitacion(r, this.planta.jugador, final) : consejoDerrota(r, rupturas).texto); // nombres sencillos (19.16)
     this.fraseRocio = frase;
     const X = x0 + IZQ + 14;
     const foto = retrato(this, X, y0 + 10, 64, victoria ? 'feliz' : 'preocupada');

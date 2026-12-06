@@ -16,7 +16,8 @@ import { camaraLogica } from './camara.js';
 import { PANEL_MAQUINA } from '../disposicion.js';
 import { resaltable, fijarBorde } from './resaltar.js';
 import { alMantener } from './mantener.js';
-import { verbosDe, verbosFase2De, describir, progresoFresado, razones, textoTooltip } from '../sed/controles.js';
+import { verbosDe, verbosFase2De, describir, progresoFresado, razones, textoTooltip, textoTooltipJuego } from '../sed/controles.js';
+import { NOMBRE_JUEGO, SIGLA, Siglas } from '../nombres.js';
 import { dibujarHerramienta, colorHerramienta } from '../arte/herramienta.js';
 
 const PANEL = PANEL_MAQUINA; // termina en y = 396: no tapa la barra de control (y 400) // docs/arte.md, sección 7 y docs/GDD.md, sección 18.2
@@ -68,6 +69,8 @@ export class HUDMaquina extends Phaser.Scene {
     marco.strokeRect(0, 0, PANEL.ancho, PANEL.alto);
 
     this.titulo = this.add.text(12, 6, '', { fontFamily: 'Arial', fontSize: '15px', fontStyle: 'bold', color: TEXTO_HEX.texto });
+    // Modo juego: la sigla en pequeño junto al nombre sencillo («Fresadora 1 (CNC)», sección 19.16).
+    this.tituloSigla = this.add.text(12, 10, '', { fontFamily: 'Arial', fontSize: '10px', color: '#8794a3' });
     this.cerrarBoton = this.add
       .text(PANEL.ancho - 8, 4, 'X', { fontFamily: 'Arial', fontSize: '16px', fontStyle: 'bold', color: TEXTO_HEX.texto, padding: { x: 8, y: 4 } })
       .setOrigin(1, 0)
@@ -77,9 +80,10 @@ export class HUDMaquina extends Phaser.Scene {
     this.cerrarBoton.on('pointerout', () => this.cerrarBoton.setColor(TEXTO_HEX.texto));
 
     // Pestañas: Autómata (grafo y eventos, la que abre) y Acciones (los mismos eventos con verbos de juego). Las CNC tienen además Composición.
+    // Empiezan en x 150 para dejar sitio al nombre sencillo de Modo juego («Fresadora 1 (CNC)», sección 19.16).
     this._pestana = 'automata';
     this.pestanas = {};
-    for (const [clave, etiqueta, x, ancho] of [['automata', 'Autómata', 72, 58], ['acciones', 'Acciones', 134, 58], ['composicion', 'Composición', 196, 76]]) {
+    for (const [clave, etiqueta, x, ancho] of [['automata', 'Autómata', 150, 58], ['acciones', 'Acciones', 212, 58], ['composicion', 'Composición', 274, 76]]) {
       const rect = resaltable(this.add.rectangle(x, 5, ancho, 18, COLORES.panel).setOrigin(0).setInteractive({ useHandCursor: true }), [1, COLORES.maquina, 1]);
       const t = this.add.text(x + ancho / 2, 14, etiqueta, { fontFamily: 'Arial', fontSize: '10px', fontStyle: 'bold', color: TEXTO_HEX.texto }).setOrigin(0.5);
       rect.on('pointerup', () => { this.planta?.sonidos.clic(); this._cambiarPestana(clave); });
@@ -129,7 +133,7 @@ export class HUDMaquina extends Phaser.Scene {
       .setVisible(false);
 
     this.contenedor.add([
-      marco, this.titulo, this.cerrarBoton, this.gfxFijo, this.gfxNodo, this.gfxParpadeo, this.capaTextos,
+      marco, this.titulo, this.tituloSigla, this.cerrarBoton, this.gfxFijo, this.gfxNodo, this.gfxParpadeo, this.capaTextos,
       this.capaBotones, this.capaAcciones, this.gfxDestello, this.capaConsola, this.capaComposicion, ...Object.values(this.pestanas).flatMap((q) => [q.rect, q.t]), this.cabeceraBrazo, this.aviso, this.cabeceraLista, ...this.columnas.flatMap((c) => [c.t, c.c, c.f]), this.tip,
     ]);
     this.botones = [];
@@ -158,8 +162,8 @@ export class HUDMaquina extends Phaser.Scene {
     this.tipo = tipoDe(id);
     this.modelo = MODELO_DE[this.tipo];
     this.automata = this.celda.automatas[id];
-    this.titulo.setText(NOMBRE_MAQUINA[id] ?? nombre ?? id);
-    this.accQueHace.setText(QUE_HACE[this.tipo]);
+    this._nombreTitulo = nombre;
+    this._ponerTitulo();
     this._firmaAccion = '';
     // Cifras de la pestaña Composición (CNC ‖ Brazo y sistema supervisado).
     const sup = this.celda.supervisores[id];
@@ -491,8 +495,43 @@ Regla: ${this.celda.razonSupervisor}`,
 
   // ---- Por cuadro ----
 
+  /** ¿La planta está en Modo análisis? (nombres técnicos). En Modo juego, nombres sencillos (sección 19.16). */
+  get enAnalisis() {
+    return this.planta?.enAnalisis !== false;
+  }
+
+  /**
+   * Título del panel y frase de la máquina según el modo: «CNC 1» (análisis) o «Fresadora 1 (CNC)» (juego, con la sigla en el
+   * título: el resto del panel ya no la repite). La pestaña «Autómata» conserva siempre los estados técnicos.
+   */
+  _ponerTitulo() {
+    const id = this.maquinaId;
+    this._modoTitulo = this.enAnalisis;
+    this.siglas = new Siglas();
+    if (this.enAnalisis) {
+      this.titulo.setText(NOMBRE_MAQUINA[id] ?? this._nombreTitulo ?? id);
+      this.tituloSigla.setText('');
+      this.accQueHace.setText(QUE_HACE[this.tipo]);
+      return;
+    }
+    const sigla = id.startsWith('CNC') ? SIGLA.fresadora : id.startsWith('AGV') ? SIGLA.carrito : '';
+    if (sigla) this.siglas.marcar(id.startsWith('CNC') ? 'fresadora' : 'carrito');
+    this.titulo.setText(NOMBRE_JUEGO[id] ?? id);
+    this.tituloSigla.setText(sigla ? `(${sigla})` : '').setX(this.titulo.x + this.titulo.width + 4);
+    this.accQueHace.setText(this.siglas.texto(QUE_HACE[this.tipo]));
+  }
+
+  /** Tooltip de un botón del panel: 2 líneas (análisis) o la frase simple con nombres sencillos (juego). */
+  _textoTip(d) {
+    return this.enAnalisis ? textoTooltip(d) : this.siglas.texto(textoTooltipJuego(d));
+  }
+
   update() {
     if (!this.abierto) return;
+    if (this._modoTitulo !== this.enAnalisis) {
+      this._ponerTitulo();
+      this._firmaAccion = ''; // los botones de «Acciones» cambian de nombre
+    }
     const ahora = this.celda.reloj.ahora;
     const estado = this.automata.estado;
 
@@ -674,12 +713,12 @@ Regla: ${this.celda.razonSupervisor}`,
   _conTooltip(rect, d, accion) {
     let largo = null;
     let mostrado = false;
-    rect.on('pointerover', (p) => { if (!p?.wasTouch) this._mostrarTip(textoTooltip(d)); });
+    rect.on('pointerover', (p) => { if (!p?.wasTouch) this._mostrarTip(this._textoTip(d)); });
     rect.on('pointerout', () => { largo?.remove(); if (!mostrado) this.tip.setVisible(false); });
     rect.on('pointerdown', (p) => {
       largo?.remove();
       mostrado = false;
-      if (p?.wasTouch) largo = alMantener(this, () => { mostrado = true; this._mostrarTip(textoTooltip(d)); });
+      if (p?.wasTouch) largo = alMantener(this, () => { mostrado = true; this._mostrarTip(this._textoTip(d)); });
     });
     rect.on('pointerup', () => {
       largo?.remove();
@@ -956,7 +995,7 @@ Regla: ${this.celda.razonSupervisor}`,
     if (!r) return;
     this._destello = { x: rect.x, y: rect.y, ancho: rect.width, alto: rect.height, inicio: this.time.now };
     this._sucia = true;
-    if (!r.ok && !r.reparar) this._mostrarTip(textoTooltip(r));
+    if (!r.ok && !r.reparar) this._mostrarTip(this._textoTip(r));
   }
 
   /** Por cuadro en la pestaña «Acciones»: estado, botones (solo se rehacen si cambiaron), progreso del fresado e historial. */
@@ -991,7 +1030,7 @@ Regla: ${this.celda.razonSupervisor}`,
         const icono = this.add.graphics();
         this._iconoVerbo(icono, d.id, x + 22, y + ACC.alto / 2, tinta);
         const colorTexto = activo ? TEXTO_HEX.texto : '#8794a3';
-        const verbo = this.add.text(x + 44, y + 5, d.verbo, { fontFamily: 'Arial', fontSize: '15px', fontStyle: 'bold', color: colorTexto });
+        const verbo = this.add.text(x + 44, y + 5, this.enAnalisis ? d.verbo : this.siglas.texto(d.verbo), { fontFamily: 'Arial', fontSize: '15px', fontStyle: 'bold', color: colorTexto });
         const evento = this.add.text(x + 44, y + 22, `${d.codigo} · ${d.nombre}`, { fontFamily: 'Arial', fontSize: '9px', color: colorTexto });
         const tecla = this.add.text(x + ancho - 6, y + 4, d.tecla, { fontFamily: 'Arial', fontSize: '10px', fontStyle: 'bold', color: colorTexto, backgroundColor: 'rgba(22,27,34,0.55)', padding: { x: 4, y: 1 } }).setOrigin(1, 0);
         this._conTooltip(rect, d, () => this._pulsarVerbo(d, rect));
@@ -1062,7 +1101,7 @@ Regla: ${this.celda.razonSupervisor}`,
     if (rect) this._destello = { x: rect.x, y: rect.y, ancho: rect.width, alto: rect.height, inicio: this.time.now };
     const r = this.celda.solicitar(d.maquina, d.evento, d.opciones);
     this._sucia = true;
-    if (!r.ok) this._mostrarTip(textoTooltip(d));
+    if (!r.ok) this._mostrarTip(this._textoTip(d));
   }
 
   // ---- Lista de eventos ----

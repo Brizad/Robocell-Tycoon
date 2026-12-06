@@ -23,6 +23,7 @@ import { avisoTurno, tarjetaTurno, TIP_RADAR, etiquetasEntregas, cuentaEntrega, 
 import { Comentarista, DURA_ROCIO_MS } from '../rocio.js';
 import { retrato, globo } from './personaje.js';
 import { VERBOS, PREVENTIVOS, CONTEXTUALES, BARRA, resolver, describir, progresoFresado, textoTooltip, textoTooltipJuego } from '../sed/controles.js';
+import { Siglas, entregaJuego, rotuloBoton } from '../nombres.js';
 import { MODO_ANALISIS, textoBotonModo, TIP_MODO, TIP_RADAR_JUEGO } from '../vista.js';
 import { dibujarHerramienta, colorHerramienta } from '../arte/herramienta.js';
 import { aspectoDe } from '../arte/estados.js';
@@ -56,6 +57,7 @@ export class HUDGeneral extends Phaser.Scene {
     this._fondo();
     this._relojTurno();
     // Las alertas viven en esta escena (la de más arriba): ningún panel las tapa (docs/GDD.md, sección 18.3).
+    this.siglas = new Siglas(); // Modo juego: «Fresadora (CNC)» y «Carrito (AGV)» con la sigla solo la primera vez (19.16)
     this.alertas = new Alertas(this, this.celda, () => this.planta.modoVista);
     this._zona(ZONAS.alertas);
     this._puntaje();
@@ -376,7 +378,8 @@ export class HUDGeneral extends Phaser.Scene {
     this.tarjetas.forEach((t, i) => {
       const p = lista[i];
       const cuenta = p ? cuentaEntrega(p, ahora, limite, vence) : null;
-      const clave = p ? `${p.id}|${rotulos[i].texto}|${cuenta.texto}|${Math.round(cuenta.fraccion * 40)}` : '-';
+      const rotulo = p ? (this.enAnalisis ? rotulos[i].texto : entregaJuego(rotulos[i])) : '';
+      const clave = p ? `${p.id}|${rotulo}|${cuenta.texto}|${Math.round(cuenta.fraccion * 40)}` : '-';
       if (clave === t.clave) return;
       t.clave = clave;
       const g = t.g;
@@ -395,7 +398,7 @@ export class HUDGeneral extends Phaser.Scene {
       g.fillRect(t.x + 6, 74, 106, 7);
       g.fillStyle(color, 1);
       g.fillRect(t.x + 6, 74, 106 * Math.max(0.02, cuenta.fraccion), 7);
-      t.titulo.setText(`${rotulos[i].texto} · ${cuenta.texto}`).setColor(cuenta.nivel === 'fallo' ? TEXTO_HEX.fallo : cuenta.nivel === 'espera' ? TEXTO_HEX.espera : TEXTO_HEX.texto);
+      t.titulo.setText(`${rotulo} · ${cuenta.texto}`).setColor(cuenta.nivel === 'fallo' ? TEXTO_HEX.fallo : cuenta.nivel === 'espera' ? TEXTO_HEX.espera : TEXTO_HEX.texto);
     });
     this.masPedidos.setText(c.pedidos.length > 3 ? `+${c.pedidos.length - 3}` : '');
   }
@@ -564,11 +567,10 @@ export class HUDGeneral extends Phaser.Scene {
   // ---- Barra de control fija: un botón (y una tecla) por evento del autómata ----
 
   _barraControl() {
-    const ROTULO = {
-      ir1: 'Ir a\nCNC 1', ir2: 'Ir a\nCNC 2', abrir: 'Abrir\npinza', pieza: 'Meter\nbloque', cerrar: 'Cerrar\npinza', volver: 'Volver',
-      fresar1: 'CNC 1', fresar2: 'CNC 2', agv1: 'Atender\nAGV 1', agv2: 'Atender\nAGV 2',
-    };
     this.add.text(BOTONES.ir2.x, BOTONES.ir2.y - 11, 'BRAZO', ESTILO({ fontSize: '8px', fontStyle: 'bold', color: '#8794a3' }));
+    // Modo juego (sección 19.16): sobre cada «Fresar», el nombre sencillo de su máquina, como «BRAZO» sobre los del brazo.
+    this.rotulosFresadora = ['fresar2', 'fresar1'].map((id) =>
+      this.add.text(BOTONES[id].x, BOTONES[id].y - 11, `FRESADORA ${id.slice(6)}`, ESTILO({ fontSize: '8px', fontStyle: 'bold', color: '#8794a3' })));
     this.controles = {};
     // De izquierda a derecha como en la pantalla (sección 19.14). Fase 2: junto a cada «Fresar», el botón de su herramienta (V).
     const porId = new Map([...VERBOS, ...PREVENTIVOS, ...CONTEXTUALES].map((v) => [v.id, v]));
@@ -581,7 +583,7 @@ export class HUDGeneral extends Phaser.Scene {
       const caja = this.add.container(x, y);
       const rect = this.add.rectangle(0, 0, ancho, alto, COLORES.banda).setOrigin(0).setInteractive({ useHandCursor: true });
       resaltable(rect, [2, COLORES.texto, 0.5]);
-      const texto = this.add.text(cnc ? 30 : ancho / 2, cnc ? 7 : alto / 2 + 4, ROTULO[v.id] ?? '', ESTILO({ fontSize: cnc ? '11px' : '9px', fontStyle: 'bold', align: 'center' })).setOrigin(cnc ? 0 : 0.5, cnc ? 0 : 0.5);
+      const texto = this.add.text(cnc ? 30 : ancho / 2, cnc ? 7 : alto / 2 + 4, herr ? '' : rotuloBoton(v.id, { verbo: v.verbo }, this.enAnalisis), ESTILO({ fontSize: cnc ? '11px' : '9px', fontStyle: 'bold', align: 'center' })).setOrigin(cnc ? 0 : 0.5, cnc ? 0 : 0.5);
       // La tecla, en una esquinita del botón.
       const tecla = this.add.text(3, 2, v.tecla, ESTILO({ fontSize: '9px', fontStyle: 'bold', backgroundColor: 'rgba(22,27,34,0.6)', padding: { x: 3, y: 1 } }));
       const extra = this.add.graphics(); // CNC: luz de estado y barra de progreso del fresado
@@ -691,7 +693,7 @@ export class HUDGeneral extends Phaser.Scene {
     const COLOR = { verde: COLORES.operacion, gris: COLORES.banda, rojo: COLORES.fallo, reparar: COLORES.mantenimiento };
     for (const b of Object.values(this.controles)) {
       const d = describir(c, b.id);
-      const firma = `${d.tipo}|${d.verbo}|${!!d.fresando}`;
+      const firma = `${d.tipo}|${d.verbo}|${!!d.fresando}|${d.real ?? ''}|${this.enAnalisis}`;
       if (firma !== b.firma) {
         b.firma = firma;
         const activo = d.tipo !== 'gris';
@@ -699,8 +701,7 @@ export class HUDGeneral extends Phaser.Scene {
         fijarBorde(b.rect, d.tipo === 'rojo' ? 3 : 2, COLORES.texto, activo ? 0.9 : 0.3);
         b.texto.setColor(activo || d.fresando ? TEXTO_HEX.texto : '#8794a3');
         b.tecla.setAlpha(activo ? 1 : 0.6);
-        if (b.cnc) b.texto.setText(`CNC ${b.id.slice(6)} · ${d.fresando ? 'Fresando' : d.verbo}`);
-        if (b.id === 'pieza') b.texto.setText(d.real === 'sacar' ? 'Sacar\npieza' : 'Meter\nbloque');
+        if (!b.herr) b.texto.setText(rotuloBoton(b.id, d, this.enAnalisis));
       }
       if (b.herr) {
         // Ícono de la herramienta de esa CNC (mismo dibujo que en la planta), un poco más chico para dejar ver la tecla.
@@ -811,7 +812,7 @@ export class HUDGeneral extends Phaser.Scene {
     const hora = this.add.text(X, -H / 2 + 14, horaTurno(this.partida.turno), ESTILO({ fontSize: '20px', fontStyle: 'bold', color: '#d4af37' }));
     const titulo = this.add.text(X, -H / 2 + 44, tarjetaTurno(this.celda.turno, this.partida.turno), ESTILO({ fontSize: '17px', fontStyle: 'bold' }));
     const detalle = this.add.text(X, -H / 2 + 70, avisoTurno(this.celda.turno, this.partida.turno), ESTILO({ fontSize: '11px', color: '#8794a3', wordWrap: { width: ancho } }));
-    const frase = this.add.text(X, detalle.y + detalle.height + 8, `${ROCIO}: «${mision.texto}»`, ESTILO({ fontSize: '13px', fontStyle: 'bold', color: TEXTO_HEX.espera, wordWrap: { width: ancho }, lineSpacing: 2 }));
+    const frase = this.add.text(X, detalle.y + detalle.height + 8, `${ROCIO}: «${this.siglas.texto(mision.texto)}»`, ESTILO({ fontSize: '13px', fontStyle: 'bold', color: TEXTO_HEX.espera, wordWrap: { width: ancho }, lineSpacing: 2 }));
     const numero = this.add.text(0, H / 2 - 40, '', ESTILO({ fontSize: '50px', fontStyle: 'bold', color: '#d4af37' })).setOrigin(0.5);
     const saltar = this.add.text(W / 2 - 12, H / 2 - 10, 'Esc: saltar', ESTILO({ fontSize: '10px', color: '#8794a3' })).setOrigin(1, 1);
     caja.add([fondo, foto, hora, titulo, detalle, frase, numero, saltar]);
@@ -887,7 +888,7 @@ export class HUDGeneral extends Phaser.Scene {
     const r = this.rocioJuego;
     r.frase = frase;
     r.foto.setAnimo(frase.animo, true);
-    r.globo.texto.setText(frase.texto);
+    r.globo.texto.setText(this.siglas.texto(frase.texto));
     this.tweens.killTweensOf(r.caja);
     r.caja.setVisible(true).setAlpha(0).setX(ROCIO_JUEGO.x - 24);
     this.tweens.add({ targets: r.caja, alpha: 1, x: ROCIO_JUEGO.x, duration: 220, ease: 'Back.easeOut' });
@@ -989,7 +990,7 @@ export class HUDGeneral extends Phaser.Scene {
 
   /** Tooltip de un botón de la barra: en Modo juego solo la frase simple; en Modo análisis, también la razón formal. */
   _tipControl(d) {
-    return this.enAnalisis ? textoTooltip(d) : textoTooltipJuego(d);
+    return this.enAnalisis ? textoTooltip(d) : this.siglas.texto(textoTooltipJuego(d));
   }
 
   /** Muestra u oculta lo que depende del modo (solo cuando cambia algo). */
@@ -1006,6 +1007,7 @@ export class HUDGeneral extends Phaser.Scene {
     ver(this.fichasTextos, a);
     ver((this.celdasFichas ?? []).map((c) => c.zona), a);
     this.fondoRadar.juego.setVisible(!a);
+    for (const t of this.rotulosFresadora ?? []) t.setVisible(!a);
     if (this.indicadorMarkov) {
       this.indicadorMarkov.g.setVisible(a);
       ver(this.indicadorMarkov.cuadros.map((r) => r.zona), a);

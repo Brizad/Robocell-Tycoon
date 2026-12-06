@@ -4,7 +4,7 @@
    Máximo 5 MB porque Moodle lo limita (la guía permite 25 MB).
 2. entrega/Grupo2_RoboCell_Fase2_completo.zip: modelos/, .agents/skills/, docs/, src/, test/, scripts/, analisis/ (sin .venv), public/,
    README.md, PROMPTS.md, package.json e index.html, más los archivos que hacen falta para volver a construir el juego
-   (package-lock.json, vite.config.js y netlify.toml). Sin node_modules ni dist.
+   (package-lock.json, vite.config.js y netlify.toml). Sin node_modules, dist ni docs/mockups/ (referencias del diseño, muy pesadas).
 """
 import os
 import zipfile
@@ -14,7 +14,8 @@ carpeta_entrega = os.path.join(raiz, 'entrega')
 os.makedirs(carpeta_entrega, exist_ok=True)
 MAX_MB_JUEGO = 5  # límite de Moodle
 MAX_MB = 25
-EXCLUIR = {'node_modules', 'dist', '__pycache__', '.git', 'tmp-capturas', '.venv', '.ipynb_checkpoints'}
+# mockups: las imágenes de referencia del diseño (docs/mockups/, 4,6 MB de PNG) no caben bajo los 25 MB junto con las capturas.
+EXCLUIR = {'node_modules', 'dist', '__pycache__', '.git', 'tmp-capturas', '.venv', '.ipynb_checkpoints', 'mockups'}
 
 
 def comprimir(salida, archivos, max_mb=MAX_MB):

@@ -6,7 +6,7 @@
 export const CONTROLES = [
   ['Brazo: ir a CNC 2 o CNC 1', 'Z y X', 'Botones de la barra'],
   ['Brazo: abrir y cerrar la pinza', 'A y S', 'Botones de la barra'],
-  ['Brazo: meter bloque o sacar pieza (según la CNC)', 'D', 'Botón «Meter / Sacar» de la barra'],
+  ['Brazo: meter bloque o sacar pieza', 'D', 'Botón «Meter / Sacar» de la barra'],
   ['Brazo: volver a reposo', 'C', 'Botón de la barra'],
   ['Fresar en CNC 2 o CNC 1', 'F y G', 'Botones de la barra'],
   ['Reparar: abre la consola de la CNC en Falla', 'R', 'Botón «Reparar» (el de «Fresar»)'],
@@ -344,3 +344,86 @@ export const CREDITOS = {
   imagenes: 'Imágenes de título y personaje generadas con IA',
   sonido: 'Música y sonidos sintetizados con Web Audio · Motor Phaser 4',
 };
+
+// ---- Juego más claro (docs/GDD.md, sección 19.16): «Cómo jugar» en 3 pestañas, con nombres sencillos ----
+
+/** Pestaña 1 · Tu fábrica: una tarjeta por máquina (con un recorte de la imagen de la fábrica) y una frase sencilla. */
+export const TARJETAS_FABRICA = [
+  { id: 'fresadora', nombre: 'Fresadora', sigla: 'CNC', texto: 'Corta el bloque de metal y hace la pieza. Tienes 2.' },
+  { id: 'brazo', nombre: 'Brazo robot', sigla: '', texto: 'Mete el bloque en la fresadora y saca la pieza lista. Solo hay 1.' },
+  { id: 'carrito', nombre: 'Carrito', sigla: 'AGV', texto: 'Trae metal a la mesa. Necesita la mesa y el brazo a la vez.' },
+  { id: 'mesa', nombre: 'Mesa', sigla: '', texto: 'Donde los carritos dejan el metal. Solo cabe uno a la vez.' },
+];
+
+/** Franja de la herramienta (pestaña 1) y sus 4 estados para el jugador, con el estado técnico que le corresponde. */
+export const FRANJA_HERRAMIENTA = 'Se gasta con cada pieza. Si vibra, cámbiala con V antes de que se rompa.';
+export const ESTADOS_HERRAMIENTA_JUEGO = [['Nueva', 'Nueva'], ['Gastada', 'Desgaste_Medio'], ['Vibra', 'Alerta_Vibracion'], ['Rota', 'Ruptura']];
+
+/** Pestaña 2 · Misión y teclas: 4 tarjetas con ícono. */
+export function tarjetasMision(meta = 6, duracion = 180, tutorial = false) {
+  return [
+    { icono: '🎯', titulo: 'Tu meta', texto: tutorial ? 'Practica sin reloj: aquí no hay meta ni fallas.' : `Haz ${meta} piezas antes de ${duracion} s.` },
+    { icono: '🦾', titulo: 'El brazo', texto: 'Llévalo a una fresadora, mete el bloque y fresa.' },
+    { icono: '🔧', titulo: 'Si algo falla', texto: 'Pulsa R y escribe\nH C T C R.' },
+    { icono: '🚚', titulo: 'Los carritos', texto: 'Atiéndelos de a uno o la celda se traba.' },
+  ];
+}
+
+/**
+ * Teclado de «Cómo jugar» (pestaña 2): las 3 filas en el orden de la pantalla, con el grupo de cada tecla para su color
+ * (brazo naranja, fresadoras verde, carritos azul, herramienta morado, sistema gris). Mismas teclas que TECLADO.
+ */
+export const TECLADO_JUEGO = [
+  [['Q', 'Carrito 2', 'carrito'], ['W', 'Carrito 1', 'carrito'], ['E', 'Exportar', 'sistema'], ['R', 'Reparar', 'sistema']],
+  [['A', 'Abrir', 'brazo'], ['S', 'Cerrar', 'brazo'], ['D', 'Meter/sacar', 'brazo'], ['F', 'Fresar 2', 'fresadora'], ['G', 'Fresar 1', 'fresadora']],
+  [['Z', 'Ir a\nFresadora 2', 'brazo'], ['X', 'Ir a\nFresadora 1', 'brazo'], ['C', 'Volver', 'brazo'], ['V', 'Herramienta', 'herramienta']],
+];
+
+/** Leyenda del teclado: grupo y nombre. */
+export const GRUPOS_TECLADO = [['brazo', 'Brazo'], ['fresadora', 'Fresadora'], ['carrito', 'Carrito'], ['herramienta', 'Herramienta'], ['sistema', 'Sistema']];
+
+/**
+ * Una pieza, tecla por tecla: ir a la fresadora, abrir la pinza, meter el bloque, cerrar la pinza (el brazo vuelve SOLO a
+ * reposo: tr_volver es automática tras cerrar) y fresar. Por eso no lleva C («Volver»): tras S la C quedaría gris.
+ */
+export const UNA_PIEZA = ['Z', 'A', 'D', 'S', 'F'];
+
+export const ATAJOS_JUEGO = 'Espacio pausa · 1 2 4 8 velocidad · O ver la teoría · Esc cerrar';
+
+/** Pestaña 3 · Colores y teoría. */
+export const COLORES_BOTONES = [
+  ['operacion', 'Verde: se puede. Púlsalo.'],
+  ['banda', 'Gris: ahora no. El mensaje dice por qué.'],
+  ['fallo', 'Rojo: lo bloquea el supervisor (pulsarlo resta 15).'],
+  ['mantenimiento', 'Azul: «Reparar», abre la consola.'],
+];
+export const COLORES_RADAR = [
+  ['operacion', 'Radar verde: todo bien.'],
+  ['espera', 'Amarillo (parpadea): otro carrito ahora traba la celda.'],
+  ['fallo', 'Rojo: la celda se trabó (−200).'],
+];
+export const TEORIA = [
+  ['O', 'Modo análisis: fichas p1–p10, marcados M0, M1… y paso k.'],
+  ['M', 'Markov: la cadena de la herramienta (matriz P y riesgo).'],
+  ['I', 'Inspector: ecuación de estado y árbol de cobertura.'],
+  ['B', 'Red de Petri dibujada sobre la planta.'],
+  ['E', 'Exportar el Event Log (CSV o XES).'],
+  ['L', 'Lista de los últimos eventos del log.'],
+  ['H', 'Mapa de calor: dónde se espera más.'],
+];
+export const EQUIVALENCIAS = 'En Modo análisis: Fresadora = CNC · Carrito = AGV · Gastada = Desgaste_Medio · Vibra = Alerta_Vibracion · Rota = Ruptura.';
+
+/** Rocío en cada pestaña de «Cómo jugar». */
+export const ROCIO_COMO_JUGAR = [
+  '¡Conoce tu equipo antes de empezar!',
+  '¡Las teclas siguen la pantalla: lo de la izquierda, a la izquierda!',
+];
+
+/** Presentación de la fábrica al empezar el tutorial (sección 19.16, punto D): Rocío presenta cada máquina en una frase. */
+export const PRESENTACION = [
+  { id: 'CNC2', titulo: 'Fresadora 2', texto: 'Esta es una fresadora (CNC): aquí se hace la pieza.' },
+  { id: 'CNC1', titulo: 'Fresadora 1', texto: 'Y esta es la otra fresadora. Tienes dos: mantenlas trabajando.' },
+  { id: 'BRAZO', titulo: 'Brazo robot', texto: 'Este es el brazo robot: mete el bloque y saca la pieza. Solo hay uno.' },
+  { id: 'MESA', titulo: 'Mesa', texto: 'Esta es la mesa: aquí los carritos dejan el metal.' },
+  { id: 'AGV', titulo: 'Carritos', texto: 'Y estos son los carritos (AGV): traen el metal. ¡Atiéndelos de a uno!' },
+];

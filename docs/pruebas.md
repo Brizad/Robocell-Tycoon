@@ -265,3 +265,25 @@ Notas:
 - Edge sin GPU dibuja a pocos cuadros por segundo: `juego-navegador.mjs` espera cuadros del juego en vez de milisegundos fijos. Un error
   "reading 'id'" que aparece a veces viene de una extensión del navegador (AdBlock), no del juego: se filtra por contexto de ejecución.
 - Capturas de esta ronda: `docs/capturas/controles_*.png`.
+
+## k) Juego más claro: menú, «Cómo jugar», nombres sencillos y presentación (GDD 19.16)
+
+| Prueba | Script | Resultado |
+|---|---|---|
+| Pruebas unitarias | `npm test` | 251 de 251. Nuevas: `test/claro.test.js` (11) y las de disposición del menú y de «Cómo jugar» |
+| Juego más claro en el navegador | `scripts/claro-navegador.mjs` | 44 de 44: menú con ↑ ↓ W S Enter Esc, récord = tabla (−175), «Cómo jugar» en 3 pestañas, nombres en los dos modos, etiqueta al pasar el mouse, presentación (Espacio y Esc) y celular |
+| Textos encimados o fuera de pantalla | `scripts/solapes-navegador.mjs` | 131 de 131 (con el submenú, los puntajes, las 3 pestañas, las 5 paradas de la presentación y la etiqueta) |
+| Recorrido de controles | `scripts/juego-navegador.mjs` | 97 comprobaciones bien, 0 errores de página |
+| Vida de videojuego | `scripts/vida-navegador.mjs` | 38 de 38 |
+| Modos de vista | `scripts/modos-navegador.mjs` | 38 de 38 (Modo juego con nombres sencillos; Modo análisis con los técnicos) |
+| Fase 2 | `scripts/markov-navegador.mjs` | 32 de 32 |
+| Celular | `scripts/movil-navegador.mjs` | 67 bien, 0 errores |
+| Clics y teclas al azar | `scripts/azar-navegador.mjs juego` y `tutorial` | 0 errores y 0 atascos |
+| Costo por cuadro | medición con `update` de Planta y los HUD | 0,18 ms en la partida y 0,81 ms con el panel abierto (antes 0,6 a 0,9) |
+
+Notas:
+- Arreglo encontrado al probar con el teclado: Enter en «MÁS» abría el submenú y la misma pulsación elegía «Controles» (el submenú
+  escucha el mismo teclado). Ahora cada tecla la atiende un solo menú.
+- Con el Edge propio del equipo abierto, el Edge sin ventana bajó a 2–3 cuadros por segundo: los scripts esperan condiciones (la
+  vista que vuelve, el logo que baja, la tarjeta nueva) en vez de tiempos fijos.
+- Capturas de esta ronda: `docs/capturas/claro_*.png` y `docs/capturas/final_*.png`.

@@ -59,7 +59,14 @@ export class Alertas {
     const clave = this.modo() === MODO_ANALISIS ? 'analisis' : 'juego';
     this.textos.forEach((t, i) => {
       const a = this.avisos[i];
-      t.setText(a ? a.textos[clave] : '');
+      // Modo juego (sección 19.16): nombres sencillos, con la sigla solo la primera vez en la pantalla (la del HUD).
+      if (a && clave === 'juego') a.sencillo ??= this.escena.siglas ? this.escena.siglas.texto(a.textos.juego) : a.textos.juego;
+      const nuevo = a ? (clave === 'juego' ? a.sencillo : a.textos.analisis) : '';
+      if (t.text !== nuevo) {
+        // Una línea larga baja a 11 px para no salirse de la zona de alertas.
+        t.setFontSize(12).setText(nuevo);
+        if (t.width > ZONA.ancho - 16) t.setFontSize(11);
+      }
       if (a) t.setColor(a.color);
     });
   }

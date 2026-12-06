@@ -51,13 +51,53 @@ test('Inspector a pantalla completa: sus zonas caben en 960 x 540 y no se encima
   assert.ok(ZONAS_INSPECTOR.tablas.y + ZONAS_INSPECTOR.tablas.alto < ZONAS_INSPECTOR.ecuacion.y);
 });
 
-test('pantalla de título: la columna del juego y la de «Mejores puntajes» no se enciman (18.21)', async () => {
-  const { ZONAS_TITULO } = await import('../src/disposicion.js');
-  const { izquierda, puntajes } = ZONAS_TITULO;
-  assert.ok(!seEncima(izquierda, puntajes));
-  for (const r of [izquierda, puntajes]) assert.ok(r.x + r.ancho <= ANCHO_LOGICO && r.y + r.alto <= ALTO_LOGICO);
-  // 10 filas de 36 px + cabecera (72) + botón «Borrar puntajes» (52) caben en la columna.
-  assert.ok(72 + 10 * 36 + 52 <= puntajes.alto + 4);
+test('menú principal (19.16): logo, 3 botones, jugador, récord, Rocío y su globo no se enciman y caben en 960 x 540', async () => {
+  const { MENU_TITULO: M } = await import('../src/disposicion.js');
+  // Cada botón crece un 8 % con el foco y lleva 4 px de contorno y 7 de sombra: se comparan con ese margen.
+  const conMargen = (r, k = 0.08) => ({ x: r.x - r.ancho * k / 2 - 4, y: r.y - r.alto * k / 2 - 4, ancho: r.ancho * (1 + k) + 8, alto: r.alto * (1 + k) + 12 });
+  const cajas = { logo: M.logo, jugar: conMargen(M.jugar), tutorial: conMargen(M.tutorial), mas: conMargen(M.mas), jugador: M.jugador, record: M.record, rocio: M.rocio, globo: M.globo };
+  const nombres = Object.keys(cajas);
+  for (let i = 0; i < nombres.length; i++) {
+    const r = cajas[nombres[i]];
+    assert.ok(r.x >= 0 && r.y >= 0 && r.x + r.ancho <= ANCHO_LOGICO && r.y + r.alto <= ALTO_LOGICO, `${nombres[i]} se sale`);
+    for (let j = i + 1; j < nombres.length; j++) assert.ok(!seEncima(r, cajas[nombres[j]]), `${nombres[i]} y ${nombres[j]} se enciman`);
+  }
+  // JUGAR es el más grande y los 3 van centrados.
+  assert.ok(M.jugar.ancho > M.tutorial.ancho && M.jugar.alto > M.tutorial.alto);
+  for (const b of [M.jugar, M.tutorial, M.mas]) assert.equal(b.x + b.ancho / 2, ANCHO_LOGICO / 2);
+  // El submenú (7 botones) cabe bajo el logo y no toca a Rocío ni al récord; cada botón mide al menos 34 px (táctil con el contorno).
+  const s = M.submenu;
+  const col = { x: s.x, y: s.y, ancho: s.ancho, alto: (s.filas - 1) * s.paso + s.alto };
+  assert.ok(col.y >= M.logo.y + M.logo.alto && col.y + col.alto <= ALTO_LOGICO - 20);
+  assert.ok(!seEncima(col, M.rocio) && !seEncima(col, M.record) && !seEncima(col, M.jugador));
+  assert.ok(s.alto + 8 >= BOTON_TACTIL - 2 && s.paso > s.alto);
+});
+
+test('«Cómo jugar» (19.16): pestañas, tarjetas, teclado, Rocío y botones dentro del panel y sin encimarse', async () => {
+  const { COMO_JUGAR: D, RECORTES_FABRICA } = await import('../src/disposicion.js');
+  const p = D.panel;
+  const dentro = (r, n) => assert.ok(r.x >= p.x && r.y >= p.y && r.x + r.ancho <= p.x + p.ancho && r.y + r.alto <= p.y + p.alto, `${n} se sale del panel`);
+  const fila = (z, n) => Array.from({ length: n }, (_, i) => ({ x: z.x + i * (z.ancho + z.hueco), y: z.y, ancho: z.ancho, alto: z.alto }));
+  const circulo = (c) => ({ x: c.cx - c.radio - 6, y: c.cy - c.radio - 6, ancho: 2 * c.radio + 12, alto: 2 * c.radio + 12 });
+  const pestanas = D.pestanas.anchos.reduce((a, w) => { const x = a.length ? a.at(-1).x + a.at(-1).ancho + D.pestanas.hueco : D.pestanas.x; return [...a, { x, y: D.pestanas.y, ancho: w, alto: D.pestanas.alto }]; }, []);
+  // Pestaña 1.
+  const t = D.teclado;
+  const teclas = [4, 5, 4].flatMap((n, i) => Array.from({ length: n }, (_, j) => ({ x: t.x + i * t.desplazamiento + j * (t.tecla + t.hueco), y: t.y + i * (t.alto + t.hueco), ancho: t.tecla, alto: t.alto })));
+  const paginas = {
+    fabrica: [...fila(D.tarjetasFabrica, 4), D.herramienta, circulo(D.rocio1), D.globo1, D.siguiente],
+    juego: [...fila(D.tarjetasMision, 4), ...teclas, { x: D.leyenda.x, y: D.leyenda.y, ancho: D.leyenda.ancho, alto: 5 * D.leyenda.fila }, circulo(D.rocio2), D.globo2, D.unaPieza, D.atajos, D.aJugar, D.siguiente2],
+    teoria: [D.colores, D.teoria, D.aJugar],
+  };
+  for (const [nombre, cajas] of Object.entries(paginas)) {
+    const todas = [...pestanas, ...cajas];
+    todas.forEach((r, i) => {
+      dentro(r, `${nombre}[${i}]`);
+      for (let j = i + 1; j < todas.length; j++) assert.ok(!seEncima(r, todas[j]), `${nombre}: ${i} y ${j} se enciman`);
+    });
+  }
+  // Las teclas miden al menos 44 px de alto (táctil) y los recortes de la fábrica caben en la imagen de 1920 x 1081.
+  assert.ok(t.alto >= BOTON_TACTIL && t.tecla >= BOTON_TACTIL);
+  for (const [id, [x, y, w, h]] of Object.entries(RECORTES_FABRICA)) assert.ok(x >= 0 && y >= 0 && x + w <= 1920 && y + h <= 1081 && w / h > 1.3 && w / h < 1.7, id);
 });
 
 test('botón del modo de vista (19.13): bajo el radar y, con el panel a la derecha, entre el cuadro del tutorial y el panel', () => {

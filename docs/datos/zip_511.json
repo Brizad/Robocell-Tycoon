@@ -1,8 +1,8 @@
 {
  "zip": "entrega/Grupo2_RoboCell_Fase2.zip",
- "mb": 0.085,
+ "mb": 0.465,
  "filas": [
-  "ok    5.11: el ZIP pesa menos de 5 MB y tiene index.html en la raíz 0.085 MB",
+  "ok    5.11: el ZIP pesa menos de 5 MB y tiene index.html en la raíz 0.465 MB",
   "ok    5.11: el juego carga desde el ZIP (Phaser por CDN) y muestra el título 4.2.1",
   "ok    5.11: «Generar log» descarga el CSV a la carpeta de descargas robocell_semilla2026_2026-01-01.csv · 300 casos",
   "ok    5.11: y también el XES, con una traza por caso robocell_semilla2026_2026-01-01.xes · 300 trazas",

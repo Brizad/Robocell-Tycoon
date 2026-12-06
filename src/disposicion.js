@@ -93,8 +93,53 @@ export const TABLAS_INSPECTOR = { celda: 24, alto: 17, etiqueta: 172, hueco: 14,
 export const MISION = { y: 214, ancho: 600, alto: 226 };
 export const ROCIO_JUEGO = { x: 12, y: 456, ancho: 344, alto: 72 };
 
-// Pantalla de título (18.21): columna izquierda (juego, jugador y botones) y columna derecha (mejores puntajes).
-export const ZONAS_TITULO = {
-  izquierda: { x: 24, y: 16, ancho: 452, alto: 508 },
-  puntajes: { x: 492, y: 16, ancho: 444, alto: 508 },
+// Menú principal (docs/GDD.md, sección 19.16; mockup_menu.png): la fábrica completa detrás, el logo arriba al centro, 3 botones
+// centrados (JUGAR, TUTORIAL y MÁS), el jugador arriba a la derecha, el récord abajo a la izquierda y Rocío en un círculo dorado
+// abajo a la derecha con su globo a la izquierda. MÁS cambia los 3 botones por su submenú (7 botones) en la misma columna.
+// Cajas en píxeles lógicos (x, y arriba a la izquierda) para la prueba de solapes; los botones se dibujan centrados en su caja.
+export const MENU_TITULO = {
+  logo: { x: 300, y: 18, ancho: 360, alto: 118, cx: 480, cy: 78, escala: 0.8 },
+  jugar: { x: 330, y: 202, ancho: 300, alto: 70 },
+  tutorial: { x: 355, y: 296, ancho: 250, alto: 50 },
+  mas: { x: 355, y: 366, ancho: 250, alto: 50 },
+  jugador: { x: 776, y: 12, ancho: 172, alto: 36 }, // el chip crece hacia la izquierda desde x + ancho
+  record: { x: 16, y: 482, ancho: 200, alto: 42 },
+  rocio: { x: 808, y: 392, ancho: 132, alto: 132, cx: 874, cy: 458, radio: 60 },
+  globo: { x: 478, y: 428, ancho: 314, alto: 62 }, // crece hacia arriba desde y + alto; la cola apunta a Rocío
+  submenu: { x: 335, y: 150, ancho: 290, alto: 34, paso: 45, filas: 7 },
+};
+
+// «Cómo jugar» (docs/GDD.md, sección 19.16; mockup_como_jugar.png y mockup_tu_fabrica.png): panel con borde dorado, placa del
+// título arriba, 3 pestañas y el contenido de cada una. Todo en píxeles lógicos.
+export const COMO_JUGAR = {
+  panel: { x: 36, y: 26, ancho: 888, alto: 494 },
+  placa: { cx: 480, cy: 30 },
+  pestanas: { x: 70, y: 64, alto: 30, hueco: 10, anchos: [146, 186, 196] },
+  // Pestaña 1 · Tu fábrica: 4 tarjetas (imagen arriba, texto abajo), la franja de la herramienta y Rocío.
+  tarjetasFabrica: { x: 70, y: 106, ancho: 192, alto: 226, hueco: 13, altoImagen: 120 },
+  herramienta: { x: 70, y: 346, ancho: 596, alto: 96 },
+  rocio1: { cx: 834, cy: 392, radio: 52 },
+  globo1: { x: 694, y: 452, ancho: 196, alto: 54 },
+  siguiente: { x: 70, y: 456, ancho: 150, alto: 44 },
+  // Pestaña 2 · Misión y teclas.
+  tarjetasMision: { x: 70, y: 104, ancho: 192, alto: 104, hueco: 13 },
+  teclado: { x: 70, y: 222, tecla: 70, alto: 54, hueco: 10, desplazamiento: 20 },
+  leyenda: { x: 516, y: 226, ancho: 140, fila: 26 },
+  rocio2: { cx: 834, cy: 270, radio: 48 },
+  globo2: { x: 678, y: 330, ancho: 212, alto: 84 },
+  unaPieza: { x: 70, y: 428, ancho: 400, alto: 32 },
+  atajos: { x: 70, y: 468, ancho: 400, alto: 18 },
+  aJugar: { x: 676, y: 440, ancho: 214, alto: 56 },
+  siguiente2: { x: 492, y: 456, ancho: 150, alto: 42 },
+  // Pestaña 3 · Colores y teoría: dos columnas.
+  colores: { x: 70, y: 106, ancho: 400, alto: 320 },
+  teoria: { x: 490, y: 106, ancho: 400, alto: 320 },
+};
+
+// Recortes de la imagen de la fábrica (fondo_inicio.webp, 1920 x 1081) para las tarjetas de «Tu fábrica»: [x, y, ancho, alto].
+export const RECORTES_FABRICA = {
+  fresadora: [250, 350, 420, 284],
+  brazo: [780, 320, 440, 297],
+  carrito: [380, 690, 310, 209],
+  mesa: [712, 730, 488, 330],
 };
