@@ -149,7 +149,10 @@ PROMPTS.md                        Prompts usados, en orden, y cuáles hubo que c
   **5 MB** (límite de Moodle; la guía permite 25 MB). La descarga del log (CSV y XES) funciona dentro del ZIP: no necesita servidor.
 - `Grupo2_RoboCell_Fase2_completo.zip`: `modelos/`, `.agents/skills/`, `docs/`, `src/`, `test/`, `scripts/`, `analisis/` (sin
   `.venv`), `README.md`, `PROMPTS.md`, `package.json`, `index.html` y los archivos para volver a construirlo (`package-lock.json`,
-  `vite.config.js`, `netlify.toml`). Sin `node_modules` ni `dist`.
+  `vite.config.js`, `netlify.toml`). Sin `node_modules`, `dist` ni `docs/mockups/`. Máximo 25 MB: **solo dentro de este ZIP** las
+  capturas PNG de `docs/capturas/` van como JPG de calidad 85, con el mismo nombre y carpeta (extensión `.jpg`), y si aun así pasara
+  de 25 MB, también al 75 % de su tamaño. Las del repositorio siguen en PNG. Última regeneración (2026-12-06): 194 capturas en JPG a
+  su tamaño original, **17,4 MB** (con PNG pesaba 33,2 MB).
 
 El ZIP del juego se abre con un servidor local (por ejemplo `python -m http.server` dentro de la carpeta descomprimida) o en la
 previsualización del aula virtual. Con doble clic (`file://`) el navegador bloquea el script de tipo módulo que genera Vite.

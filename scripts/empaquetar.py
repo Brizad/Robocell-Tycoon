@@ -5,9 +5,14 @@
 2. entrega/Grupo2_RoboCell_Fase2_completo.zip: modelos/, .agents/skills/, docs/, src/, test/, scripts/, analisis/ (sin .venv), public/,
    README.md, PROMPTS.md, package.json e index.html, más los archivos que hacen falta para volver a construir el juego
    (package-lock.json, vite.config.js y netlify.toml). Sin node_modules, dist ni docs/mockups/ (referencias del diseño, muy pesadas).
+   Las capturas PNG de docs/capturas/ van SOLO dentro de este ZIP como JPG de calidad 85 (mismo nombre y carpeta, extensión .jpg);
+   si aun así pasa de 25 MB, también al 75 % de su tamaño. Las del repositorio no se tocan.
 """
+import io
 import os
 import zipfile
+
+from PIL import Image
 
 raiz = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 carpeta_entrega = os.path.join(raiz, 'entrega')
@@ -18,14 +23,19 @@ MAX_MB = 25
 EXCLUIR = {'node_modules', 'dist', '__pycache__', '.git', 'tmp-capturas', '.venv', '.ipynb_checkpoints', 'mockups'}
 
 
-def comprimir(salida, archivos, max_mb=MAX_MB):
+def comprimir(salida, archivos, max_mb=MAX_MB, cabe_o_falla=True):
     """archivos: lista de (ruta en disco, ruta dentro del ZIP)."""
     if os.path.exists(salida):
         os.remove(salida)
     with zipfile.ZipFile(salida, 'w', zipfile.ZIP_DEFLATED) as z:
-        for ruta, nombre in archivos:
-            z.write(ruta, nombre)
+        for ruta, nombre, *datos in archivos:
+            if datos:
+                z.writestr(nombre, datos[0], compress_type=zipfile.ZIP_STORED)  # JPG ya comprimido
+            else:
+                z.write(ruta, nombre)
     mb = os.path.getsize(salida) / 1048576
+    if not cabe_o_falla:
+        return mb
     assert mb <= max_mb, f'{os.path.basename(salida)} pesa {mb:.2f} MB (máximo {max_mb} MB)'
     print(f'{os.path.relpath(salida, raiz)}: {len(archivos)} archivos, {mb:.3f} MB')
     return salida
@@ -67,7 +77,35 @@ for archivo in ['README.md', 'PROMPTS.md', 'package.json', 'index.html', 'packag
     ruta = os.path.join(raiz, archivo)
     assert os.path.isfile(ruta), f'falta {archivo}'
     completo.append((ruta, archivo))
-salida = comprimir(os.path.join(carpeta_entrega, 'Grupo2_RoboCell_Fase2_completo.zip'), completo)
+
+
+def capturas_en_jpg(lista, escala):
+    """Cambia cada PNG de docs/capturas/ por su JPG de calidad 85 (en memoria), con la escala dada (1 o 0,75)."""
+    nueva = []
+    for ruta, nombre in lista:
+        if nombre.startswith('docs/capturas/') and nombre.lower().endswith('.png'):
+            with Image.open(ruta) as im:
+                im = im.convert('RGB')
+                if escala != 1:
+                    im = im.resize((round(im.width * escala), round(im.height * escala)), Image.LANCZOS)
+                b = io.BytesIO()
+                im.save(b, 'JPEG', quality=85, optimize=True)
+            nueva.append((ruta, nombre[:-4] + '.jpg', b.getvalue()))
+        else:
+            nueva.append((ruta, nombre))
+    return nueva
+
+
+ruta_completo = os.path.join(carpeta_entrega, 'Grupo2_RoboCell_Fase2_completo.zip')
+pngs = sum(1 for _, n in completo if n.startswith('docs/capturas/') and n.lower().endswith('.png'))
+for escala in (1, 0.75):
+    mb = comprimir(ruta_completo, capturas_en_jpg(completo, escala), cabe_o_falla=False)
+    print(f'  capturas en JPG 85 al {escala:.0%}: {pngs} PNG convertidas, ZIP completo de {mb:.2f} MB')
+    if mb <= MAX_MB:
+        break
+assert mb <= MAX_MB, f'Grupo2_RoboCell_Fase2_completo.zip pesa {mb:.2f} MB (máximo {MAX_MB} MB)'
+print(f'{os.path.relpath(ruta_completo, raiz)}: {len(completo)} archivos, {mb:.3f} MB')
+salida = ruta_completo
 with zipfile.ZipFile(salida) as z:
     nombres = z.namelist()
     assert not any(n.startswith(('node_modules/', 'dist/')) for n in nombres), 'el ZIP completo no debe llevar node_modules ni dist'
