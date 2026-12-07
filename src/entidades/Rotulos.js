@@ -16,8 +16,10 @@ const NOMBRES = { CNC1: 'CNC 1', CNC2: 'CNC 2', BRAZO: 'Brazo', MESA: 'Mesa', AG
 const NOMBRES_JUEGO = { ...NOMBRE_JUEGO, BRAZO: 'Brazo' };
 // Distancia (px) del punto de apoyo de cada sprite al borde de arriba de su etiqueta.
 const BAJO = { CNC: 16, BRAZO: 12, MESA: 18, AGV: 12 };
-// La Fresadora 1 está justo detrás del brazo: su etiqueta se corre a la izquierda para no tapar el brazo.
-const CORRER = { CNC1: { x: -40, y: -2 } };
+// La Fresadora 1 está justo detrás del brazo. Sección 19.18: el brazo animado barre todo lo que hay debajo y a la izquierda de ella
+// (la puerta de la Fresadora 1, el giro hacia la Fresadora 2 y su puerta), así que su etiqueta va a su DERECHA, a media altura,
+// donde el brazo nunca llega (lo comprueba scripts/brazo-navegador.mjs).
+const CORRER = { CNC1: { x: 92, y: -52 } };
 const sumar = (p, dy) => ({ x: p.x, y: p.y + dy });
 const SIN_MAQUINA = aPantalla(9.5, 4.5, 30); // puntos que no son de una máquina (pedido vencido, deadlock): entre las dos estaciones
 
@@ -68,6 +70,17 @@ export class Rotulos {
     if (!analisis && e.base) return sumar(e.base, BAJO.AGV);
     const c = aPantalla(e.fx, e.fy, ALTOS.AGV);
     return { x: c.x + 30, y: c.y - 6 };
+  }
+
+  /** Caja (fondo incluido) del rótulo de una máquina en coordenadas del mundo, o null si no se ve. */
+  caja(id) {
+    const t = this.textos[id];
+    if (!t?.visible) return null;
+    const analisis = this.escena.enAnalisis !== false;
+    const p = this._posicion(id, analisis);
+    return analisis
+      ? { x: p.x - t.width / 2 - 4, y: p.y, ancho: t.width + 8, alto: t.height + 4 }
+      : { x: p.x - t.width / 2 - 8.5, y: p.y - 1.5, ancho: t.width + 17, alto: t.height + 9 };
   }
 
   /** Por cuadro: coloca los rótulos (solo redibuja el fondo cuando algún AGV se movió). */

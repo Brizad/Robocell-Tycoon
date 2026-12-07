@@ -539,3 +539,57 @@ análisis), siempre en x 862.
 Sus frases salen abajo a la izquierda (x 10, y 404) en su **marco circular dorado** (radio 30, cara feliz o preocupada) con el globo
 blanco a la derecha, sobre la barra de teclas sin taparla. Las alertas van abajo a la derecha (x 570–952), también sobre la barra.
 
+
+## 17. Brazo animado y panel lateral del autómata (GDD, sección 19.18)
+
+Guía visual del panel: `docs/mockups/mockup_panel_lateral.png`. Mismo estilo caricatura: contorno `#1a1206`, dorado `#ffc12e`.
+
+### 17.1 Brazo articulado dibujado con código
+
+- De `public/img/brazo.webp` se usa **solo la base** (las franjas negras y amarillas): `sprite_brazo_base` se recorta por encima de
+  la base y lleva su contorno (`contorno_brazo_base`). El brazo viejo del sprite ya no se carga.
+- El brazo se dibuja en `EntidadBrazo` con `Graphics`, en el estilo del sprite: **torreta** naranja con muesca de giro,
+  **hombro**, **codo** y **muñeca** como articulaciones grises circulares con contorno negro, **segmentos** naranja `#ff8a1f` con
+  sombra `#c65f08` abajo, brillo `#ffb562` y contorno negro grueso (+6 px), antebrazo **telescópico** gris cuando tiene que llegar
+  lejos y **pinza de 2 dedos** en C que se abren y se cierran.
+- La pose sale de `src/arte/brazoPose.js` (sin Phaser): giro de la base ψ, alcance R, altura Z y cabeceo; cinemática inversa de 2
+  eslabones con el codo arriba; proyección isométrica de la rejilla.
+- **Eventos reales del autómata** (`alCambiarEstado`): `mover` desde Reposo gira la base y estira el brazo hasta la puerta de la
+  fresadora destino durante lo que dura Moviendo **en el reloj de simulación** (respeta pausa y x1–x8); `abrir_mandril` y
+  `cerrar_mandril` abren o cierran los dedos (0,3 s); `cargar`: un bloque gris vuela a la pinza y entra por la ventana de la
+  fresadora; `descargar`: la pinza entra, toma la pieza dorada de la ventana y sale con ella; `mover` de vuelta (`tr_volver`) lo
+  recoge a Reposo y suelta la pieza hacia «Piezas terminadas». Con un carrito en la mesa, el brazo mira a la mesa.
+- **Profundidad:** fresadoras detrás, base, brazo y mesa delante. Al girar por el frente la muñeca se levanta un poco (solo de frente
+  al jugador) para no rozar la etiqueta «Brazo».
+- **Etiquetas:** la de la Fresadora 1 pasó a su derecha, a media altura (`Rotulos.js`, `CORRER`), donde el brazo nunca llega;
+  `scripts/brazo-navegador.mjs` muestrea un ciclo completo cada 0,05 s y comprueba que ningún segmento toque ninguna etiqueta.
+- **En Modo juego** ya no quedan los círculos ◎ de la red de Petri ni el ícono amarillo junto al brazo (`FichasPlanta.oculta`); en
+  Modo análisis y en la vista de la red siguen.
+
+### 17.2 Panel lateral del autómata
+
+- **Dónde:** a la derecha, x 606–952 (346 px = 36 % del ancho), y 60–486: bajo el HUD de arriba y sobre la barra de teclas. La placa
+  y la X sobresalen 8 px (desde y 52). Entra deslizándose desde la derecha en 260 ms y sale en 180 ms.
+- **Cámara:** al abrirlo la planta se corre (y se aleja si hace falta) para que la fábrica completa (máquinas, nombres, recorridos de
+  los carritos y burbujas) quepa en x 8–598; al cerrarlo (Esc, X o clic en el piso) vuelve a donde estaba.
+- **Marco:** borde dorado grueso con contorno oscuro y fondo azul noche opaco. **Placa amarilla** con el nombre sencillo y el técnico
+  en pequeño («Brazo robot · Brazo»; en Modo análisis «CNC 1 · Fresadora 1»). **X roja** de 44 px de zona táctil.
+- **Pestañas** Autómata / Acciones / Composición (dorada la activa; los carritos no tienen Composición).
+- **Diagrama ordenado** (`src/diagrama.js`, sin Phaser): capas de izquierda a derecha con las columnas del `.jff` y filas en el
+  mismo orden; nodos redondeados con el nombre dentro (Mandril_Cerrado en dos líneas); flechas curvas (las de ida y vuelta se separan,
+  las que pasarían junto a un nodo se curvan hacia el lado libre, los bucles van hacia el lado con más sitio); las de la misma pareja
+  de estados se juntan en una etiqueta de varias líneas («d · descargar / e · cerrar_mandril»); cada etiqueta sobre un fondito oscuro,
+  colocada primero sobre su propia flecha y, si no cabe, en el sitio libre más cercano. El tamaño de cada texto se mide en el navegador.
+  **Inicial** con flecha de entrada dorada y borde dorado; **marcados** con doble borde; **estado actual** en verde con glow;
+  **no controlables** con línea punteada. La última transición parpadea en amarillo 3 s.
+- **Leyenda:** «— controlable · - - - pasa solo · ➜ inicial · ◎ marcado · ● actual».
+- **Teclas de eventos** debajo (las de `teclaJuego.js`): verde se puede, gris no, rojo bloqueado por el supervisor; la razón al pasar
+  el mouse (o mantener presionado en el celular). En Modo juego dicen el verbo («Meter bloque») y en Modo análisis el evento
+  («c · cargar»); la letra de la barra va en la esquina.
+- **Historial compacto:** «Últimos eventos · palabra: m l a» y las últimas filas «34,3 s a Mandril_Cerrado → Mandril_Abierto».
+- **Con el panel abierto** las alertas (misma esquina) se esconden y las tarjetas de entrega se corren a la izquierda; abrir la lista
+  del log lo cierra.
+- **Celular:** el panel va **abajo**, a todo el ancho (x 8–952, y 300–536), entra desde abajo y tapa la barra de teclas (que se
+  esconde mientras tanto: el panel trae sus teclas). Diagrama a la izquierda (560 × 172); teclas, leyenda e historial a la derecha.
+  La cámara deja la fábrica arriba (y 56–290). Se elige con `esCelular()` (pantalla táctil de dedo y lado corto ≤ 600 px; en pruebas,
+  `?panel=abajo` o `?panel=lado`).

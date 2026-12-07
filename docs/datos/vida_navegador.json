@@ -9,7 +9,7 @@
   "ok    portada: el menú está oculto ",
   "ok    una tecla cualquiera pasa al menú y pide el nombre ",
   "ok    menú (19.16): el jugador arriba a la derecha y solo JUGAR, TUTORIAL y MÁS; en MÁS, Controles, Logros, Mejores puntajes, Créditos, Ver historia y Generar log ",
-  "ok    R abre los créditos con integrantes, curso, universidad, año y la nota de IA Créditos | EQUIPO | Brian Acevedo\nBrayan Amado\nManuel Carvajal | CURSO | Modelado y Simulación de SED\nUniversidad de Pamplona · 2026 | ARTE | Imágenes de título, personaje y máquinas generadas con IA (Ing. Rocío, fondo del título, fresadora, brazo, carrito y mesa). Estados, piso y HUD en código. | SONIDO | Música y sonidos sintetizados con Web Audio · Motor Phaser 4 | Cerrar",
+  "ok    R abre los créditos con integrantes, curso, universidad, año y la nota de IA Créditos | EQUIPO | Brian Acevedo\nBrayan Amado\nManuel Carvajal | CURSO | Modelado y Simulación de SED\nUniversidad de Pamplona · 2026 | ARTE | Imágenes de título, personaje y máquinas generadas con IA. Los estados, el piso y el HUD se dibujan en código. | SONIDO | Música y sonidos sintetizados con Web Audio · Motor Phaser 4 | Cerrar",
   "ok    Esc cierra los créditos ",
   "ok    Jugar la primera vez abre la historia ",
   "ok    frase 1 con el nombre, letra por letra ",

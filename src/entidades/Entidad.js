@@ -87,11 +87,16 @@ export class Entidad {
     return true;
   }
 
+  /** Intensidad del contorno amarillo: 1 con el mouse encima o seleccionada; tras un destello se apaga sola (0,7 s). */
+  alfaResalte() {
+    const k = (this.escena.time.now - this._destello) / DESTELLO_MS;
+    return this.hover || this.seleccionada ? 1 : k >= 0 && k < 1 ? 1 - k * k : 0;
+  }
+
   /** Contorno amarillo del sprite: fijo con el mouse encima o seleccionada; se apaga solo tras un destello. */
   actualizarResalte() {
     if (!this.resaltes.length) return;
-    const k = (this.escena.time.now - this._destello) / DESTELLO_MS;
-    const alfa = this.hover || this.seleccionada ? 1 : k >= 0 && k < 1 ? 1 - k * k : 0;
+    const alfa = this.alfaResalte();
     for (const r of this.resaltes) {
       r.sincronizar();
       r.contorno?.setVisible(alfa > 0).setAlpha(alfa).setTint(AMARILLO);

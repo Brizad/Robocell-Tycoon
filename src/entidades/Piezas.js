@@ -1,9 +1,11 @@
 // Piezas visibles (docs/GDD.md, sección 18.6). Capa solo visual: no tiene estado propio ni cambia reglas.
 // Todo sale de los estados de las CNC y de los eventos c (cargar) y d (descargar) del modelo:
 //  - "Entrada": 3 bloques en bruto junto al brazo (se rellenan solos).
-//  - Al cargar, un bloque viaja de la Entrada a la CNC pasando por la pinza del brazo; en Cargado y Fresando se ve sobre la máquina.
+//  - Al cargar, el brazo lleva el bloque en la pinza de la Entrada a la puerta de la CNC (sección 19.18: lo dibuja EntidadBrazo y
+//    avisa con bloqueDentro); en Cargado y Fresando se ve en la ventana de la máquina.
 //  - En Terminado el bloque es una pieza brillante (dorada, con glow); en Falla se ve rojo.
-//  - Al descargar, la pieza viaja a "Piezas terminadas", se apila y suma al contador.
+//  - Al descargar, la pinza toma la pieza (tomarPieza), vuelve con ella y la suelta (soltarPieza): vuela a "Piezas terminadas",
+//    se apila y suma al contador. Sin brazo que avise, el vuelo sale directo de la CNC como antes.
 
 import { COLORES, TEXTO_HEX, POSICIONES, ALTOS } from '../config.js';
 import { aPantalla } from '../iso/proyeccion.js';
@@ -44,6 +46,7 @@ export class Piezas {
     this.glow = null;
     this.vuelos = escena.add.graphics().setDepth(PROFUNDIDAD + 2);
     this.llegando = { CNC1: 0, CNC2: 0 }; // bloques que todavía viajan hacia esa CNC
+    this.retenida = { CNC1: false, CNC2: false }; // pieza descargada que la pinza aún no toma (se sigue viendo en la ventana)
     this.entradaVacia = 0; // bloques de la Entrada que faltan por rellenar
     this.mostradas = 0; // piezas que ya llegaron a la zona de terminadas
     this.enCamino = 0; // piezas que viajan hacia la zona de terminadas
@@ -100,28 +103,52 @@ export class Piezas {
 
   // ---- Eventos: vuelos con tween ----
 
-  /** Cargar: un bloque sale de la Entrada, pasa por la pinza del brazo y llega a la CNC. */
+  /** El brazo que lleva el bloque y la pieza en la pinza (sección 19.18), si está. */
+  _brazo() {
+    return this.entidades().find((e) => e.id === 'BRAZO' && e.segmentosEnPantalla);
+  }
+
+  /** Punto de donde sale el bloque de la Entrada (lo usa el brazo para el vuelo hasta su pinza). */
+  puntoEntrada() {
+    return this._celda(ENTRADA, 0.5, 0.5, ALTO_BLOQUE + 4);
+  }
+
+  /** Cargar: el bloque sale de la Entrada; la pinza lo lleva hasta la CNC y avisa con bloqueDentro. */
   _cargar(cnc) {
     this.llegando[cnc]++;
     this.entradaVacia++;
-    const brazo = this.entidades().find((e) => e.id === 'BRAZO');
-    const desde = this._celda(ENTRADA, 0.5, 0.5, ALTO_BLOQUE + 8);
-    const pinza = brazo?._muneca ?? aPantalla(POSICIONES.BRAZO.x + 0.5, POSICIONES.BRAZO.y + 0.5, ALTOS.BRAZO);
-    const hasta = this._arriba(cnc);
-    this._volar({ desde, via: { x: pinza.x, y: pinza.y + 8 }, hasta, color: COLORES.banda, fin: () => {
-      this.llegando[cnc]--;
-      // La Entrada se rellena sola: el bloque que falta vuelve con un pequeño retraso.
-      this.escena.time.delayedCall(350 / Math.max(1, this.celda.reloj.velocidad), () => { this.entradaVacia = Math.max(0, this.entradaVacia - 1); });
-    } });
+    if (this._brazo()) return;
+    const desde = this.puntoEntrada();
+    this._volar({ desde, hasta: this._arriba(cnc), color: COLORES.banda, fin: () => this.bloqueDentro(cnc) });
   }
 
-  /** Descargar: la pieza brillante viaja de la CNC a la zona de piezas terminadas. */
+  /** El bloque entró por la puerta: se ve en la ventana de la CNC y la Entrada se rellena sola con un pequeño retraso. */
+  bloqueDentro(cnc) {
+    this.llegando[cnc] = Math.max(0, this.llegando[cnc] - 1);
+    this.escena.time.delayedCall(350 / Math.max(1, this.celda.reloj.velocidad), () => { this.entradaVacia = Math.max(0, this.entradaVacia - 1); });
+  }
+
+  /** Descargar: la pieza sigue en la ventana hasta que la pinza la toma; sin brazo, vuela directo a «Piezas terminadas». */
   _descargar(cnc) {
     this.enCamino++;
-    const desde = this._arriba(cnc);
+    if (this._brazo()) {
+      this.retenida[cnc] = true;
+      return;
+    }
+    this.soltarPieza(this._arriba(cnc));
+  }
+
+  /** La pinza tomó la pieza: deja de verse en la ventana (ahora la dibuja el brazo). */
+  tomarPieza(cnc) {
+    this.retenida[cnc] = false;
+  }
+
+  /** La pinza suelta la pieza en `desde`: vuela a la pila de piezas terminadas. */
+  soltarPieza(desde) {
+    if (this.enCamino <= 0) return; // un reintento ya cuadró las piezas
     const hasta = this._celda(TERMINADAS, 0.5, 0.5, this._alturaPila());
     this._volar({ desde, hasta, color: COLORES.celda, brillante: true, fin: () => {
-      this.enCamino--;
+      this.enCamino = Math.max(0, this.enCamino - 1);
       this.mostradas++;
     } });
   }
@@ -160,6 +187,7 @@ export class Piezas {
     this.tweens.clear();
     this.vuelosActivos.clear();
     this.llegando = { CNC1: 0, CNC2: 0 };
+    this.retenida = { CNC1: false, CNC2: false };
     this.entradaVacia = 0;
     this.enCamino = 0;
     this.mostradas = this.celda.estadisticas.piezas;
@@ -187,6 +215,7 @@ export class Piezas {
       if (this.llegando[cnc] > 0) continue;
       const estado = this.celda.estado(cnc);
       const p = this._arriba(cnc);
+      if (this.retenida[cnc]) cubo(brillo, p.x, p.y, COLORES.celda, 10, 8); // la pinza todavía no la toma
       if (estado === 'Cargado' || estado === 'Fresando') cubo(g, p.x, p.y, aclarar(COLORES.banda, 0.15), 10, 8);
       else if (estado === 'Falla') cubo(g, p.x, p.y, COLORES.fallo, 10, 8);
       else if (estado === 'Terminado') cubo(brillo, p.x, p.y, COLORES.celda, 10, 8);
@@ -216,7 +245,7 @@ export class Piezas {
       }
     }
     // El glow existe solo mientras hay piezas brillantes en pantalla (un filtro siempre encendido cuesta fps).
-    const hayBrillo = !this.efectos?.reducido && (n > 0 || ['CNC1', 'CNC2'].some((q) => this.llegando[q] === 0 && this.celda.estado(q) === 'Terminado'));
+    const hayBrillo = !this.efectos?.reducido && (n > 0 || ['CNC1', 'CNC2'].some((q) => this.retenida[q] || (this.llegando[q] === 0 && this.celda.estado(q) === 'Terminado')));
     if (hayBrillo && !this.glow) {
       this.brillo.enableFilters();
       this.glow = this.brillo.filters.internal.addGlow(COLORES.celda, 4, 0).setPaddingOverride(null);

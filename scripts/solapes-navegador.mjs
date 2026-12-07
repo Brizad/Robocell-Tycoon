@@ -77,8 +77,11 @@ const MEDIR = `(() => {
 // Edge sin ventana puede ir a 2-3 cuadros por segundo: las entradas animadas (logo, tarjeta, final) se terminan antes de medir.
 const asentar = () => ev(`window.juego.scene.getScenes(true).forEach(s=>s.tweens.getTweens().forEach(t=>{if(t.loop!==-1&&t.repeat!==-1)t.complete()}))`);
 // Espera (sin forzar tweens: complete() en un tween que aún espera su retraso lo cancela) a que el logo del título baje.
-const logoEnSuSitio = async () => { for (let i = 0; i < 80 && !(await ev(`${J}('Titulo').children.list.filter(o=>o.type==='Text'&&o.visible&&o.text==='ROBOCELL').every(o=>o.getBounds().y>=0)`)); i++) await sl(300); };
+const logoEnSuSitio = async () => { for (let i = 0; i < 160 && !(await ev(`${J}('Titulo').children.list.filter(o=>o.type==='Text'&&o.visible&&o.text==='ROBOCELL').every(o=>o.getBounds().y>=0)`)); i++) await sl(300); };
+// Sección 19.18: el panel de la máquina entra deslizándose y la cámara se corre; se mide cuando ya se quedaron quietos.
+const quietos = `(()=>{const m=window.juego?.scene;if(!m)return true;const H=m.getScene('HUDMaquina'),P=m.getScene('Planta');return (!H?.tweens||H.tweens.getTweensOf(H.contenedor).length===0)&&!P?._tweenVista?.isPlaying?.()})()`;
 const revisar = async (nombre) => {
+  for (let i = 0; i < 40 && !(await ev(quietos)); i++) await sl(200);
   await cuadros(3);
   const r = await ev(MEDIR);
   if (!r) return ok(`${nombre}: medición`, false);

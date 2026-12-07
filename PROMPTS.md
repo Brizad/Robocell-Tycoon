@@ -1311,3 +1311,63 @@ Decisiones (PJ-1 a PJ-9 en `docs/decisiones_por_confirmar.md`):
 - **Botón del modo fijo** arriba a la derecha; las fichas y las alertas suben sobre la barra de teclas.
 - Se versionan los sprites (`public/img/*.webp`, generados con IA) y `docs/mockups/` (revierte CJ-11); los mockups siguen fuera del ZIP.
 
+
+## Prompt 40 · Funcionó (con decisiones anotadas; 1 prueba de navegador pendiente por memoria)
+
+*Brazo animado de verdad (dibujado con código y ligado a los eventos del autómata) y panel lateral del autómata con el diagrama
+ordenado, sin cambiar reglas, modelos, puntaje, teclas ni el log.*
+
+Fecha: 2026-12-07
+
+```text
+Dos mejoras visuales. No cambies reglas, modelos (autómatas, red de Petri, Markov), puntaje, teclas ni el log. Todo en español.
+
+1. BRAZO ANIMADO DE VERDAD
+Hoy el brazo es un sprite fijo: no gira, no se estira y la pinza no cambia.
+- Usa de brazo.webp SOLO la base (la parte con franjas negras y amarillas, recortada) y dibuja con código, en el MISMO estilo caricatura del sprite (naranja #ff8a1f con sombra más oscura, contorno negro grueso, articulaciones circulares grises), el brazo articulado: hombro, codo y pinza de 2 dedos.
+- Animaciones con tweens ligadas a los eventos reales del autómata: mover/llegar: gira la base y estira los segmentos hasta la puerta de la fresadora destino (Ir a CNC 2 o CNC 1); abrir/cerrar_mandril: los dedos se abren o se cierran; cargar: un bloque gris viaja en la pinza hacia adentro de la fresadora; descargar: la pieza terminada sale en la pinza; volver (Reposo): se recoge a su posición inicial. Durante Moviendo, el movimiento dura lo que dura en el reloj de simulación (respeta pausa y velocidades).
+- Que nunca atraviese ni tape la etiqueta de la fresadora, y que el orden de profundidad sea correcto.
+- Quita los restos de los íconos viejos (círculos ◎ y el ícono amarillo junto al brazo) si todavía aparecen en Modo juego.
+
+2. PANEL DEL AUTÓMATA (clic en una máquina)
+- Que sea un PANEL LATERAL a la derecha (unos 36 % del ancho, alto completo bajo el HUD), que entra deslizándose. Mientras está abierto, la cámara del juego se corre a la izquierda para que la fábrica se siga viendo completa y no quede nada importante debajo del panel. Esc, X o clic fuera lo cierra y la cámara vuelve.
+- Mismo estilo caricatura del menú: borde dorado grueso, título en placa amarilla con el nombre sencillo y el técnico ("Brazo robot · Brazo"), pestañas Autómata / Acciones / Composición.
+- Diagrama ORDENADO: estados en una distribución por capas de izquierda a derecha (igual de lógica que el .jff), nodos grandes redondeados con el nombre DENTRO o debajo sin cruzarse con flechas, flechas curvas que no se enciman, etiqueta de cada evento sobre un fondito oscuro para que se lea, estado inicial con flecha de entrada, estados marcados con doble borde, estado actual con glow verde, eventos no controlables con línea punteada. Comprueba que ninguna etiqueta toque a otra ni a un nodo.
+- Debajo, los botones de eventos como teclas de colores (verde se puede, gris no, rojo bloqueado con razón al pasar el mouse) y el historial compacto de los últimos eventos.
+- Lo mismo para fresadoras y carritos. En celular el panel ocupa la parte de abajo en vez del lado.
+
+3. CIERRE
+Nada encimado a 960×540 ni en celular. npm test (las pruebas de la Fase 1 y 2 deben seguir pasando), corre los scripts de navegador UNO POR UNO para no quedarte sin memoria, regenera el ZIP de la Fase 2, actualiza arte.md, GDD y PROMPTS.md, commit "Brazo animado y panel lateral" y push.
+```
+
+Referencia visual que dejó el equipo: `docs/mockups/mockup_panel_lateral.png`.
+
+Resultado:
+
+- **Brazo** (`src/arte/brazoPose.js`, `src/entidades/EntidadBrazo.js`): de `brazo.webp` queda solo la base; torreta, hombro, codo,
+  antebrazo telescópico y pinza de 2 dedos se dibujan con código (naranja `#ff8a1f`, sombra `#c65f08`, contorno negro, articulaciones
+  grises). `mover` gira y estira el brazo hasta la puerta de la fresadora en los 2 s de Moviendo del reloj de simulación (pausa y
+  x1–x8 respetadas); abrir y cerrar mueven los dedos; `cargar` lleva un bloque gris en la pinza hasta dentro; `descargar` saca la
+  pieza dorada de la ventana; la vuelta a Reposo lo recoge y suelta la pieza hacia «Piezas terminadas». La etiqueta de la Fresadora 1
+  pasó a su derecha para que el brazo nunca la toque. En Modo juego ya no se dibujan las fichas ni los círculos de la red.
+- **Panel lateral** (`src/escenas/HUDMaquina.js`, `src/diagrama.js`): x 606–952, y 60–486, entra deslizándose y la cámara de la
+  planta se corre para dejar la fábrica completa a su izquierda (Esc, X o clic en el piso lo cierran y la cámara vuelve). Placa
+  amarilla, X roja, pestañas, diagrama por capas con etiquetas sobre fondo oscuro que no tocan nada (medidas reales en el navegador),
+  inicial, marcados, actual con glow verde y no controlables punteadas, teclas de eventos y el historial con la palabra observada.
+  En el celular el panel va abajo, a todo el ancho.
+- **Pruebas** (navegador una por una): `npm test` 271 de 271 (nueva `test/diagrama.test.js`), `npm run pruebas` 68 comparaciones sin
+  diferencias y 16 de 16 criterios, `brazo` 39 de 39 (nuevo), `solapes` 131 de 131, `claro` 44 de 44, `vida` 38 de 38 (en la segunda
+  corrida), `modos` 38 de 38, `movil` 67 bien, `azar juego` y `azar tutorial` sin errores ni atascos, `markov` 31 de 32 (la
+  comparación de fps de siempre, con el Edge a 1–2 fps). **Pendiente:** `juego` fue detenida por falta de memoria del equipo tras 11
+  comprobaciones bien; no se volvió a lanzar.
+- **Arreglos encontrados al probar:** el medidor de textos no contaba el relleno del fondito de las etiquetas; la cámara guardaba un
+  punto a medio camino al reabrir el panel; la placa y la X tapaban «quedan 146 s» del HUD de arriba.
+
+Decisiones (BP-1 a BP-9 en `docs/decisiones_por_confirmar.md`):
+
+- Del sprite del brazo queda solo la base (revierte PJ-2).
+- La etiqueta «Fresadora 1» pasa a la derecha de su máquina; la muñeca se levanta un poco al girar de frente.
+- Volver, abrir, cerrar, meter y sacar duran 0,6 / 0,3 / 0,3 / 1 / 0,85 s de simulación: solo animación, el modelo no cambia.
+- Con el panel abierto las alertas se esconden; en el celular la barra de teclas se esconde bajo el panel de abajo.
+- La placa dice «Fresadora 1 · CNC 1» en Modo juego y «CNC 1 · Fresadora 1» en Modo análisis; las teclas del panel dicen el verbo en
+  Modo juego y «c · cargar» en Modo análisis.

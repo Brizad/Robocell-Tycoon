@@ -112,11 +112,11 @@ await ev(`${J}('HUDGeneral').botonModo.rect.emit('pointerup')`); await cuadros(3
 ok('el botón «Modo juego (O)» vuelve a Modo juego', (await modo()) === 'juego');
 await ev(`${J}('HUDGeneral').botonModo.rect.emit('pointerup')`); await cuadros(3);
 ok('y el botón «Modo análisis (O)» otra vez a Modo análisis', (await modo()) === 'analisis');
-// Panel de una máquina a la derecha: el botón se corre a su izquierda (no tapa el título ni la X).
+// Panel lateral de una máquina (sección 19.18): el botón del modo sigue arriba a la derecha y ni la placa ni la X lo tocan.
 await ev(`(()=>{const h=${J}('HUDMaquina');h.abrir('CNC2','CNC 2');return 1})()`); await cuadros(4);
-const lado = await ev(`JSON.stringify({x:${J}('HUDGeneral').botonModo.rect.x,panel:${J}('HUDMaquina').panelX})`);
+const lado = await ev(`JSON.stringify({x:${J}('HUDGeneral').botonModo.rect.x,abajo:${J}('HUDGeneral').botonModo.rect.y+${J}('HUDGeneral').botonModo.alto,panel:${J}('HUDMaquina').caja})`);
 const L = JSON.parse(lado);
-ok('el botón del modo queda arriba a la derecha (sección 19.17: el panel de la máquina empieza en y 56 y no lo tapa)', L.x === 862, lado);
+ok('el botón del modo queda arriba a la derecha y el panel (con su placa y su X) empieza debajo', L.x === 862 && L.abajo < L.panel.y, lado);
 await foto('analisis_panel');
 await ev(`${J}('HUDMaquina').cerrar()`); await cuadros(2);
 

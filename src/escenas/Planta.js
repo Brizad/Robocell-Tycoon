@@ -1,7 +1,7 @@
 // Escena principal: la planta isométrica de 12 x 10 celdas (docs/arte.md).
 // El update solo avanza el reloj y dibuja. No hay reglas de juego aquí.
 
-import { COLORES, TEXTO_HEX, ANCHO, RES, PLANTA, ALTOS, POSICIONES, SEMILLA, TURNOS, VELOCIDADES, REPUESTOS_INICIALES } from '../config.js';
+import { COLORES, TEXTO_HEX, ANCHO, RES, PLANTA, ALTOS, POSICIONES, RUTAS_AGV, SEMILLA, TURNOS, VELOCIDADES, REPUESTOS_INICIALES } from '../config.js';
 import { aPantalla } from '../iso/proyeccion.js';
 import { oscurecer, aclarar, puntoEnPoligono } from '../iso/formas.js';
 import { GestorEntrada, ACCIONES } from '../entrada/gestorEntrada.js';
@@ -36,7 +36,7 @@ import { MODO_ANALISIS, modoInicial, otroModo } from '../vista.js';
 import { DESCRIPCION_MAQUINA } from '../textos.js';
 import { etiquetaMaquina } from '../nombres.js';
 import { prepararSprites } from '../arte/sprites.js';
-import { VISTA_INICIAL } from '../disposicion.js';
+import { VISTA_INICIAL, VISTA_CON_PANEL } from '../disposicion.js';
 
 const ALTO_MURO = ALTOS.MURO; // px (docs/arte.md, sección 3)
 const ZOOM_MIN = 0.8;
@@ -671,6 +671,67 @@ export class Planta extends Phaser.Scene {
   _textoEtiqueta(id) {
     const c = this.celda;
     return etiquetaMaquina(id, { estado: c.estado(id), herramienta: id.startsWith('CNC') ? c.herramientas?.estado(id) : undefined });
+  }
+
+  /**
+   * Caja (en el mundo) de lo importante de la fábrica: las máquinas con sus nombres, el recorrido de los carritos y un margen para
+   * las burbujas. Es lo que debe seguir a la vista con el panel de una máquina abierto (sección 19.18).
+   */
+  cajaFabrica() {
+    const xs = [];
+    const ys = [];
+    const sumar = (x, y) => { xs.push(x); ys.push(y); };
+    for (const e of this.entidades) if (!e.id.startsWith('AGV')) for (const p of e.silueta) sumar(p.x, p.y);
+    for (const ruta of Object.values(RUTAS_AGV)) for (const [cx, cy] of ruta) { const p = aPantalla(cx, cy, 0); sumar(p.x - 34, p.y + 18); sumar(p.x + 34, p.y - 44); }
+    for (const id of ['CNC1', 'CNC2', 'BRAZO', 'MESA', 'AGV1', 'AGV2']) {
+      const c = this.rotulos?.caja(id);
+      if (c) { sumar(c.x, c.y); sumar(c.x + c.ancho, c.y + c.alto); }
+    }
+    const m = 18;
+    const x0 = Math.min(...xs) - m;
+    const y0 = Math.min(...ys) - m - 22; // las burbujas salen por arriba
+    return { x: x0, y: y0, ancho: Math.max(...xs) + m - x0, alto: Math.max(...ys) + m - y0 };
+  }
+
+  /**
+   * Panel de una máquina abierto: la cámara se corre (y se aleja si hace falta) para que la fábrica completa quepa en la parte
+   * libre de la pantalla (a la izquierda del panel lateral, o arriba del de abajo). Guarda la vista para devolverla al cerrar.
+   */
+  enfocarPanel(lado) {
+    // Si la cámara todavía vuelve de un panel anterior, lo que se guarda es adonde iba (no un punto a medio camino).
+    if (!this._vistaAntesPanel) this._vistaAntesPanel = { ...(this._volviendo ?? this.vista) };
+    this._volviendo = null;
+    const libre = VISTA_CON_PANEL[lado];
+    const c = this.cajaFabrica();
+    const zoom = Math.min(this._vistaAntesPanel.zoom, libre.ancho / c.ancho, libre.alto / c.alto);
+    // pantalla = (mundo − s − centro)·zoom + centro  →  s = mundo − centro − (pantalla − centro)/zoom
+    const sx = c.x + c.ancho / 2 - ANCHO / 2 - (libre.x + libre.ancho / 2 - ANCHO / 2) / zoom;
+    const sy = c.y + c.alto / 2 - 270 - (libre.y + libre.alto / 2 - 270) / zoom;
+    this._moverVista({ zoom, sx, sy });
+  }
+
+  /** Panel cerrado: la cámara vuelve a donde estaba. */
+  soltarPanel() {
+    if (!this._vistaAntesPanel) return;
+    const v = this._vistaAntesPanel;
+    this._vistaAntesPanel = null;
+    this._volviendo = v;
+    this._moverVista(v, () => { this._volviendo = null; });
+  }
+
+  /** Lleva la vista a otra (zoom y desplazamiento) con un tween corto. */
+  _moverVista(hasta, alTerminar) {
+    this._tweenVista?.remove();
+    const desde = { ...this.vista };
+    this._tweenVista = this.tweens.addCounter({
+      from: 0, to: 1, duration: 260, ease: 'Cubic.easeOut',
+      onUpdate: (tw) => {
+        const k = tw.getValue();
+        for (const q of ['zoom', 'sx', 'sy']) this.vista[q] = desde[q] + (hasta[q] - desde[q]) * k;
+        this._aplicarVista();
+      },
+      onComplete: () => alTerminar?.(),
+    });
   }
 
   /** Pasa la vista lógica (zoom en torno al centro de 960x540) a la cámara de alta resolución (origen arriba a la izquierda). */

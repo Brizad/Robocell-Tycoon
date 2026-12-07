@@ -327,3 +327,48 @@ Notas:
   vacío.
 - Capturas de esta ronda: `docs/capturas/final_*.png`, `vida_*.png` y `fase2_*.png`.
 
+
+## m) Brazo animado y panel lateral del autómata (GDD 19.18)
+
+Las pruebas de navegador se corrieron **una por una** (servidor y Edge sin ventana cerrados entre cada una); el equipo andaba corto
+de memoria y el Edge sin ventana iba a 1–2 cuadros por segundo.
+
+| Prueba | Script | Resultado |
+|---|---|---|
+| Pruebas unitarias | `npm test` | 271 de 271. Nuevas: `test/diagrama.test.js` (capas como el `.jff`; ninguna etiqueta toca a otra ni a un nodo en los 3 autómatas, en el panel lateral y en el de abajo; flechas, etiquetas «código · evento», inicial, marcados y no controlables) y la del panel lateral en `test/disposicion.test.js` |
+| Modelo de la Fase 1 y 2 | `npm run pruebas` | 68 comparaciones sin diferencias; 16 de 16 criterios |
+| Brazo y panel | `scripts/brazo-navegador.mjs` (nuevo) | 39 de 39, 0 errores de página |
+| Textos encimados o fuera de pantalla | `scripts/solapes-navegador.mjs` | 131 de 131 |
+| Juego más claro | `scripts/claro-navegador.mjs` | 44 de 44 |
+| Vida de videojuego | `scripts/vida-navegador.mjs` | 38 de 38 (ver notas) |
+| Modos de vista | `scripts/modos-navegador.mjs` | 38 de 38 |
+| Fase 2 | `scripts/markov-navegador.mjs` | 31 de 32: la misma comparación de fps pendiente de la ronda anterior (1,9 → 1,3 fps con el Edge a 1–2 fps); en ms de CPU el panel suma ~1 ms |
+| Celular | `scripts/movil-navegador.mjs` | 67 bien, 0 errores |
+| Clics y teclas al azar | `scripts/azar-navegador.mjs juego 40 2` y `tutorial 40 2` | 0 errores y 0 atascos en los dos (51 y 33 acciones: el Edge iba a 1,1 fps) |
+| Recorrido de controles | `scripts/juego-navegador.mjs` | **Pendiente:** Claude Code la detuvo por falta de memoria del equipo tras 11 comprobaciones (las 11 bien); no se volvió a lanzar |
+
+Qué comprueba `brazo-navegador`:
+
+- **Brazo:** usa la base del sprite y dibuja el brazo con código; en Modo juego no quedan fichas ni círculos de la red (en Modo
+  análisis vuelven); profundidad fresadoras < base < brazo < mesa; en pausa no se mueve; el viaje dura 2 s del reloj de simulación
+  (también a x4); los dedos se abren; el bloque vuela a la pinza, entra por la puerta y queda dentro; la pinza toma la pieza
+  terminada y la suelta al volver; muestreando cada 0,05 s de un ciclo completo, el brazo **nunca toca ninguna etiqueta** (Modo juego
+  y Modo análisis).
+- **Panel:** a la derecha, 36 % del ancho, entre el HUD de arriba (y 52) y la barra (y 486); entra deslizándose; placa «Brazo robot ·
+  Brazo»; pestañas; estado actual y palabra «m l a»; teclas Meter bloque y Cerrar pinza verdes y Sacar pieza gris con su razón.
+  Para brazo, fresadoras y carritos, con las **medidas reales de los textos**: ninguna etiqueta toca otra ni un nodo, los nombres
+  caben en sus nodos, leyenda, teclas e historial sin encimarse, ningún texto del HUD queda bajo el panel, y la fábrica completa
+  (máquinas, nombres, recorridos de los carritos) queda a la izquierda del panel. Esc, la X y un clic en el piso lo cierran y la
+  cámara vuelve exacta. Con el panel abierto las alertas se esconden; abrir la lista del log lo cierra. En el celular (844 × 390) el
+  panel va abajo a todo el ancho y la fábrica arriba.
+
+Notas:
+- **Arreglos encontrados al probar:** el medidor de textos del panel no contaba el relleno del fondito (`setStyle` no aplica
+  `padding`) y las etiquetas del brazo se tocaban en el navegador; la cámara guardaba un punto a medio camino si se reabría el panel
+  mientras volvía; la placa y la X subían 7 px sobre el HUD de arriba y tapaban «quedan 146 s».
+- `vida`: en la primera corrida falló «a los 3 s Rocío se va» con el Edge a ~1 fps (el código de Rocío no cambió); la segunda
+  corrida pasó 38 de 38.
+- `solapes` y `brazo-navegador` esperan a que el panel y la cámara se queden quietos antes de medir (con pocos cuadros por segundo
+  el deslizamiento de 260 ms tarda más).
+- Capturas: `docs/capturas/brazo_*.png` (ciclo del brazo, `brazo_panel_brazo`, `brazo_panel_fresadora`, `brazo_panel_carrito` y
+  `brazo_panel_celular`).

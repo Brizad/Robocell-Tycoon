@@ -102,7 +102,7 @@ test('«Cómo jugar» (19.16): pestañas, tarjetas, teclado, Rocío y botones de
 
 test('botón del modo de vista (19.13 y 19.17): arriba a la derecha junto al radar, que el panel de una máquina (y ≥ 56) nunca tapa', () => {
   const b = BOTONES.modo;
-  assert.ok(b.y + b.alto <= PANEL_MAQUINA.y, 'el panel de la máquina no tapa el botón');
+  assert.ok(b.y + b.alto <= PANEL_MAQUINA.y - 8, 'el panel de la máquina (con su placa y su X, que suben 8 px) no tapa el botón');
   assert.ok(b.x >= ZONAS.radar.x + ZONAS.radar.ancho && b.x + b.ancho <= ANCHO_LOGICO, 'va a la derecha del radar');
   assert.ok(RADAR_JUEGO.x >= ZONAS.radar.x && RADAR_JUEGO.x + RADAR_JUEGO.ancho <= ZONAS.radar.x + ZONAS.radar.ancho && RADAR_JUEGO.y + RADAR_JUEGO.alto <= 52, 'la luz del radar cabe en su panel');
 });
@@ -124,4 +124,12 @@ test('vista inicial de la planta (19.17): un poco más cerca y la fábrica entre
   assert.ok(aPantalla(0, 100).y >= 86, 'la Fresadora 1 queda bajo las tarjetas de entregas');
   assert.ok(aPantalla(0, 420).y <= BOTONES.ir2.y, 'el Carrito 2 queda sobre la barra de teclas');
   assert.ok(aPantalla(128, 0).x >= 0 && aPantalla(832, 0).x <= ANCHO_LOGICO, 'el piso cabe a lo ancho');
+});
+
+test('panel lateral de la máquina (19.18): a la derecha, 36 % del ancho, bajo el HUD de arriba y sobre la barra de teclas', () => {
+  const p = PANEL_MAQUINA;
+  assert.ok(Math.abs(p.ancho / ANCHO_LOGICO - 0.36) < 0.005 && p.x + p.ancho === ANCHO_LOGICO - 8);
+  const arriba = Object.entries(BOTONES).filter(([, b]) => b.y < 100).map(([, b]) => b.y + b.alto);
+  for (const z of [ZONAS.radar, ...arriba.map((y) => ({ y, alto: 0 }))]) assert.ok((z.y + z.alto) <= p.y - 8, 'el HUD de arriba queda a la vista');
+  assert.ok(p.y + p.alto <= barraTeclas(() => true).controlador.y, 'la barra de teclas queda a la vista');
 });

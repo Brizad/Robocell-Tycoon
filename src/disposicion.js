@@ -96,14 +96,46 @@ export const BOTON_DE_VERBO = {
   fresar1: 'fresar1', fresar2: 'fresar2', agv1: 'despachoAGV1', agv2: 'despachoAGV2', herr1: 'herr1', herr2: 'herr2',
 };
 
-// Panel de la máquina seleccionada (HUDMaquina): a la izquierda o a la derecha, de y = 56 a y = 396. No tapa la barra de control.
+// Panel de la máquina seleccionada (HUDMaquina).
 // Lista de los últimos 10 eventos del log (tecla L, decisión F2-6), a la derecha, bajo el aviso de logro.
 export const LISTA_LOG = { x: 560, y: 112, ancho: 392, alto: 196 }; // bajo el aviso de logro (y 50–107)
 // Menú «Exportar Event Log» (tecla E, guía 5.7.6): encima del botón Log, sin tapar la barra de control (y 400). La fila de abajo
 // abre la lista de los últimos eventos, que en un celular no tiene tecla L (guía 5.10 d; decisión F2-A28).
 export const MENU_EXPORTAR = { x: 8, y: 230, ancho: 236, alto: 160 };
 
-export const PANEL_MAQUINA = { y: 56, alto: 340, ancho: 460, xIzquierda: 8, xDerecha: 492 };
+// Sección 19.18: PANEL LATERAL a la derecha, el 36 % del ancho (346 px), de bajo el HUD de arriba (y 60) hasta sobre la barra de
+// teclas (y 486): la barra queda a la vista. La placa del título y la X sobresalen 8 px por arriba (y 52, justo bajo el HUD,
+// que llega a y 50).
+// En el celular el panel va ABAJO, a todo el ancho (tapa la barra de teclas mientras está abierto: lleva sus propias teclas).
+export const PANEL_MAQUINA = { x: 606, y: 60, ancho: 346, alto: 426 };
+export const PANEL_MAQUINA_ABAJO = { x: 8, y: 300, ancho: 944, alto: 236 };
+// Área del diagrama del autómata dentro de cada panel (coordenadas del panel).
+export const AREAS_DIAGRAMA = {
+  lado: { x: 12, y: 58, ancho: 322, alto: 228 },
+  abajo: { x: 12, y: 58, ancho: 560, alto: 172 },
+};
+// Interior de cada panel: pestañas, cuerpo (Acciones, Composición y la consola usan todo), leyenda, teclas de eventos e historial.
+export const INTERIOR_PANEL = {
+  lado: {
+    cuerpo: { x: 12, y: 58, ancho: 322, alto: 360 },
+    grafo: AREAS_DIAGRAMA.lado,
+    leyenda: { x: 12, y: 289 },
+    teclas: { x: 12, y: 304, ancho: 322 },
+    historial: { x: 12, y: 356, ancho: 322, alto: 62 },
+  },
+  abajo: {
+    cuerpo: { x: 12, y: 58, ancho: 920, alto: 172 },
+    grafo: AREAS_DIAGRAMA.abajo,
+    leyenda: { x: 584, y: 106 },
+    teclas: { x: 584, y: 58, ancho: 348 },
+    historial: { x: 584, y: 122, ancho: 348, alto: 108 },
+  },
+};
+/** Zona que la cámara deja libre para la fábrica mientras el panel está abierto (para correrla a la izquierda o hacia arriba). */
+export const VISTA_CON_PANEL = {
+  lado: { x: 8, y: 58, ancho: PANEL_MAQUINA.x - 16, alto: 486 - 58 },
+  abajo: { x: 8, y: 56, ancho: 944, alto: PANEL_MAQUINA_ABAJO.y - 10 - 56 },
+};
 
 // Inspector a pantalla completa (docs/GDD.md, sección 18.21): pestaña «Matrices» en 2 zonas sin solapes.
 // Arriba las tablas Pre, Post y A; abajo a la izquierda la ecuación de estado y abajo a la derecha «Probar disparo».

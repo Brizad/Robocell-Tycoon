@@ -24,7 +24,7 @@
   "ok    Modo análisis: el tooltip tiene la frase simple y la razón formal ",
   "ok    el botón «Modo juego (O)» vuelve a Modo juego ",
   "ok    y el botón «Modo análisis (O)» otra vez a Modo análisis ",
-  "ok    el botón del modo queda arriba a la derecha (sección 19.17: el panel de la máquina empieza en y 56 y no lo tapa) {\"x\":862,\"panel\":492}",
+  "ok    el botón del modo queda arriba a la derecha y el panel (con su placa y su X) empieza debajo {\"x\":862,\"abajo\":50,\"panel\":{\"x\":606,\"y\":52,\"ancho\":346,\"alto\":434}}",
   "ok    al volver a jugar, el jugador sigue en su último modo (Modo análisis) ",
   "ok    el modo queda guardado en localStorage por jugador ",
   "ok    (control) esta vez la partida está en Modo juego ",

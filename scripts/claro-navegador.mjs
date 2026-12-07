@@ -121,9 +121,9 @@ ok('al salir de la máquina la etiqueta se va', !(await ev(`${J}('Planta').txtEt
 await tecla('z'); await sl(300);
 ok('con teclas no sale ninguna etiqueta', !(await ev(`${J}('Planta').txtEtiqueta?.visible`)));
 await ev(`${J}('HUDMaquina').abrir('CNC1','CNC 1')`); await cuadros(3);
-ok('panel en Modo juego: «Fresadora 1» con la sigla en pequeño', (await ev(`${J}('HUDMaquina').titulo.text`)) === 'Fresadora 1' && (await ev(`${J}('HUDMaquina').tituloSigla.text`)) === '(CNC)');
+ok('panel en Modo juego: «Fresadora 1» con el nombre técnico en pequeño (sección 19.18: «Fresadora 1 · CNC 1»)', (await ev(`${J}('HUDMaquina').titulo.text`)) === 'Fresadora 1' && (await ev(`${J}('HUDMaquina').tituloSigla.text`)) === '· CNC 1');
 await tecla('o'); await esperar(`${J}('Planta').enAnalisis`, 10000); await cuadros(4);
-ok('Modo análisis (O): barra, panel y mapa con los nombres técnicos', (await barra()) === 'Ir a CNC 2|Ir a CNC 1|Atender AGV 2|Atender AGV 1|CNC 2 · Fresar|CNC 1 · Fresar' && (await ev(`${J}('HUDMaquina').titulo.text`)) === 'CNC 1' && (await ev(`${J}('HUDMaquina').tituloSigla.text`)) === '', await barra());
+ok('Modo análisis (O): barra, panel y mapa con los nombres técnicos', (await barra()) === 'Ir a CNC 2|Ir a CNC 1|Atender AGV 2|Atender AGV 1|CNC 2 · Fresar|CNC 1 · Fresar' && (await ev(`${J}('HUDMaquina').titulo.text`)) === 'CNC 1' && (await ev(`${J}('HUDMaquina').tituloSigla.text`)) === '· Fresadora 1', await barra());
 await raton(Math.round(pos.x), Math.round(pos.y)); await sl(400);
 ok('Modo análisis: sin etiqueta amarilla (queda la frase de siempre)', !(await ev(`${J}('Planta').txtEtiqueta?.visible`)));
 ok('el log no cambia: sus eventos siguen con CNC2, Brazo y AGV', await ev(`(()=>{const f=${J}('Planta').registrador.filas();return Array.isArray(f)&&!/Fresadora|Carrito|Gastada|Vibra/.test(JSON.stringify(f))})()`));

@@ -52,10 +52,24 @@ export class Alertas {
     if (a) this.avisar(a, a.color);
   }
 
+  /**
+   * Sección 19.18: mientras el panel de una máquina está abierto, las alertas quedarían debajo de él (misma esquina). Se esconden
+   * y vuelven al cerrarlo; los avisos siguen corriendo su tiempo.
+   */
+  setOculta(v) {
+    if (v === !!this.oculta) return;
+    this.oculta = v;
+    this._lineas = -1;
+    this.fondo.setVisible(!v);
+    this.textos.forEach((t) => t.setVisible(!v));
+    if (v) this.vacio.setVisible(false);
+  }
+
   /** Por cuadro: quita los avisos vencidos y dibuja el resto. */
   actualizar() {
     const ahora = this.escena.time.now;
     this.avisos = this.avisos.filter((a) => a.hasta > ahora);
+    if (this.oculta) return;
     const clave = this.modo() === MODO_ANALISIS ? 'analisis' : 'juego';
     this._ajustarFondo(this.avisos.length, clave);
     this.textos.forEach((t, i) => {

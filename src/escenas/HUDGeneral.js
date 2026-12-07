@@ -249,6 +249,7 @@ export class HUDGeneral extends Phaser.Scene {
   /** Tecla L, clic en el contador o Esc: abre o cierra la lista de los últimos eventos. */
   alternarListaLog() {
     const ver = !this.listaLog.visible;
+    if (ver) this.scene.get('HUDMaquina')?.cerrar?.(); // el panel lateral ocupa el mismo sitio (sección 19.18)
     this.listaLog.setVisible(ver);
     if (ver) {
       this._zonaLista = { ...LISTA_LOG };
@@ -1038,14 +1039,21 @@ export class HUDGeneral extends Phaser.Scene {
     this.txtPiezas.setText(tutorial ? `Piezas ${c.estadisticas.piezas}` : `Piezas ${c.estadisticas.piezas}/${c.turno.meta}`);
     this._dibujarObjetivo();
 
+    // Sección 19.18: con el panel de una máquina abierto, las alertas (en su misma esquina) se esconden hasta cerrarlo.
+    const hud = this.scene.get('HUDMaquina');
+    this.alertas.setOculta(!!hud?.abierto);
+    // En el celular el panel va abajo y tapa la barra de teclas (trae sus propias teclas): la barra se esconde mientras tanto.
+    const tapada = !!hud?.abierto && hud.lado === 'abajo';
+    if (tapada !== !!this._barraTapada) {
+      this._barraTapada = tapada;
+      for (const b of [...Object.values(this.controles), this.controlador]) this._verBoton(b, !tapada);
+    }
     this.alertas.actualizar();
     this._dibujarTarjetas();
-    // Con el HUD de máquina abierto a la derecha (x 492..952) las tarjetas van a la izquierda; si está a la izquierda, a la derecha.
+    // Con el panel lateral abierto (x 606..952) las tarjetas van a la izquierda; con el de abajo (celular) se quedan donde están.
     // En el tutorial el cuadro de la guía ocupa arriba a la izquierda (x 8..418, y 56..126): las tarjetas lo esquivan.
-    const hud = this.scene.get('HUDMaquina');
-    const derecha = hud?.abierto && hud.panelX > 480;
-    const izquierda = hud?.abierto && !derecha;
-    this.contTarjetas.x = derecha ? -270 : izquierda ? 170 : tutorial ? 130 : 0;
+    const derecha = hud?.abierto && hud.lado === 'lado';
+    this.contTarjetas.x = derecha ? -270 : tutorial ? 130 : 0;
     this._aplicarVista();
     this.contTarjetas.y = tutorial && derecha ? 82 : 0;
     if (this.enAnalisis) this._dibujarFichas();

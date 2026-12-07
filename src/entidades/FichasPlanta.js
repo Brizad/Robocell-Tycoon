@@ -3,6 +3,8 @@
 // estación de la transición, en el orden de Pre, y desde la estación salen hacia los lugares de salida, en el orden de Post.
 // Los lugares en conflicto (dos transiciones habilitadas que compiten por la misma ficha) se resaltan en naranja.
 // La planta solo muestra: el marcado real vive en la RedPetri de la Celda.
+// Modo juego (sección 19.18): sobre la planta no se dibuja nada de la red (ni fichas ni círculos punteados de lugares vacíos);
+// vuelven en Modo análisis o con la vista de la red (B).
 
 import { TEXTO_HEX, COLORES, POSICIONES } from '../config.js';
 import { aPantalla } from '../iso/proyeccion.js';
@@ -196,6 +198,7 @@ export class FichasPlanta {
         const b = hasta();
         g.clear();
         dibujarFicha(g, nombreLugar, a.x + (b.x - a.x) * avance.k, a.y + (b.y - a.y) * avance.k - 6 * Math.sin(Math.PI * avance.k));
+        g.setVisible(!this.oculta);
       },
       onComplete: () => {
         this.tweensActivos.delete(tween);
@@ -208,7 +211,24 @@ export class FichasPlanta {
   }
 
   /** Por cuadro: dibuja cada lugar con su ficha (o un contorno tenue si está vacío), su contador m/k y los conflictos. */
+  /** Modo juego sin la vista de la red: las fichas no se ven sobre la planta. */
+  get oculta() {
+    return this.escena.enAnalisis === false && !this.escena.vistaRed?.activa;
+  }
+
   actualizar() {
+    const oculta = this.oculta;
+    if (oculta !== this._oculta) {
+      this._oculta = oculta;
+      for (const l of this.lugares) {
+        l.g.setVisible(!oculta);
+        l.contador.setVisible(!oculta);
+        l.rotulo?.setVisible(!oculta);
+        l.sucio = true;
+      }
+      this.gConflicto.setVisible(!oculta);
+      for (const g of this.volando) g.setVisible(!oculta);
+    }
     // Si no hay fichas en el aire, lo mostrado debe coincidir con el marcado real.
     if (this.transitosActivos === 0 && this.volando.size === 0) {
       for (const l of this.lugares) {
@@ -232,8 +252,8 @@ export class FichasPlanta {
       l.contador.setPosition(p.x, p.y + (vacio ? 12 : 12)).setText(`${l.mostrado}/${l.k}`);
       l.contador.setFontSize(vacio ? '8px' : '10px').setColor(vacio ? '#566170' : TEXTO_HEX.texto).setAlpha(vacio ? 0.8 : 1);
       // Modo juego (GDD 19.13): las fichas se siguen moviendo, pero sin el contador m/k (vuelve con la vista de la red, R).
-      l.contador.setVisible(this.escena.enAnalisis !== false || !!this.escena.vistaRed?.activa);
-      l.rotulo?.setPosition(p.x, p.y).setVisible(!vacio);
+      l.contador.setVisible(!oculta);
+      l.rotulo?.setPosition(p.x, p.y).setVisible(!vacio && !oculta);
       l.sucio = false;
     }
     this._dibujarConflictos();

@@ -13,3 +13,20 @@ export function alternarPantallaCompleta() {
     /* sin pantalla completa */
   }
 }
+
+/**
+ * ¿Celular? (sección 19.18: el panel de la máquina va abajo en vez del lado). Pantalla táctil de dedo (pointer: coarse) y el lado
+ * corto de la pantalla de 600 px o menos. Con ?panel=abajo o ?panel=lado en la dirección se fuerza (pruebas).
+ */
+export function esCelular() {
+  try {
+    const forzado = new URLSearchParams(globalThis.location?.search ?? '').get('panel');
+    if (forzado === 'abajo') return true;
+    if (forzado === 'lado') return false;
+    const dedo = !!globalThis.matchMedia?.('(pointer: coarse)').matches;
+    const s = globalThis.screen;
+    return dedo && !!s && Math.min(s.width, s.height) <= 600;
+  } catch {
+    return false;
+  }
+}

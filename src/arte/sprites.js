@@ -30,12 +30,7 @@ export const MEDIDAS = {
   brazo: {
     apoyo: { x: 215, y: 392 },
     escala: 0.23,
-    pivote: { x: 215, y: 328 }, // el brazo gira y se voltea alrededor de este punto (sobre la base)
-    corteBase: 318, // la base es la parte de abajo de esta fila
-    corteBrazo: 336, // el brazo es la parte de arriba de esta fila (el traslape tapa la costura)
-    torreta: [165, 265], // en el traslape solo queda la torreta del brazo
-    pinza: [[364, 100], [470, 100], [470, 270], [336, 270], [336, 222], [364, 204]], // se borra: la pinza se dibuja en código
-    muneca: { x: 352, y: 168 }, // de aquí sale la pinza
+    corteBase: 318, // la base (franjas negras y amarillas) es la parte de abajo de esta fila; el resto se dibuja con código
     silueta: [[175, 40], [365, 110], [365, 230], [300, 330], [300, 425], [130, 425], [110, 110]],
   },
   carrito: {
@@ -119,7 +114,7 @@ function anillo(escena, clave, fuente, grosor, suave = false) {
 }
 
 /**
- * Crea una sola vez las texturas derivadas: el brazo sin la pinza y su base por separado, el carrito vacío y su caja, y los
+ * Crea una sola vez las texturas derivadas: la base del brazo (sin el brazo), el carrito vacío y su caja, y los
  * contornos. Devuelve qué sprites se pueden usar.
  */
 export function prepararSprites(escena) {
@@ -127,15 +122,8 @@ export function prepararSprites(escena) {
   const b = MEDIDAS.brazo;
   listo.brazo =
     haySprite(escena, 'brazo') &&
-    lienzo(escena, 'sprite_brazo_base', 'sprite_brazo', (ctx, img) => ctx.clearRect(0, 0, img.width, b.corteBase)) &&
-    lienzo(escena, 'sprite_brazo_brazo', 'sprite_brazo', (ctx, img) => {
-      ctx.clearRect(0, b.corteBrazo, img.width, img.height);
-      ctx.clearRect(0, b.corteBase, b.torreta[0], b.corteBrazo - b.corteBase);
-      ctx.clearRect(b.torreta[1], b.corteBase, img.width, b.corteBrazo - b.corteBase);
-      ctx.globalCompositeOperation = 'destination-out';
-      poligono(ctx, b.pinza);
-      ctx.fill();
-    });
+    // Sección 19.18: del brazo solo se usa la base (las franjas); el brazo articulado se dibuja con código (EntidadBrazo).
+    lienzo(escena, 'sprite_brazo_base', 'sprite_brazo', (ctx, img) => ctx.clearRect(0, 0, img.width, b.corteBase));
   const c = MEDIDAS.carrito;
   listo.carrito =
     haySprite(escena, 'carrito') &&
@@ -174,7 +162,6 @@ export function prepararSprites(escena) {
   }
   if (listo.brazo) {
     anillo(escena, 'contorno_brazo_base', 'sprite_brazo_base', grosor('brazo'));
-    anillo(escena, 'contorno_brazo_brazo', 'sprite_brazo_brazo', grosor('brazo'));
   }
   if (listo.carrito) {
     anillo(escena, 'contorno_carrito', 'sprite_carrito', grosor('carrito'));

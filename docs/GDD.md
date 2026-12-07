@@ -1281,3 +1281,28 @@ visual en `docs/arte.md`, sección 16; decisiones PJ-1 a PJ-9 en `docs/decisione
 reloj), `test/disposicion.test.js` y `test/controles.test.js` (barra centrada sin encimarse, botón del modo arriba, vista inicial) y
 los scripts de navegador de siempre, actualizados (colores por grupo en `tipo` y `tono`, zoom 1,1).
 
+### 19.18 Brazo animado y panel lateral del autómata
+
+Dos mejoras visuales. **No cambian reglas, modelos (autómatas, red de Petri, Markov), puntaje, teclas ni el log**: todo lo nuevo
+solo lee la Celda y sus eventos. Detalle visual en `docs/arte.md`, sección 17; decisiones BP-1 a BP-9 en
+`docs/decisiones_por_confirmar.md`.
+
+1. **Brazo animado de verdad.** De `brazo.webp` queda solo la base; el brazo (hombro, codo, antebrazo telescópico y pinza de 2 dedos)
+   se dibuja con código en el mismo estilo caricatura. Las animaciones se disparan con los **eventos reales del autómata**: `mover`
+   gira y estira el brazo hasta la puerta de la fresadora destino en lo que dura Moviendo en el **reloj de simulación** (respeta la
+   pausa y x1–x8), `abrir_mandril` / `cerrar_mandril` abren o cierran los dedos, `cargar` lleva un bloque gris en la pinza hasta
+   dentro de la fresadora, `descargar` saca la pieza terminada en la pinza y la vuelta a Reposo lo recoge y suelta la pieza hacia
+   «Piezas terminadas». Nunca toca ni tapa la etiqueta de una máquina (la de la Fresadora 1 pasó a su derecha) y el orden de
+   profundidad es fresadoras, brazo, mesa. En Modo juego ya no quedan los círculos ◎ ni el ícono amarillo de la red junto al brazo.
+2. **Panel lateral del autómata** (clic en una máquina): a la derecha, 36 % del ancho, de bajo el HUD a sobre la barra; entra
+   deslizándose y la cámara se corre a la izquierda para que la fábrica se siga viendo completa; Esc, la X o un clic fuera lo cierran
+   y la cámara vuelve. Placa amarilla «Brazo robot · Brazo», pestañas Autómata / Acciones / Composición. **Diagrama ordenado**
+   (`src/diagrama.js`): capas de izquierda a derecha como en el `.jff`, nodos redondeados con el nombre dentro, flechas curvas,
+   etiquetas sobre fondo oscuro que no tocan otra etiqueta ni un nodo, inicial con flecha de entrada, marcados con doble borde,
+   actual con glow verde, no controlables punteadas. Debajo, las teclas de eventos (verde, gris o rojo con la razón al pasar el mouse)
+   y el historial compacto con la palabra observada. Igual para fresadoras y carritos. **En el celular** el panel va abajo.
+
+**Pruebas:** `test/diagrama.test.js` (capas como el `.jff`, ninguna etiqueta toca a otra ni a un nodo en los 3 autómatas y las 2
+áreas, cada transición con su flecha y su etiqueta, inicial, marcados y no controlables), `test/disposicion.test.js` (panel de 36 %
+bajo el HUD y sobre la barra) y `scripts/brazo-navegador.mjs` (brazo: pausa, x4, eventos, profundidad, etiquetas; panel: posición,
+deslizamiento, cámara, textos reales sin encimarse, HUD sin texto debajo, Esc, X, clic fuera y celular).

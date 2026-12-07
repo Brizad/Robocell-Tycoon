@@ -210,6 +210,6 @@ test('Rocío en la partida y la tarjeta de misión no tapan el HUD, los botones 
     assert.ok(!choca(rocio, z), `Rocío tapa ${nombre}`);
     assert.ok(!choca(mision, z), `la misión tapa ${nombre}`);
   }
-  const panel = { x: PANEL_MAQUINA.xIzquierda, y: PANEL_MAQUINA.y, ancho: PANEL_MAQUINA.ancho, alto: PANEL_MAQUINA.alto };
+  const panel = { x: PANEL_MAQUINA.x, y: PANEL_MAQUINA.y - 8, ancho: PANEL_MAQUINA.ancho, alto: PANEL_MAQUINA.alto + 8 };
   assert.ok(!choca(rocio, panel), 'Rocío tapa el panel de la máquina');
 });

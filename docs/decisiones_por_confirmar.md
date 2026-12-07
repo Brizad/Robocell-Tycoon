@@ -197,3 +197,17 @@ indicado.
 | PJ-7 | «Turno con la hora del día» | Cada turno es una jornada de 8 h desde las 06:00 (14:00 y 22:00), escalada a la duración del turno, en pasos de 10 min | El pedido no da horas; el tiempo real del turno sigue en «⏱ m:ss» |
 | PJ-8 | Sprites y mockup en el repositorio | Se versionan `public/img/*.webp` (los usa el juego) y los 4 mockups de `docs/mockups/` | Revierte CJ-11: se versionan los sprites y todo `docs/mockups/`; los mockups siguen fuera del ZIP para que quede liviano |
 | PJ-9 | Teclas de Modo análisis (Markov, Log, Insp., Red) | En el borde izquierdo (x 8–120, y 396–486) y las fichas a su derecha (x 124–476) | El panel de Markov (x 160–800, y 70–470) tapaba «Markov» y «Log» y en el celular no se podía cerrar con otro toque |
+
+## Brazo animado y panel lateral (GDD, sección 19.18)
+
+| N.º | Duda | Decisión | Motivo |
+|---|---|---|---|
+| BP-1 | ¿Qué queda del sprite del brazo? | Solo la base con franjas; torreta, segmentos, articulaciones y pinza se dibujan con código | Revierte PJ-2: con el brazo del sprite no se podía estirar ni abrir la pinza |
+| BP-2 | La etiqueta «Fresadora 1» quedaba en el camino del brazo hacia la Fresadora 2 | Pasa a la derecha de la Fresadora 1, a media altura | El brazo nunca llega ahí; lo comprueba `brazo-navegador` en todo un ciclo |
+| BP-3 | La muñeca rozaba la etiqueta «Brazo» al girar por el frente | Se levanta un poco a mitad del giro, solo cuando mira al jugador | De espaldas el mismo levante tocaba la etiqueta de la Fresadora 1 |
+| BP-4 | Duración de los movimientos que no son Moviendo (volver, abrir, cerrar, meter, sacar) | 0,6 s volver, 0,3 s la pinza, 1 s meter y 0,85 s sacar, en el reloj de simulación | El modelo no les da duración (pasan al instante); son solo animación y no frenan los eventos |
+| BP-5 | Alertas con el panel abierto | Se esconden mientras el panel está abierto y vuelven al cerrarlo | Ocupan la misma esquina; siguen corriendo su tiempo |
+| BP-6 | Zoom de la cámara con el panel abierto | Se aleja solo si la fábrica no cabe a la izquierda del panel (a 960 × 540 cabe con el zoom 1,1); en el celular baja a ~0,6 | «Que la fábrica se siga viendo completa» |
+| BP-7 | En el celular el panel de abajo tapa la barra de teclas | La barra se esconde mientras el panel está abierto; el panel trae las teclas de esa máquina | No hay sitio para los dos en 390 px de alto |
+| BP-8 | Título de la placa | Modo juego: «Fresadora 1 · CNC 1»; Modo análisis al revés, «CNC 1 · Fresadora 1» | El pedido da «Brazo robot · Brazo»; en análisis manda el nombre técnico (sección 19.16) |
+| BP-9 | Texto de las teclas del panel | Modo juego: el verbo («Meter bloque»), como en el mockup; Modo análisis: «c · cargar» | La etiqueta técnica ya está en la flecha del diagrama |

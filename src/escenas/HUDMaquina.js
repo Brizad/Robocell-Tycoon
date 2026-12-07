@@ -1,8 +1,16 @@
-// HUD de máquina (guía, p. 20): escena superpuesta que se lanza en paralelo a Planta (no pausa la simulación).
-//  - Pestaña «Autómata» (la que abre): el grafo del autómata con las coordenadas del .jff, el estado actual iluminado, un botón
-//    por cada evento de Γ(q) (verde, gris o rojo, con la razón formal) y los últimos 10 eventos.
-//  - Pestaña «Acciones»: los mismos eventos de ESA máquina como botones grandes con ícono y verbo de juego. Con la CNC en
-//    Falla, aquí va la consola de reparación. Las CNC tienen además la pestaña «Composición».
+// HUD de máquina (guía, p. 20; docs/GDD.md, sección 19.18): escena superpuesta que se lanza en paralelo a Planta (no pausa la
+// simulación). Es un PANEL LATERAL a la derecha (36 % del ancho, de bajo el HUD a sobre la barra de teclas) que entra deslizándose;
+// mientras está abierto la cámara de la planta se corre a la izquierda. En el celular va abajo, a todo el ancho. Esc, la X o un clic
+// fuera (en el piso de la planta) lo cierran y la cámara vuelve.
+// Estilo caricatura del menú: borde dorado grueso, placa amarilla con el nombre sencillo y el técnico («Brazo robot · Brazo») y
+// las pestañas:
+//  - «Autómata» (la que abre): el diagrama ORDENADO del autómata (src/diagrama.js: capas como en el .jff, nodos redondeados con el
+//    nombre dentro, flechas curvas, etiquetas sobre un fondito oscuro, inicial con flecha de entrada, marcados con doble borde,
+//    estado actual con glow verde, no controlables punteadas), debajo un botón-tecla por cada evento de Γ(q) (verde se puede, gris
+//    no, rojo bloqueado con la razón al pasar el mouse) y el historial compacto de los últimos eventos.
+//  - «Acciones»: los mismos eventos de ESA máquina como botones grandes con ícono y verbo de juego. Con la CNC en Falla, aquí va la
+//    consola de reparación.
+//  - «Composición» (fresadoras y brazo): CNC ‖ Brazo, el sistema supervisado y el estado compuesto actual.
 // En el panel de una CNC no hay botones del brazo, y en el del brazo no hay botones de las CNC (salvo los eventos compartidos c y d).
 // Cada botón dispara UN solo evento: se lo pide a la Celda (δ, supervisor y red de Petri). Nada cambia de estado aquí.
 
@@ -13,28 +21,31 @@ import { ConsolaReparacion, COMANDOS } from '../sed/consola.js';
 import { EXPRESION_TEXTO } from '../sed/lenguaje.js';
 import { claveDe } from '../sed/composicion.js';
 import { camaraLogica } from './camara.js';
-import { PANEL_MAQUINA } from '../disposicion.js';
-import { resaltable, fijarBorde } from './resaltar.js';
+import { PANEL_MAQUINA, PANEL_MAQUINA_ABAJO, INTERIOR_PANEL } from '../disposicion.js';
+import { resaltable } from './resaltar.js';
 import { alMantener } from './mantener.js';
+import { crearTecla } from './teclaJuego.js';
 import { verbosDe, verbosFase2De, describir, progresoFresado, razones, textoTooltip, textoTooltipJuego } from '../sed/controles.js';
-import { NOMBRE_JUEGO, SIGLA, Siglas } from '../nombres.js';
+import { NOMBRE_JUEGO, Siglas } from '../nombres.js';
 import { dibujarHerramienta, colorHerramienta } from '../arte/herramienta.js';
+import { disponerDiagrama, puntaFlecha } from '../diagrama.js';
+import { esCelular } from '../pantalla.js';
 
-const PANEL = PANEL_MAQUINA; // termina en y = 396: no tapa la barra de control (y 400) // docs/arte.md, sección 7 y docs/GDD.md, sección 18.2
-const ANCHO_UTIL = PANEL.ancho - 24; // ancho del contenido del panel
-const GRAFO = { x: 12, y: 26, ancho: ANCHO_UTIL };
-// Márgenes del grafo: sitio para la flecha de entrada, las etiquetas "código · nombre" y los nombres de los estados.
-const MARGEN_IZQ = 56;
-const MARGEN_DER = 120;
-const MARGEN_SUP = 32;
-const MARGEN_INF = 40;
-const RADIO = 22; // nodos de 44 px
-const BOTON = { ancho: 100, alto: 44, hueco: 8, y: 228 }; // táctil: 44 px como mínimo
+const CONTORNO = 0x1a1206;
+const DORADO = 0xffc12e;
+const FONDO = 0x1d2430;
+const VERDE = 0x2e9e5b;
+const VERDE_CLARO = 0x7ee2a0;
+const LINEA = 0xc9d1d9;
+const NODO = 0x2a3442;
+const RADIO_NODO = 12;
+const BOTON = { alto: 44, hueco: 6 }; // táctil: 44 px como mínimo
 const PARPADEO = 3; // s (reloj real) que parpadea la última transición: decisión del equipo (la guía dice 0,5 s), docs/GDD.md 18.18
 const PERIODO_PARPADEO = 0.5; // 3 s / 0,5 s = 6 parpadeos
 const DESTELLO_BOTON = 0.45; // s que destella en amarillo el botón pulsado
+const ENTRADA_MS = 260; // ms que tarda el panel en entrar deslizándose
 const HEX = (c) => `#${c.toString(16).padStart(6, '0')}`;
-const ACC = { x: 12, y: 66, alto: 40, hueco: 6 }; // botones grandes de la pestaña «Acciones»
+const ACC = { alto: 40, hueco: 6 }; // botones grandes de la pestaña «Acciones»
 const NOMBRE_MAQUINA = { CNC1: 'CNC 1', CNC2: 'CNC 2', BRAZO: 'Brazo', AGV1: 'AGV 1', AGV2: 'AGV 2' };
 const QUE_HACE = {
   CNC: 'Fresa los bloques (10 s). El brazo mete el bloque y saca la pieza.',
@@ -42,11 +53,36 @@ const QUE_HACE = {
   AGV: 'Trae metal. Para descargarlo necesita la MESA y el ROBOT al mismo tiempo.',
 };
 const COLOR_VERBO = { verde: COLORES.operacion, gris: COLORES.banda, rojo: COLORES.fallo, reparar: COLORES.mantenimiento };
+const TONO_BOTON = { verde: 'verde', gris: 'gris', rojo: 'rojo' };
+const PESTANAS = [['automata', 'Autómata', 74], ['acciones', 'Acciones', 68], ['composicion', 'Composición', 92]];
+const LEYENDA = '— controlable   - - - pasa solo   ➜ inicial   ◎ marcado   ● actual';
 
 const MODELO_DE = { CNC: MODELOS.cnc, BRAZO: MODELOS.brazo, AGV: MODELOS.agv };
-// Rectángulo de un texto en las coordenadas del panel (para la revisión de solapes del grafo).
-const cajaLocal = (t) => ({ x: t.x - t.displayWidth * t.originX, y: t.y - t.displayHeight * t.originY, w: t.displayWidth, h: t.displayHeight });
 const tipoDe = (id) => id.replace(/\d$/, '');
+
+/** Verbo de juego de cada evento (lo que dice la tecla en Modo juego, como en el mockup; en Modo análisis, «código · evento»). */
+function verboDe(d) {
+  const ev = d.evento ?? d.etiqueta.split(' · ')[1];
+  if (ev === 'mover') return d.opciones?.objetivo === 'CNC2' ? 'Ir a CNC 2' : 'Ir a CNC 1';
+  return {
+    volver: 'Volver', abrir_mandril: 'Abrir pinza', cerrar_mandril: 'Cerrar pinza', cargar: 'Meter bloque', descargar: 'Sacar pieza',
+    iniciar_fresado: 'Fresar', reset: 'Reparar', reservar: 'Atender', llegar: 'Llega (solo)', fin_fresado: 'Termina (solo)',
+    falla_husillo: 'Se daña (solo)', llegar_estacion: 'Llega (solo)', iniciar_descarga: 'Descarga (solo)', fin_descarga: 'Vacío (solo)',
+  }[ev] ?? d.etiqueta;
+}
+
+/** Tecla de la barra que dispara cada evento (la letra va en la esquinita del botón). */
+function teclaDe(id, d) {
+  if (d.evento === 'mover') return d.opciones?.objetivo === 'CNC2' ? 'Z' : 'X';
+  if (d.evento === 'volver') return 'C';
+  if (d.evento === 'abrir_mandril') return 'A';
+  if (d.evento === 'cerrar_mandril') return 'S';
+  if (d.evento === 'cargar' || d.evento === 'descargar') return 'D';
+  if (d.evento === 'iniciar_fresado') return d.maquina === 'CNC2' ? 'F' : 'G';
+  if (d.evento === 'reservar') return d.maquina === 'AGV2' ? 'Q' : 'W';
+  if (d.consola) return 'R';
+  return '';
+}
 
 export class HUDMaquina extends Phaser.Scene {
   constructor() {
@@ -55,86 +91,96 @@ export class HUDMaquina extends Phaser.Scene {
 
   create() {
     camaraLogica(this);
+    // Encima del HUD de la partida: en el celular el panel tapa la barra de teclas (lleva sus propias teclas).
+    this.scene.moveAbove('HUDGeneral');
     this.abierto = false;
     this.maquinaId = null;
     this.celda = null;
     this._bajaCelda = null;
-    this.panelX = PANEL.xDerecha;
-    this.contenedor = this.add.container(PANEL.xDerecha, PANEL.y).setVisible(false);
+    this.lado = 'lado';
+    this.L = INTERIOR_PANEL.lado;
+    this.panel = PANEL_MAQUINA;
+    this.panelX = PANEL_MAQUINA.x;
+    this.contenedor = this.add.container(PANEL_MAQUINA.x, PANEL_MAQUINA.y).setVisible(false);
 
-    const marco = this.add.graphics();
-    marco.fillStyle(COLORES.panel, 1); // opaco: la planta no se ve a través del panel (18.21)
-    marco.fillRect(0, 0, PANEL.ancho, PANEL.alto);
-    marco.lineStyle(2, COLORES.banda, 1);
-    marco.strokeRect(0, 0, PANEL.ancho, PANEL.alto);
-
-    this.titulo = this.add.text(12, 6, '', { fontFamily: 'Arial', fontSize: '15px', fontStyle: 'bold', color: TEXTO_HEX.texto });
-    // Modo juego: la sigla en pequeño junto al nombre sencillo («Fresadora 1 (CNC)», sección 19.16).
-    this.tituloSigla = this.add.text(12, 10, '', { fontFamily: 'Arial', fontSize: '10px', color: '#8794a3' });
-    this.cerrarBoton = this.add
-      .text(PANEL.ancho - 8, 4, 'X', { fontFamily: 'Arial', fontSize: '16px', fontStyle: 'bold', color: TEXTO_HEX.texto, padding: { x: 8, y: 4 } })
-      .setOrigin(1, 0)
-      .setInteractive({ useHandCursor: true });
+    // Marco: fondo opaco (la planta no se ve a través), borde dorado grueso y contorno oscuro. Atrapa los clics del panel.
+    this.marco = this.add.graphics();
+    this.fondoClic = this.add.rectangle(0, 0, 10, 10, 0x000000, 0.001).setOrigin(0).setInteractive();
+    // Placa amarilla del título: nombre sencillo y, en pequeño, el técnico («Brazo robot · Brazo»).
+    this.placa = this.add.graphics();
+    this.titulo = this.add.text(30, 7, '', { fontFamily: 'Arial Black, Arial', fontSize: '15px', fontStyle: 'bold', color: '#1a1206' }).setOrigin(0, 0.5);
+    this.tituloSigla = this.add.text(0, 8, '', { fontFamily: 'Arial', fontSize: '11px', fontStyle: 'bold', color: '#5b3d00' }).setOrigin(0, 0.5);
+    // X roja (44 px de zona táctil).
+    this.gCerrar = this.add.graphics();
+    this.cerrarBoton = this.add.rectangle(0, 0, 44, 44, 0x000000, 0.001).setOrigin(0.5).setInteractive({ useHandCursor: true });
+    this.txtCerrar = this.add.text(0, 0, '✕', { fontFamily: 'Arial', fontSize: '17px', fontStyle: 'bold', color: '#ffffff' }).setOrigin(0.5);
     this.cerrarBoton.on('pointerup', () => this.cerrar());
-    this.cerrarBoton.on('pointerover', () => this.cerrarBoton.setColor(TEXTO_HEX.espera));
-    this.cerrarBoton.on('pointerout', () => this.cerrarBoton.setColor(TEXTO_HEX.texto));
+    this.cerrarBoton.on('pointerover', () => this._dibujarCerrar(true));
+    this.cerrarBoton.on('pointerout', () => this._dibujarCerrar(false));
+    this.aviso = this.add.text(0, 12, '', { fontFamily: 'Arial', fontSize: '10px', fontStyle: 'bold', color: TEXTO_HEX.operacion }).setOrigin(1, 0).setVisible(false);
 
-    // Pestañas: Autómata (grafo y eventos, la que abre) y Acciones (los mismos eventos con verbos de juego). Las CNC tienen además Composición.
-    // Empiezan en x 150 para dejar sitio al nombre sencillo de Modo juego («Fresadora 1 (CNC)», sección 19.16).
+    // Pestañas: Autómata (diagrama y eventos, la que abre), Acciones (los mismos eventos con verbos de juego) y Composición.
     this._pestana = 'automata';
     this.pestanas = {};
-    for (const [clave, etiqueta, x, ancho] of [['automata', 'Autómata', 150, 58], ['acciones', 'Acciones', 212, 58], ['composicion', 'Composición', 274, 76]]) {
-      const rect = resaltable(this.add.rectangle(x, 5, ancho, 18, COLORES.panel).setOrigin(0).setInteractive({ useHandCursor: true }), [1, COLORES.maquina, 1]);
-      const t = this.add.text(x + ancho / 2, 14, etiqueta, { fontFamily: 'Arial', fontSize: '10px', fontStyle: 'bold', color: TEXTO_HEX.texto }).setOrigin(0.5);
+    this.gPestanas = this.add.graphics();
+    let x = 12;
+    for (const [clave, etiqueta, ancho] of PESTANAS) {
+      const rect = resaltable(this.add.rectangle(x, 30, ancho, 22, 0x000000, 0.001).setOrigin(0).setInteractive({ useHandCursor: true }), [0, DORADO, 0]);
+      const t = this.add.text(x + ancho / 2, 41, etiqueta, { fontFamily: 'Arial', fontSize: '11px', fontStyle: 'bold', color: TEXTO_HEX.texto }).setOrigin(0.5);
       rect.on('pointerup', () => { this.planta?.sonidos.clic(); this._cambiarPestana(clave); });
-      this.pestanas[clave] = { rect, t, etiqueta };
+      this.pestanas[clave] = { rect, t, etiqueta, x, ancho };
+      x += ancho + 6;
     }
     // Capa de la pestaña «Acciones»: estado, un botón grande por evento de la máquina e historial de eventos.
     this.capaAcciones = this.add.container(0, 0);
-    this.accEstado = this.add.text(30, 30, '', { fontFamily: 'Arial', fontSize: '13px', fontStyle: 'bold', color: TEXTO_HEX.texto });
-    this.accQueHace = this.add.text(12, 48, '', { fontFamily: 'Arial', fontSize: '10px', color: '#8794a3', wordWrap: { width: ANCHO_UTIL } });
+    this.accEstado = this.add.text(30, 58, '', { fontFamily: 'Arial', fontSize: '13px', fontStyle: 'bold', color: TEXTO_HEX.texto });
+    this.accQueHace = this.add.text(12, 76, '', { fontFamily: 'Arial', fontSize: '10px', color: '#8794a3' });
     this.accPunto = this.add.graphics(); // punto con el color del estado
-    this.accBoton = this.add.container(0, 0); // botón grande: se rehace cuando cambia la acción
+    this.accBoton = this.add.container(0, 0); // botones grandes: se rehacen cuando cambia la acción
     this.accProgreso = this.add.graphics(); // barra del fresado
     this.accCabecera = this.add.text(12, 210, '', { fontFamily: 'Arial', fontSize: '10px', fontStyle: 'bold', color: TEXTO_HEX.espera });
     this.accHistorial = this.add.text(12, 226, '', { fontFamily: 'Courier New, monospace', fontSize: '10px', color: TEXTO_HEX.texto, lineSpacing: 3 });
     this.capaAcciones.add([this.accPunto, this.accEstado, this.accQueHace, this.accBoton, this.accProgreso, this.accCabecera, this.accHistorial]);
     this._firmaAccion = '';
+    // Capa de «Composición».
     this.capaComposicion = this.add.container(0, 0).setVisible(false);
-    const fuente = { fontFamily: 'Arial', fontSize: '11px', color: TEXTO_HEX.texto, lineSpacing: 5, wordWrap: { width: ANCHO_UTIL } };
-    this.capaComposicion.add([
-      this.add.text(12, 36, '', fuente), // cifras: se rellenan en abrir()
-      this.add.text(12, 112, 'Estado compuesto actual (esta CNC, Brazo):', { fontFamily: 'Arial', fontSize: '10px', fontStyle: 'bold', color: TEXTO_HEX.espera }),
-    ]);
-    this.txtCompFijo = this.capaComposicion.list[0];
-    this.txtCompEstado = this.add.text(12, 128, '', { fontFamily: 'Arial', fontSize: '20px', fontStyle: 'bold', color: TEXTO_HEX.espera });
-    this.txtCompB = this.add.text(12, 166, '', fuente);
-    this.capaComposicion.add([this.txtCompEstado, this.txtCompB]);
+    const fuente = { fontFamily: 'Arial', fontSize: '11px', color: TEXTO_HEX.texto, lineSpacing: 4 };
+    this.txtCompFijo = this.add.text(12, 58, '', fuente);
+    this.txtCompCab = this.add.text(12, 0, '', { fontFamily: 'Arial', fontSize: '10px', fontStyle: 'bold', color: TEXTO_HEX.espera });
+    this.txtCompEstado = this.add.text(12, 0, '', { fontFamily: 'Arial', fontSize: '20px', fontStyle: 'bold', color: TEXTO_HEX.espera });
+    this.txtCompB = this.add.text(12, 0, '', fuente);
+    this.capaComposicion.add([this.txtCompFijo, this.txtCompCab, this.txtCompEstado, this.txtCompB]);
 
-    this.gfxFijo = this.add.graphics(); // aristas y nodos sin iluminar
-    this.gfxNodo = this.add.graphics(); // nodo del estado actual (relleno fuerte y borde grueso, sin filtros)
+    // Pestaña «Autómata».
+    this.gfxFijo = this.add.graphics(); // flechas y nodos
+    this.gfxNodo = this.add.graphics(); // estado actual: glow verde
     this.gfxParpadeo = this.add.graphics(); // última transición
     this.gfxDestello = this.add.graphics(); // destello del botón pulsado
-    this.capaTextos = this.add.container(0, 0);
+    this.capaTextos = this.add.container(0, 0); // nombres de los estados y etiquetas de los eventos
     this.capaBotones = this.add.container(0, 0);
     this.capaConsola = this.add.container(0, 0).setVisible(false);
-    // Historial en columnas alineadas: tiempo (a la derecha), código del evento y "origen → destino".
-    const colTexto = (extra = {}) => this.add.text(0, 0, '', { fontFamily: 'Arial', fontSize: '9px', color: TEXTO_HEX.texto, lineSpacing: 2, ...extra });
-    this.columnas = [0, 1].map(() => ({ t: colTexto({ color: '#8794a3' }).setOrigin(1, 0), c: colTexto({ fontStyle: 'bold' }), f: colTexto() }));
-    this.cabeceraLista = this.add.text(12, 0, '', { fontFamily: 'Arial', fontSize: '10px', fontStyle: 'bold', color: TEXTO_HEX.espera });
-    this.cabeceraBrazo = this.add.text(12, 0, 'Brazo en esta CNC', { fontFamily: 'Arial', fontSize: '10px', fontStyle: 'bold', color: TEXTO_HEX.espera }).setVisible(false);
-    this.aviso = this.add.text(PANEL.ancho - 34, 8, '', { fontFamily: 'Arial', fontSize: '11px', fontStyle: 'bold', color: TEXTO_HEX.operacion }).setOrigin(1, 0).setVisible(false);
+    this.leyenda = this.add.text(12, 0, LEYENDA, { fontFamily: 'Arial', fontSize: '9px', color: '#8794a3' });
+    this.gHistorial = this.add.graphics();
+    const colTexto = (extra = {}) => this.add.text(0, 0, '', { fontFamily: 'Arial', fontSize: '10px', color: TEXTO_HEX.texto, lineSpacing: 1, ...extra });
+    this.columnas = [{ t: colTexto({ color: '#8794a3' }).setOrigin(1, 0), c: colTexto({ fontStyle: 'bold', color: '#ffc12e' }), f: colTexto() }];
+    this.cabeceraLista = this.add.text(12, 0, '', { fontFamily: 'Arial', fontSize: '11px', fontStyle: 'bold', color: '#ffc12e' });
+    this.cabeceraBrazo = this.add.text(12, 0, '', { fontFamily: 'Arial', fontSize: '10px' }).setVisible(false); // (sin uso: compatibilidad)
     this.tip = this.add
-      .text(8, PANEL.alto - 8, '', {
-        fontFamily: 'Arial', fontSize: '10px', color: TEXTO_HEX.texto, wordWrap: { width: PANEL.ancho - 28 },
-        backgroundColor: HEX(COLORES.panel), padding: { x: 6, y: 4 },
+      .text(8, 0, '', {
+        fontFamily: 'Arial', fontSize: '10px', color: TEXTO_HEX.texto, wordWrap: { width: PANEL_MAQUINA.ancho - 28 },
+        backgroundColor: '#0b0f14', padding: { x: 6, y: 4 },
       })
       .setOrigin(0, 1)
       .setVisible(false);
+    // Medidor (oculto) para que el diagrama use el tamaño real de cada texto.
+    this._medidor = this.add.text(0, 0, '', {}).setVisible(false);
 
     this.contenedor.add([
-      marco, this.titulo, this.tituloSigla, this.cerrarBoton, this.gfxFijo, this.gfxNodo, this.gfxParpadeo, this.capaTextos,
-      this.capaBotones, this.capaAcciones, this.gfxDestello, this.capaConsola, this.capaComposicion, ...Object.values(this.pestanas).flatMap((q) => [q.rect, q.t]), this.cabeceraBrazo, this.aviso, this.cabeceraLista, ...this.columnas.flatMap((c) => [c.t, c.c, c.f]), this.tip,
+      this.marco, this.fondoClic, this.gfxFijo, this.gfxNodo, this.gfxParpadeo, this.capaTextos, this.leyenda, this.gHistorial,
+      this.capaBotones, this.capaAcciones, this.gfxDestello, this.capaConsola, this.capaComposicion, this.gPestanas,
+      ...Object.values(this.pestanas).flatMap((q) => [q.rect, q.t]), this.cabeceraBrazo, this.cabeceraLista,
+      ...this.columnas.flatMap((c) => [c.t, c.c, c.f]), this.placa, this.titulo, this.tituloSigla, this.aviso,
+      this.gCerrar, this.txtCerrar, this.cerrarBoton, this.tip, this._medidor,
     ]);
     this.botones = [];
     this._firmaBotones = '';
@@ -163,24 +209,33 @@ export class HUDMaquina extends Phaser.Scene {
     this.modelo = MODELO_DE[this.tipo];
     this.automata = this.celda.automatas[id];
     this._nombreTitulo = nombre;
+    // El panel de la lista del log y el menú de exportar ocupan el mismo sitio: se cierran.
+    const hudGeneral = this.scene.get('HUDGeneral');
+    if (hudGeneral?.listaLogAbierta) hudGeneral.alternarListaLog();
+    if (hudGeneral?.menuExportarAbierto) hudGeneral.alternarMenuExportar();
+    // Lado: a la derecha, o abajo en el celular.
+    const yaAbierto = this.abierto;
+    const lado = esCelular() ? 'abajo' : 'lado';
+    const cambioLado = lado !== this.lado;
+    this.lado = lado;
+    this.L = INTERIOR_PANEL[lado];
+    this.panel = lado === 'abajo' ? PANEL_MAQUINA_ABAJO : PANEL_MAQUINA;
+    this.panelX = this.panel.x;
+    this._dibujarMarco();
     this._ponerTitulo();
     this._firmaAccion = '';
-    // Cifras de la pestaña Composición (CNC ‖ Brazo y sistema supervisado).
-    const sup = this.celda.supervisores[id];
-    this.txtCompFijo?.setText(
-      `CNC ‖ Brazo (planta): ${this.celda.composicion.estados.length} estados, ${this.celda.composicion.transiciones.length} transiciones
-Sistema supervisado: ${sup ? sup.estados.length : '-'} estados, ${sup ? sup.transiciones.length : '-'} transiciones
-Estado prohibido: (Fresando, Mandril_Abierto)
-Regla: ${this.celda.razonSupervisor}`,
-    );
     this._reiniciarPestanas(opciones.consola ? 'acciones' : 'automata'); // «Reparar» abre directo la consola
 
-    // El panel se coloca junto a la máquina: a la izquierda si la máquina está en la mitad derecha.
-    const entidad = planta.entidades.find((e) => e.id === id);
-    const x = entidad ? entidad.silueta[0].x : 0;
-    this.panelX = x > 480 ? PANEL.xIzquierda : PANEL.xDerecha;
-    this.contenedor.setPosition(this.panelX, PANEL.y).setVisible(true);
+    // Entra deslizándose (desde la derecha, o desde abajo en el celular). Si ya estaba abierto, solo cambia el contenido.
+    this.tweens.killTweensOf(this.contenedor);
+    this.contenedor.setVisible(true);
+    if (!yaAbierto || cambioLado) {
+      const desde = lado === 'abajo' ? { x: this.panel.x, y: 540 } : { x: 960, y: this.panel.y };
+      this.contenedor.setPosition(desde.x, desde.y);
+      this.tweens.add({ targets: this.contenedor, x: this.panel.x, y: this.panel.y, duration: ENTRADA_MS, ease: 'Cubic.easeOut' });
+    } else this.contenedor.setPosition(this.panel.x, this.panel.y);
     this.abierto = true;
+    planta.enfocarPanel?.(lado); // la cámara se corre para que la fábrica se siga viendo completa
 
     planta.piloto.bloqueadas.add(id); // el modo demostración no toca esta máquina
     this._modoConsola = false;
@@ -210,11 +265,21 @@ Regla: ${this.celda.razonSupervisor}`,
     return this.abierto && this._modoConsola && this._pestana === 'acciones';
   }
 
-  /** Cierra el panel. */
+  /** Cierra el panel: sale deslizándose y la cámara vuelve a su sitio. */
   cerrar() {
+    const estaba = this.abierto;
     this._soltarCelda();
-    this.contenedor?.setVisible(false);
     this.abierto = false;
+    this.tip?.setVisible(false);
+    if (!this.contenedor) return;
+    if (estaba) this.planta?.soltarPanel?.();
+    this.tweens.killTweensOf(this.contenedor);
+    if (!estaba || !this.contenedor.visible) {
+      this.contenedor.setVisible(false);
+      return;
+    }
+    const hacia = this.lado === 'abajo' ? { y: 540 } : { x: 960 };
+    this.tweens.add({ targets: this.contenedor, ...hacia, duration: 180, ease: 'Cubic.easeIn', onComplete: () => { if (!this.abierto) this.contenedor.setVisible(false); } });
   }
 
   _soltarCelda() {
@@ -223,274 +288,153 @@ Regla: ${this.celda.razonSupervisor}`,
     this.planta?.piloto?.bloqueadas.delete(this.maquinaId);
   }
 
-  /** Verdadero si el punto (x, y) cae sobre el panel abierto. */
+  /** Verdadero si el punto (x, y) cae sobre el panel abierto (con la placa del título y la X, que sobresalen 8 px por arriba). */
   contiene(x, y) {
-    return this.abierto && x >= this.panelX && x <= this.panelX + PANEL.ancho && y >= PANEL.y && y <= PANEL.y + PANEL.alto;
+    const c = this.caja;
+    return this.abierto && x >= c.x && x <= c.x + c.ancho && y >= c.y && y <= c.y + c.alto;
   }
 
-  // ---- Grafo ----
+  /** Caja del panel en la pantalla (para las pruebas de solapes). */
+  get caja() {
+    return { ...this.panel, y: this.panel.y - 8, alto: this.panel.alto + 8 };
+  }
 
-  /** Posición de cada estado en el panel: las coordenadas del .jff escaladas al área del grafo (dejando sitio a las etiquetas). */
-  _posiciones() {
-    const pos = this.modelo.posiciones;
-    const xs = Object.values(pos).map((p) => p[0]);
-    const ys = Object.values(pos).map((p) => p[1]);
-    const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
-    const sx = (GRAFO.ancho - MARGEN_IZQ - MARGEN_DER) / Math.max(1, x1 - x0);
-    const sy = (this._altoGrafo - MARGEN_SUP - MARGEN_INF) / Math.max(1, y1 - y0);
-    const salida = {};
-    for (const [nombre, [x, y]] of Object.entries(pos)) {
-      salida[nombre] = { x: GRAFO.x + MARGEN_IZQ + (x - x0) * sx, y: GRAFO.y + MARGEN_SUP + (y - y0) * sy };
+  // ---- Marco, placa, X y pestañas ----
+
+  _dibujarMarco() {
+    const { ancho, alto } = this.panel;
+    const g = this.marco;
+    g.clear();
+    g.fillStyle(0x000000, 0.4).fillRoundedRect(-2, 6, ancho + 4, alto, 18);
+    g.fillStyle(CONTORNO, 1).fillRoundedRect(-4, -4, ancho + 8, alto + 8, 20);
+    g.fillStyle(DORADO, 1).fillRoundedRect(-1, -1, ancho + 2, alto + 2, 18);
+    g.fillStyle(CONTORNO, 1).fillRoundedRect(4, 4, ancho - 8, alto - 8, 14);
+    g.fillStyle(FONDO, 1).fillRoundedRect(6, 6, ancho - 12, alto - 12, 13);
+    this.fondoClic.setSize(ancho, alto);
+    if (this.fondoClic.input?.hitArea) this.fondoClic.input.hitArea.setSize(ancho, alto);
+    this.cerrarBoton.setPosition(ancho - 22, 9);
+    this.txtCerrar.setPosition(ancho - 22, 8);
+    this.aviso.setX(ancho - 48);
+    this._dibujarCerrar(false);
+    this.tip.setPosition(8, alto - 8).setWordWrapWidth(ancho - 28);
+    const L = this.L;
+    this.leyenda.setPosition(L.leyenda.x, L.leyenda.y);
+    const h = L.historial;
+    this.gHistorial.clear();
+    this.gHistorial.fillStyle(CONTORNO, 1).fillRoundedRect(h.x - 2, h.y - 2, h.ancho + 4, h.alto + 4, 10);
+    this.gHistorial.fillStyle(0x121821, 1).fillRoundedRect(h.x, h.y, h.ancho, h.alto, 9);
+    this.cabeceraLista.setPosition(h.x + 8, h.y + 4);
+  }
+
+  _dibujarCerrar(encima) {
+    const g = this.gCerrar;
+    const x = this.panel.ancho - 22;
+    g.clear();
+    g.fillStyle(CONTORNO, 1).fillRoundedRect(x - 17, 9 - 17, 34, 34, 9);
+    g.fillStyle(encima ? 0xff7070 : 0xe04848, 1).fillRoundedRect(x - 14, 9 - 14, 28, 28, 7);
+    g.fillStyle(0xffffff, 0.25).fillRoundedRect(x - 10, 9 - 12, 20, 4, 2);
+  }
+
+  _dibujarPlaca() {
+    const w = this.titulo.width + (this.tituloSigla.text ? this.tituloSigla.width + 6 : 0) + 32;
+    this.tituloSigla.setX(this.titulo.x + this.titulo.width + 6);
+    const g = this.placa;
+    g.clear();
+    g.fillStyle(CONTORNO, 0.5).fillRoundedRect(12, -2, w, 28, 10);
+    g.fillStyle(CONTORNO, 1).fillRoundedRect(10, -8, w + 4, 30, 11);
+    g.fillStyle(0xf0a020, 1).fillRoundedRect(13, -5, w - 2, 24, 9);
+    g.fillStyle(0xffd463, 1).fillRoundedRect(13, -5, w - 2, 18, 9);
+  }
+
+  _estilizarPestanas() {
+    const g = this.gPestanas;
+    g.clear();
+    for (const [clave, p] of Object.entries(this.pestanas)) {
+      if (!p.rect.visible) continue;
+      const activa = clave === this._pestana;
+      g.fillStyle(CONTORNO, 1).fillRoundedRect(p.x - 2, 28, p.ancho + 4, 26, 9);
+      g.fillStyle(activa ? DORADO : 0x2a3340, 1).fillRoundedRect(p.x, 30, p.ancho, 22, 8);
+      if (activa) g.fillStyle(0xffffff, 0.3).fillRoundedRect(p.x + 4, 32, p.ancho - 8, 4, 2);
+      p.t.setColor(activa ? '#1a1206' : TEXTO_HEX.texto);
     }
-    return salida;
+  }
+
+  // ---- Diagrama ----
+
+  _medir(texto, estilo) {
+    // setStyle no aplica el relleno (padding): se pone aparte, para medir la caja que de verdad se dibuja con su fondito.
+    this._medidor.setStyle(estilo).setPadding(estilo.padding ?? 0).setText(texto);
+    return { w: this._medidor.width, h: this._medidor.height };
   }
 
   _dibujarGrafo() {
     const g = this.gfxFijo;
     g.clear();
     this.capaTextos.removeAll(true);
-    // Las CNC llevan además la sección del brazo, así que su grafo es más bajo.
-    this._altoGrafo = this.tipo === 'CNC' ? 170 : 184;
-    this._yBotones = GRAFO.y + this._altoGrafo + 4;
-    this.pos = this._posiciones();
-    this.aristas = this._calcularAristas();
+    const estiloNodo = { fontFamily: 'Arial', fontSize: '11px', fontStyle: 'bold', color: '#ffffff', align: 'center', lineSpacing: -1 };
+    const estiloEtiqueta = { fontFamily: 'Arial', fontSize: '9px', fontStyle: 'bold', color: '#e6edf3', align: 'center', backgroundColor: '#0b0f14', padding: { x: 4, y: 2 }, lineSpacing: -1 };
+    const d = disponerDiagrama(this.modelo, this.L.grafo, {
+      nodo: (t) => this._medir(t, estiloNodo),
+      etiqueta: (t) => this._medir(t, estiloEtiqueta),
+    });
+    this.diagrama = d;
+    this.aristas = d.aristas;
 
-    // Aristas: curvas con flecha y la etiqueta "código · nombre". Los eventos no controlables van punteados.
-    for (const a of this.aristas) {
-      g.lineStyle(1.8, COLORES.maquina, 1);
+    // Flechas: curvas con punta. Los eventos no controlables («pasa solo») van punteados.
+    for (const a of d.aristas) {
+      g.lineStyle(2, LINEA, 1);
       this._trazar(g, a.puntos, !a.controlable);
-      g.fillStyle(COLORES.maquina, 1);
-      g.fillPoints(a.flecha, true);
-      const l = this._texto(a.rotulo.x, a.rotulo.y, a.etiqueta, { fontSize: '9px', fontStyle: 'bold', strokeThickness: 4 });
-      l.setOrigin(a.origen.x, a.origen.y);
-      a.texto = l;
+      g.fillStyle(LINEA, 1).fillPoints(a.flecha, true);
     }
-    // Estado inicial: flecha de entrada desde la izquierda.
-    const ini = this.pos[this.modelo.inicial];
-    const entrada = this._flecha({ x: ini.x - RADIO - 24, y: ini.y }, { x: ini.x - RADIO, y: ini.y });
-    g.lineStyle(1.8, COLORES.maquina, 1);
-    g.lineBetween(ini.x - RADIO - 24, ini.y, ini.x - RADIO - 4, ini.y);
-    g.fillStyle(COLORES.maquina, 1);
-    g.fillPoints(entrada, true);
-
-    // Nodos: círculo con su nombre debajo; los marcados llevan doble círculo.
-    const fijos = [];
-    for (const estado of this.modelo.estados) {
-      const p = this.pos[estado];
-      g.fillStyle(COLORES.panel, 1);
-      g.fillCircle(p.x, p.y, RADIO);
-      g.lineStyle(2, COLORES.maquina, 1);
-      g.strokeCircle(p.x, p.y, RADIO);
-      if (this.modelo.marcados.includes(estado)) g.strokeCircle(p.x, p.y, RADIO - 5);
-      const nombre = this._texto(p.x, p.y + RADIO + 2, estado, { fontSize: '10px' }).setOrigin(0.5, 0);
-      fijos.push({ x: p.x - RADIO, y: p.y - RADIO, w: 2 * RADIO, h: 2 * RADIO }, cajaLocal(nombre));
+    // Estado inicial: flecha de entrada dorada.
+    const e = d.entrada;
+    g.lineStyle(3, DORADO, 1).lineBetween(e.desde.x, e.desde.y, e.hasta.x - 6, e.hasta.y);
+    g.fillStyle(DORADO, 1).fillPoints(puntaFlecha(e.desde, e.hasta, 9, 0.5), true);
+    // Nodos: grandes y redondeados, con el nombre dentro. Marcados con doble borde; el inicial con el borde dorado.
+    for (const n of Object.values(d.nodos)) {
+      g.fillStyle(0x000000, 0.35).fillRoundedRect(n.x, n.y + 3, n.w, n.h, RADIO_NODO);
+      g.fillStyle(CONTORNO, 1).fillRoundedRect(n.x - 3, n.y - 3, n.w + 6, n.h + 6, RADIO_NODO + 2);
+      g.fillStyle(n.inicial ? DORADO : 0x5b6676, 1).fillRoundedRect(n.x - 1, n.y - 1, n.w + 2, n.h + 2, RADIO_NODO + 1);
+      g.fillStyle(NODO, 1).fillRoundedRect(n.x + 1.5, n.y + 1.5, n.w - 3, n.h - 3, RADIO_NODO - 1);
+      if (n.marcado) g.lineStyle(1.5, n.inicial ? DORADO : 0xaab4c2, 1).strokeRoundedRect(n.x + 4, n.y + 4, n.w - 8, n.h - 8, RADIO_NODO - 4);
+      const t = this.add.text(n.cx, n.cy, n.texto, estiloNodo).setOrigin(0.5);
+      this.capaTextos.add(t);
+      n.textoObj = t;
     }
-    this._separarRotulos(this.aristas.map((a) => a.texto), fijos);
-  }
-
-  /**
-   * Revisión de solapes (18.21): si la etiqueta de una flecha choca con un nodo, con el nombre de un estado o con otra etiqueta,
-   * se corre unos píxeles (arriba, abajo o a los lados) hasta quedar libre y dentro del área del grafo.
-   */
-  _separarRotulos(rotulos, fijos) {
-    const cruza = (a, b) => a.x < b.x + b.w - 1 && b.x < a.x + a.w - 1 && a.y < b.y + b.h - 1 && b.y < a.y + a.h - 1;
-    const area = { x: GRAFO.x, y: GRAFO.y - 4, x2: GRAFO.x + GRAFO.ancho, y2: GRAFO.y + this._altoGrafo };
-    const ocupados = [...fijos];
-    // Posiciones candidatas en una rejilla alrededor del sitio original, de la más cercana a la más lejana.
-    const pruebas = [];
-    for (let dx = -96; dx <= 96; dx += 6) for (let dy = -42; dy <= 42; dy += 6) pruebas.push([dx, dy]);
-    pruebas.sort((a, b) => Math.hypot(a[0] / 1.6, a[1]) - Math.hypot(b[0] / 1.6, b[1]));
-    for (const t of rotulos) {
-      const x0 = t.x;
-      const y0 = t.y;
-      let libre = null;
-      for (const [dx, dy] of pruebas) {
-        t.setPosition(x0 + dx, y0 + dy);
-        const c = cajaLocal(t);
-        const dentro = c.x >= area.x && c.x + c.w <= area.x2 && c.y >= area.y && c.y + c.h <= area.y2;
-        if (dentro && !ocupados.some((o) => cruza(c, o))) {
-          libre = c;
-          break;
-        }
-      }
-      if (!libre) t.setPosition(x0, y0);
-      ocupados.push(cajaLocal(t));
+    // Etiquetas de los eventos sobre un fondito oscuro (no tocan ningún nodo ni otra etiqueta: lo comprueba la prueba).
+    for (const a of d.aristas) {
+      const t = this.add.text(a.etiqueta.x, a.etiqueta.y, a.texto, estiloEtiqueta).setOrigin(0, 0);
+      this.capaTextos.add(t);
+      a.textoObj = t;
     }
   }
 
-  /** Traza una polilínea; si es punteada, alterna 2 segmentos dibujados y 2 saltados. */
+  /** Traza una polilínea; punteada: trazos de 5 px con huecos de 4 px a lo largo de la curva. */
   _trazar(g, puntos, punteada) {
     if (!punteada) {
       g.strokePoints(puntos, false);
       return;
     }
+    let dibujar = true;
+    let resto = 5;
     for (let i = 0; i + 1 < puntos.length; i++) {
-      if (Math.floor(i / 2) % 2 === 0) g.lineBetween(puntos[i].x, puntos[i].y, puntos[i + 1].x, puntos[i + 1].y);
-    }
-  }
-
-  _texto(x, y, contenido, estilo = {}) {
-    const t = this.add.text(x, y, contenido, {
-      fontFamily: 'Arial', fontSize: '10px', color: TEXTO_HEX.texto, stroke: HEX(COLORES.panel), strokeThickness: 3, ...estilo,
-    });
-    this.capaTextos.add(t);
-    return t;
-  }
-
-  /** Triángulo de flecha en `fin`, con la dirección de `desde` a `fin`. */
-  _flecha(desde, fin) {
-    const ang = Math.atan2(fin.y - desde.y, fin.x - desde.x);
-    const punta = (a, r) => ({ x: fin.x + Math.cos(a) * r, y: fin.y + Math.sin(a) * r });
-    return [fin, punta(ang + Math.PI - 0.4, 9), punta(ang + Math.PI + 0.4, 9)];
-  }
-
-  /**
-   * Cada transición como una curva entre los bordes de sus nodos.
-   * Entre el mismo par de estados, cada transición usa su propia curva, repartidas a ambos lados del eje (así las de
-   * abrir_mandril, cerrar_mandril y descargar del brazo no se montan). Las autotransiciones se dibujan hacia afuera del grafo.
-   */
-  _calcularAristas() {
-    const evento = new Map(this.modelo.eventos.map((e) => [e.id, e]));
-    const estados = this.modelo.estados;
-    const pares = new Map(); // "u|v" (u antes que v en la lista de estados) -> transiciones
-    const bucles = [];
-    for (const [de, ev, a] of this.modelo.transiciones) {
-      if (de === a) {
-        bucles.push({ de, ev, a });
-        continue;
+      let a = puntos[i];
+      const b = puntos[i + 1];
+      let largo = Math.hypot(b.x - a.x, b.y - a.y);
+      while (largo > 0) {
+        const paso = Math.min(resto, largo);
+        const k = paso / largo;
+        const c = { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k };
+        if (dibujar) g.lineBetween(a.x, a.y, c.x, c.y);
+        a = c;
+        largo -= paso;
+        resto -= paso;
+        if (resto <= 0) {
+          dibujar = !dibujar;
+          resto = dibujar ? 5 : 4;
+        }
       }
-      const [u, v] = estados.indexOf(de) < estados.indexOf(a) ? [de, a] : [a, de];
-      const k = `${u}|${v}`;
-      if (!pares.has(k)) pares.set(k, []);
-      pares.get(k).push({ de, ev, a });
     }
-    const info = (t) => {
-      const e = evento.get(t.ev);
-      return { de: t.de, ev: t.ev, a: t.a, codigo: e.codigo, controlable: e.controlable, etiqueta: `${e.codigo} · ${t.ev}` };
-    };
-    const salida = [];
-    const borde = (c, h) => {
-      const d = Math.hypot(h.x - c.x, h.y - c.y) || 1;
-      return { x: c.x + ((h.x - c.x) / d) * RADIO, y: c.y + ((h.y - c.y) / d) * RADIO };
-    };
-
-    for (const [k, lista] of pares) {
-      const [u, v] = k.split('|');
-      const pu = this.pos[u];
-      const pv = this.pos[v];
-      const dx = pv.x - pu.x;
-      const dy = pv.y - pu.y;
-      const largo = Math.hypot(dx, dy) || 1;
-      const normal = { x: -dy / largo, y: dx / largo }; // perpendicular al eje u → v
-      // Las que van de u a v primero y las de v a u después: reparto simétrico alrededor del eje.
-      const orden = [...lista].sort((p, q) => (p.de === u ? 0 : 1) - (q.de === u ? 0 : 1));
-      const paso = Math.min(30, Math.max(18, largo * 0.26)); // px entre una curva y la siguiente
-      orden.forEach((t, i) => {
-        let desp = (i - (orden.length - 1) / 2) * paso;
-        if (orden.length === 1) {
-          // Una flecha sola: se prueba recta y con varias curvaturas a cada lado, y se elige la que deja su punto medio más
-          // lejos de los demás nodos y de sus nombres (y dentro del área del grafo).
-          const otros = estados.filter((e) => e !== u && e !== v);
-          const medioEje = { x: (pu.x + pv.x) / 2, y: (pu.y + pv.y) / 2 };
-          const holgura = (d) => {
-            const c = { x: medioEje.x + normal.x * d, y: medioEje.y + normal.y * d }; // punto medio de la curva (Bézier cuadrática)
-            let m = Infinity;
-            for (const e of otros) {
-              const q = this.pos[e];
-              m = Math.min(m, Math.hypot(q.x - c.x, q.y - c.y), Math.hypot(q.x - c.x, q.y + RADIO + 8 - c.y) + 6);
-              // y el tramo recto entre los extremos
-            }
-            const fuera = c.y > GRAFO.y + this._altoGrafo - 14 || c.y < GRAFO.y + 8 ? 40 : 0;
-            return m - fuera;
-          };
-          const tramo = (e) => {
-            const q = this.pos[e];
-            const t = Math.max(0, Math.min(1, ((q.x - pu.x) * dx + (q.y - pu.y) * dy) / (largo * largo)));
-            return Math.hypot(q.x - (pu.x + dx * t), q.y - (pu.y + dy * t));
-          };
-          const recta = Math.min(Infinity, ...otros.map(tramo));
-          if (recta < RADIO + 16) {
-            let mejor = 0;
-            let mejorPuntaje = -Infinity;
-            for (const d of [-60, -42, -26, 26, 42, 60]) {
-              const puntaje = holgura(d);
-              if (puntaje > mejorPuntaje) {
-                mejorPuntaje = puntaje;
-                mejor = d;
-              }
-            }
-            desp = mejor / 1; // el punto medio de la curva queda a |mejor| px del eje
-          }
-        }
-        const medio = { x: (pu.x + pv.x) / 2, y: (pu.y + pv.y) / 2 };
-        const control = { x: medio.x + normal.x * desp * 2, y: medio.y + normal.y * desp * 2 };
-        const p = this.pos[t.de];
-        const q = this.pos[t.a];
-        const inicio = borde(p, control);
-        const fin = borde(q, control);
-        const puntos = [];
-        for (let j = 0; j <= 20; j++) {
-          const s = j / 20;
-          puntos.push({
-            x: (1 - s) ** 2 * inicio.x + 2 * (1 - s) * s * control.x + s ** 2 * fin.x,
-            y: (1 - s) ** 2 * inicio.y + 2 * (1 - s) * s * control.y + s ** 2 * fin.y,
-          });
-        }
-        const cima = puntos[10];
-        // Hacia afuera: el lado de la curva (o hacia arriba si es recta).
-        let lado = desp === 0 ? { x: normal.x, y: normal.y } : { x: Math.sign(desp) * normal.x, y: Math.sign(desp) * normal.y };
-        if (desp === 0) {
-          // Curva recta: la etiqueta va del lado con más espacio libre (lejos de los nombres y de los nodos de otros estados).
-          const libre = (l) => {
-            const q = { x: cima.x + l.x * 12, y: cima.y + l.y * 12 };
-            return Math.min(...estados.flatMap((e) => [
-              Math.hypot(this.pos[e].x - q.x, this.pos[e].y - q.y),
-              Math.hypot(this.pos[e].x - q.x, this.pos[e].y + RADIO + 8 - q.y),
-            ]));
-          };
-          const otro = { x: -lado.x, y: -lado.y };
-          if (libre(otro) > libre(lado) + 2) lado = otro;
-        }
-        // Una curva recta entre varias: su etiqueta va centrada sobre la línea, para no chocar con las de los lados.
-        // Si la etiqueta quedaría debajo del área del grafo (tapada por los botones), va por el lado de adentro de la curva.
-        if (cima.y + lado.y * 8 > GRAFO.y + this._altoGrafo - 8) lado = { x: -lado.x, y: -lado.y };
-        const centrada = desp === 0 && orden.length > 1;
-        salida.push({
-          ...info(t),
-          puntos,
-          flecha: this._flecha(puntos[17], fin),
-          rotulo: centrada ? { x: cima.x, y: cima.y } : { x: cima.x + lado.x * 8, y: cima.y + lado.y * 8 },
-          origen: centrada ? { x: 0.5, y: 0.5 } : { x: 0.5 - 0.5 * lado.x, y: 0.5 - 0.5 * lado.y },
-        });
-      });
-    }
-
-    // Bucles: hacia el lado opuesto al resto de los estados.
-    for (const t of bucles) {
-      const p = this.pos[t.de];
-      const otros = estados.filter((e) => e !== t.de).map((e) => this.pos[e]);
-      const cx = otros.reduce((s, o) => s + o.x, 0) / Math.max(1, otros.length);
-      const cy = otros.reduce((s, o) => s + o.y, 0) / Math.max(1, otros.length);
-      // Horizontal, hacia el lado donde no hay otros estados (el nombre del estado queda debajo, libre).
-      const dir = { x: p.x >= cx ? 1 : -1, y: 0 };
-      void cy;
-      const radioBucle = 11;
-      const centro = { x: p.x + dir.x * (RADIO + radioBucle - 2), y: p.y + dir.y * (RADIO + radioBucle - 2) };
-      const base = Math.atan2(dir.y, dir.x) + Math.PI; // hacia el nodo
-      const puntos = [];
-      for (let j = 0; j <= 20; j++) {
-        const ang = base + 0.7 + ((2 * Math.PI - 1.4) * j) / 20;
-        puntos.push({ x: centro.x + Math.cos(ang) * radioBucle, y: centro.y + Math.sin(ang) * radioBucle });
-      }
-      salida.push({
-        ...info(t),
-        puntos,
-        flecha: this._flecha(puntos[18], puntos[20]),
-        rotulo: { x: centro.x + dir.x * (radioBucle + 6), y: centro.y + dir.y * (radioBucle + 6) },
-        origen: { x: 0.5 - 0.5 * dir.x, y: 0.5 - 0.5 * dir.y },
-      });
-    }
-    return salida;
   }
 
   // ---- Por cuadro ----
@@ -501,24 +445,22 @@ Regla: ${this.celda.razonSupervisor}`,
   }
 
   /**
-   * Título del panel y frase de la máquina según el modo: «CNC 1» (análisis) o «Fresadora 1 (CNC)» (juego, con la sigla en el
-   * título: el resto del panel ya no la repite). La pestaña «Autómata» conserva siempre los estados técnicos.
+   * Título del panel: la placa dice el nombre sencillo y, en pequeño, el técnico («Fresadora 1 · CNC 1», «Brazo robot · Brazo»);
+   * en Modo análisis al revés («CNC 1 · Fresadora 1»). La pestaña «Autómata» conserva siempre los estados técnicos.
    */
   _ponerTitulo() {
     const id = this.maquinaId;
     this._modoTitulo = this.enAnalisis;
     this.siglas = new Siglas();
-    if (this.enAnalisis) {
-      this.titulo.setText(NOMBRE_MAQUINA[id] ?? this._nombreTitulo ?? id);
-      this.tituloSigla.setText('');
-      this.accQueHace.setText(QUE_HACE[this.tipo]);
-      return;
-    }
-    const sigla = id.startsWith('CNC') ? SIGLA.fresadora : id.startsWith('AGV') ? SIGLA.carrito : '';
-    if (sigla) this.siglas.marcar(id.startsWith('CNC') ? 'fresadora' : 'carrito');
-    this.titulo.setText(NOMBRE_JUEGO[id] ?? id);
-    this.tituloSigla.setText(sigla ? `(${sigla})` : '').setX(this.titulo.x + this.titulo.width + 4);
-    this.accQueHace.setText(this.siglas.texto(QUE_HACE[this.tipo]));
+    if (id.startsWith('CNC')) this.siglas.marcar('fresadora');
+    if (id.startsWith('AGV')) this.siglas.marcar('carrito');
+    const sencillo = NOMBRE_JUEGO[id] ?? this._nombreTitulo ?? id;
+    const tecnico = NOMBRE_MAQUINA[id] ?? id;
+    // Modo juego: «Fresadora 1 · CNC 1»; Modo análisis: primero el técnico, «CNC 1 · Fresadora 1».
+    this.titulo.setText(this.enAnalisis ? tecnico : sencillo);
+    this.tituloSigla.setText(`· ${this.enAnalisis ? sencillo : tecnico}`);
+    this.accQueHace.setText(this.enAnalisis ? QUE_HACE[this.tipo] : this.siglas.texto(QUE_HACE[this.tipo])).setWordWrapWidth(this.L.cuerpo.ancho - 20);
+    this._dibujarPlaca();
   }
 
   /** Tooltip de un botón del panel: 2 líneas (análisis) o la frase simple con nombres sencillos (juego). */
@@ -532,40 +474,39 @@ Regla: ${this.celda.razonSupervisor}`,
       this._ponerTitulo();
       this._firmaAccion = ''; // los botones de «Acciones» cambian de nombre
     }
-    const ahora = this.celda.reloj.ahora;
     const estado = this.automata.estado;
 
-    // Parpadeo de la última transición (3 s, dibujo plano): la flecha y su etiqueta en amarillo grueso y el nodo de destino pulsa.
+    // Parpadeo de la última transición (3 s): la flecha y su etiqueta en amarillo grueso y el nodo de destino pulsa.
     const b = this.gfxParpadeo;
     b.clear();
     const pq = this._parpadeo;
     const t = pq ? (this.time.now - pq.inicio) / 1000 : Infinity;
     const activo = t < PARPADEO;
     const encendido = activo && Math.floor(t / (PERIODO_PARPADEO / 2)) % 2 === 0;
-    const arista = pq ? this.aristas.find((x) => x.de === pq.de && x.ev === pq.evento && x.a === pq.a) : null;
-    for (const x of this.aristas) x.texto?.setColor(x === arista && encendido ? HEX(COLORES.espera) : TEXTO_HEX.texto);
-    if (arista && encendido) {
-      b.lineStyle(6, COLORES.espera, 1);
+    const arista = pq ? this.aristas.find((x) => x.de === pq.de && x.a === pq.a && x.eventos.includes(pq.evento)) : null;
+    for (const x of this.aristas) x.textoObj?.setColor(x === arista && encendido ? HEX(COLORES.espera) : '#e6edf3');
+    if (arista && encendido && this._pestana === 'automata') {
+      b.lineStyle(5, COLORES.espera, 1);
       b.strokePoints(arista.puntos, false);
-      b.fillStyle(COLORES.espera, 1);
-      b.fillPoints(arista.flecha, true);
+      b.fillStyle(COLORES.espera, 1).fillPoints(arista.flecha, true);
     }
-    // Nodo del estado actual: relleno con el color de su estado y borde grueso; durante el parpadeo pulsa de tamaño.
-    const escala = activo ? 1 + 0.22 * Math.abs(Math.sin((Math.PI * t) / PERIODO_PARPADEO)) : 1;
+    // Estado actual: glow verde alrededor y relleno verde; durante el parpadeo pulsa de tamaño.
+    const escala = activo ? 1 + 0.12 * Math.abs(Math.sin((Math.PI * t) / PERIODO_PARPADEO)) : 1;
     if (estado !== this._estadoNodo || escala !== this._escalaNodo) {
       this._estadoNodo = estado;
       this._escalaNodo = escala;
-      const p = this.pos[estado];
+      const n = this.diagrama.nodos[estado];
       const g = this.gfxNodo;
-      const r = RADIO * escala;
+      const w = n.w * escala;
+      const h = n.h * escala;
+      const x = n.cx - w / 2;
+      const y = n.cy - h / 2;
       g.clear();
-      g.fillStyle(COLORES.texto, 0.25); // halo plano alrededor (sin filtro glow)
-      g.fillCircle(p.x, p.y, r + 6);
-      g.fillStyle(aspectoDe(this.tipo, estado).color, 1);
-      g.fillCircle(p.x, p.y, r);
-      g.lineStyle(5, COLORES.texto, 1);
-      g.strokeCircle(p.x, p.y, r);
-      if (this.modelo.marcados.includes(estado)) g.lineStyle(2, COLORES.panel, 1).strokeCircle(p.x, p.y, r - 6);
+      for (let i = 4; i >= 1; i--) g.fillStyle(VERDE_CLARO, 0.07 * (5 - i)).fillRoundedRect(x - i * 3, y - i * 3, w + i * 6, h + i * 6, RADIO_NODO + i * 3);
+      g.fillStyle(CONTORNO, 1).fillRoundedRect(x - 3, y - 3, w + 6, h + 6, RADIO_NODO + 2);
+      g.fillStyle(VERDE_CLARO, 1).fillRoundedRect(x - 1, y - 1, w + 2, h + 2, RADIO_NODO + 1);
+      g.fillStyle(VERDE, 1).fillRoundedRect(x + 1.5, y + 1.5, w - 3, h - 3, RADIO_NODO - 1);
+      if (n.marcado) g.lineStyle(1.5, 0xe8fff0, 1).strokeRoundedRect(x + 4, y + 4, w - 8, h - 8, RADIO_NODO - 4);
     }
     // Destello amarillo del botón pulsado.
     const d = this.gfxDestello;
@@ -573,8 +514,8 @@ Regla: ${this.celda.razonSupervisor}`,
     if (this._destello) {
       const k = 1 - (this.time.now - this._destello.inicio) / 1000 / DESTELLO_BOTON;
       if (k > 0) {
-        d.fillStyle(COLORES.espera, 0.85 * k);
-        d.fillRect(this._destello.x, this._destello.y, this._destello.ancho, this._destello.alto);
+        d.fillStyle(COLORES.espera, 0.6 * k);
+        d.fillRoundedRect(this._destello.x, this._destello.y, this._destello.ancho, this._destello.alto - 3, 8);
       } else this._destello = null;
     }
     this.aviso.setText('Brazo en camino…').setVisible(this.celda.estado('BRAZO') === 'Moviendo');
@@ -586,11 +527,7 @@ Regla: ${this.celda.razonSupervisor}`,
       this._actualizarLista();
       this._firmaHistorial = '';
     }
-    if (this._pestana !== 'automata') {
-      // Fuera de la pestaña Autómata, nada del grafo se ve ni recibe clics.
-      for (const o of [this.cabeceraBrazo, this.cabeceraLista]) o.setVisible(false);
-      this._listaVisible(false);
-    }
+    if (this._pestana !== 'automata') this._listaVisible(false);
     if (this._pestana === 'composicion') {
       this.capaConsola.setVisible(false);
       this._refrescarComposicion();
@@ -710,42 +647,44 @@ Regla: ${this.celda.razonSupervisor}`,
    * Tooltip de un botón del panel. Mouse: al pasar por encima. Táctil: mantener presionado 0,5 s (y al soltar no se pulsa).
    * Rojo o gris: la razón en 2 líneas, primero en palabras simples y debajo la formal.
    */
-  _conTooltip(rect, d, accion) {
+  _conTooltip(rect, d, accion, tecla = null) {
     let largo = null;
     let mostrado = false;
     rect.on('pointerover', (p) => { if (!p?.wasTouch) this._mostrarTip(this._textoTip(d)); });
-    rect.on('pointerout', () => { largo?.remove(); if (!mostrado) this.tip.setVisible(false); });
+    rect.on('pointerout', () => { largo?.remove(); tecla?.hundir(false); if (!mostrado) this.tip.setVisible(false); });
     rect.on('pointerdown', (p) => {
       largo?.remove();
       mostrado = false;
+      if (d.tipo !== 'gris') tecla?.hundir(true);
       if (p?.wasTouch) largo = alMantener(this, () => { mostrado = true; this._mostrarTip(this._textoTip(d)); });
     });
     rect.on('pointerup', () => {
       largo?.remove();
+      tecla?.hundir(false);
       if (mostrado) { mostrado = false; return; }
       accion();
     });
   }
 
-  /** Coloca una fila de botones (hasta 4) en la altura y. */
-  _colocarFila(lista, y) {
+  /** Coloca la fila de botones-tecla de los eventos: verde se puede, gris no, rojo bloqueado (con la razón al pasar el mouse). */
+  _colocarFila(lista) {
+    const T = this.L.teclas;
     const n = lista.length;
-    const ancho = Math.min(BOTON.ancho, (GRAFO.ancho - (n - 1) * BOTON.hueco) / Math.max(1, n));
-    const colores = { verde: COLORES.operacion, gris: COLORES.banda, rojo: COLORES.fallo };
+    const ancho = Math.min(112, (T.ancho - (n - 1) * BOTON.hueco) / Math.max(1, n));
     lista.forEach((d, i) => {
-      const x = GRAFO.x + i * (ancho + BOTON.hueco);
-      const rect = this.add.rectangle(x, y, ancho, BOTON.alto, colores[d.tipo]).setOrigin(0);
-      rect.setInteractive({ useHandCursor: d.tipo !== 'gris' });
-      // Rojo relleno con borde claro grueso; todo lo clicable se resalta con el puntero encima.
-      resaltable(rect, d.tipo === 'rojo' ? [3, COLORES.texto, 1] : [2, COLORES.texto, d.tipo === 'gris' ? 0.25 : 0.9]);
-      const texto = this.add
-        .text(x + ancho / 2, y + BOTON.alto / 2, d.etiqueta, {
-          fontFamily: 'Arial', fontSize: '10px', fontStyle: 'bold', color: d.tipo === 'gris' ? '#8794a3' : TEXTO_HEX.texto, align: 'center', wordWrap: { width: ancho - 8 },
-        })
-        .setOrigin(0.5);
-      const boton = { rect, texto, d };
-      this._conTooltip(rect, d, () => this._pulsar(d, rect));
-      this.capaBotones.add([rect, texto]);
+      const x = T.x + i * (ancho + BOTON.hueco);
+      const letra = teclaDe(this.maquinaId, d);
+      const tecla = crearTecla(this, {
+        x, y: T.y, ancho, alto: BOTON.alto, tono: TONO_BOTON[d.tipo] ?? 'gris', texto: this.enAnalisis ? d.etiqueta : this.siglas.texto(verboDe(d)), letra,
+        fuente: this.enAnalisis ? '10px' : '12px',
+      });
+      tecla.setTono(TONO_BOTON[d.tipo] ?? 'gris', d.tipo === 'gris');
+      tecla.texto.setWordWrapWidth(ancho - 8);
+      const rect = tecla.rect;
+      rect.input.cursor = d.tipo === 'gris' ? 'default' : 'pointer';
+      const boton = { rect, texto: tecla.texto, d, tecla };
+      this._conTooltip(rect, d, () => this._pulsar(d, rect), tecla);
+      this.capaBotones.add([tecla.caja, rect]);
       this.botones.push(boton);
     });
   }
@@ -764,7 +703,6 @@ Regla: ${this.celda.razonSupervisor}`,
     if (consola) {
       this.capaBotones.removeAll(true);
       this.botones = [];
-      this.cabeceraBrazo.setVisible(false);
       if (!this._consolaLista) this._construirConsola();
       this._claveConsola = '';
       this._refrescarConsola();
@@ -776,27 +714,16 @@ Regla: ${this.celda.razonSupervisor}`,
       this.capaBotones.removeAll(true);
       this.botones = [];
       this._firmaBotones = '';
-      this.cabeceraBrazo.setVisible(false);
       return;
     }
-    const { principales, brazo } = this._describirBotones();
-    const firma = JSON.stringify([principales, brazo].map((l) => l.map((d) => [d.etiqueta, d.tipo, d.tip])));
+    const { principales } = this._describirBotones();
+    const firma = JSON.stringify([this.enAnalisis, ...principales.map((d) => [d.etiqueta, d.tipo, d.tip])]);
     if (firma === this._firmaBotones) return;
     this._firmaBotones = firma;
     this.tip.setVisible(false); // los botones se rehicieron: el aviso anterior ya no corresponde
     this.capaBotones.removeAll(true);
     this.botones = [];
-    const y1 = this._yBotones;
-    this._colocarFila(principales, y1);
-    this._yLista = y1 + BOTON.alto + 8;
-    if (brazo.length > 0) {
-      const yCab = y1 + BOTON.alto + 6;
-      this.cabeceraBrazo.setPosition(12, yCab).setVisible(true);
-      this._colocarFila(brazo, yCab + 14);
-      this._yLista = yCab + 14 + BOTON.alto + 8;
-    } else {
-      this.cabeceraBrazo.setVisible(false);
-    }
+    this._colocarFila(principales);
   }
 
   // ---- Consola de reparación (CNC en Falla) ----
@@ -805,43 +732,48 @@ Regla: ${this.celda.razonSupervisor}`,
   _construirConsola() {
     this.capaConsola.removeAll(true);
     this.consola.limpiar();
-    const y0 = ACC.y; // la consola ocupa el sitio de los botones de «Acciones»
+    const C = this.L.cuerpo;
+    const dos = C.ancho > 600; // panel de abajo: el campo a la izquierda y los botones a la derecha
+    const wCampo = dos ? C.ancho / 2 - 12 : C.ancho;
+    const y0 = C.y;
     const texto = (x, y, t, estilo = {}) => {
       const o = this.add.text(x, y, t, { fontFamily: 'Arial', fontSize: '10px', color: TEXTO_HEX.texto, ...estilo });
       this.capaConsola.add(o);
       return o;
     };
-    texto(12, y0, 'Consola de reparación: la CNC está en Falla', { fontStyle: 'bold', color: TEXTO_HEX.espera });
-    const campo = this.add.rectangle(12, y0 + 14, ANCHO_UTIL, 28, COLORES.panel).setOrigin(0).setStrokeStyle(2, COLORES.maquina);
+    texto(C.x, y0, 'Consola de reparación: la CNC está en Falla', { fontStyle: 'bold', color: TEXTO_HEX.espera });
+    const campo = this.add.rectangle(C.x, y0 + 14, wCampo, 28, 0x121821).setOrigin(0).setStrokeStyle(2, COLORES.maquina);
     this.capaConsola.add(campo);
     const mono = { fontFamily: 'Courier New, monospace', fontSize: '18px', fontStyle: 'bold' };
-    this.txtPalabra = texto(20, y0 + 17, '', mono);
-    this.txtMala = texto(20, y0 + 17, '', { ...mono, color: TEXTO_HEX.fallo });
-    this.txtVacio = texto(20, y0 + 21, 'w = escribe H, C, T, R y Enter', { color: '#8794a3' });
-    this.txtEstado = texto(12, y0 + 46, '', { fontStyle: 'bold' });
-    this.txtAviso = texto(12, y0 + 59, '', { wordWrap: { width: ANCHO_UTIL } });
+    this.txtPalabra = texto(C.x + 8, y0 + 17, '', mono);
+    this.txtMala = texto(C.x + 8, y0 + 17, '', { ...mono, color: TEXTO_HEX.fallo });
+    this.txtVacio = texto(C.x + 8, y0 + 21, 'w = escribe H, C, T, R y Enter', { color: '#8794a3' });
+    this.txtEstado = texto(C.x, y0 + 46, '', { fontStyle: 'bold', wordWrap: { width: wCampo } });
+    this.txtAviso = texto(C.x, y0 + 72, '', { wordWrap: { width: wCampo } });
     this._claveConsola = '';
 
-    const boton = (x, y, ancho, etiqueta, color, accion, tip, colorTexto = TEXTO_HEX.texto) => {
-      const rect = resaltable(this.add.rectangle(x, y, ancho, BOTON.alto, color).setOrigin(0).setInteractive({ useHandCursor: true }));
-      const t = this.add.text(x + ancho / 2, y + BOTON.alto / 2, etiqueta, {
-        fontFamily: 'Arial', fontSize: '11px', fontStyle: 'bold', color: colorTexto, align: 'center',
-      }).setOrigin(0.5);
-      rect.on('pointerup', () => { if (this.consolaAbierta) { this.planta.sonidos.clic(); accion(); this._consolaSucia = true; } });
+    const boton = (x, y, ancho, etiqueta, tono, accion, tip) => {
+      const tecla = crearTecla(this, { x, y, ancho, alto: BOTON.alto, tono, texto: etiqueta, fuente: '11px' });
+      const rect = tecla.rect;
+      rect.on('pointerdown', () => tecla.hundir(true));
+      rect.on('pointerup', () => { tecla.hundir(false); if (this.consolaAbierta) { this.planta.sonidos.clic(); accion(); this._consolaSucia = true; } });
       rect.on('pointerover', () => this._mostrarTip(tip));
-      rect.on('pointerout', () => this.tip.setVisible(false));
-      this.capaConsola.add([rect, t]);
+      rect.on('pointerout', () => { tecla.hundir(false); this.tip.setVisible(false); });
+      this.capaConsola.add([tecla.caja, rect]);
     };
-    const fila1 = y0 + 88;
-    const w4 = (ANCHO_UTIL - 3 * BOTON.hueco) / 4;
+    const xB = dos ? C.x + C.ancho / 2 + 12 : C.x;
+    const wB = dos ? C.ancho / 2 - 12 : C.ancho;
+    const fila1 = dos ? y0 + 14 : y0 + 100;
+    const w4 = (wB - 3 * BOTON.hueco) / 4;
     [['H', 'home'], ['C', 'chequeo'], ['T', 'cambio'], ['R', 'reset']].forEach(([s, nombre], i) => {
-      boton(12 + i * (w4 + BOTON.hueco), fila1, w4, `${s}\n${nombre}`, COLORES.mantenimiento, () => this.consola.escribir(s), `${s}: ${COMANDOS[s]}`);
+      boton(xB + i * (w4 + BOTON.hueco), fila1, w4, `${s}\n${nombre}`, 'azul', () => this.consola.escribir(s), `${s}: ${COMANDOS[s]}`);
     });
-    const fila2 = fila1 + BOTON.alto + 4;
-    const w3 = (ANCHO_UTIL - 2 * BOTON.hueco) / 3;
-    boton(12, fila2, w3, '⌫ Borrar', COLORES.banda, () => this.consola.borrar(), 'Retroceso: quita el último comando');
-    boton(12 + w3 + BOTON.hueco, fila2, w3, '↵ Enviar', COLORES.operacion, () => this._enviar(), 'Enter: valida la palabra con la RegExp y el DFA');
-    boton(12 + 2 * (w3 + BOTON.hueco), fila2, w3, '? Ayuda (−20)', COLORES.espera, () => this.celda.pedirAyuda(this.maquinaId), 'Muestra la expresión regular 5 s y resta 20 puntos', '#161b22');
+    const fila2 = fila1 + BOTON.alto + 6;
+    const w3 = (wB - 2 * BOTON.hueco) / 3;
+    boton(xB, fila2, w3, '⌫ Borrar', 'gris', () => this.consola.borrar(), 'Retroceso: quita el último comando');
+    boton(xB + w3 + BOTON.hueco, fila2, w3, '↵ Enviar', 'verde', () => this._enviar(), 'Enter: valida la palabra con la RegExp y el DFA');
+    boton(xB + 2 * (w3 + BOTON.hueco), fila2, w3, '? Ayuda (−20)', 'dorado', () => this.celda.pedirAyuda(this.maquinaId), 'Muestra la expresión regular 5 s y resta 20 puntos');
+    this._finConsola = fila2 + BOTON.alto;
     this._consolaLista = true;
   }
 
@@ -891,15 +823,16 @@ Regla: ${this.celda.razonSupervisor}`,
     this.txtEstado
       .setText(c.fallo ? 'DFA: sin transición para ese símbolo ✗' : `DFA: ${c.estado}${c.aceptada ? '  (aceptada ✔)' : ''}   |   siguiente: ${c.esperados.join(', ') || '—'}`)
       .setColor(c.fallo ? TEXTO_HEX.fallo : c.aceptada ? TEXTO_HEX.operacion : TEXTO_HEX.texto);
+    this.txtAviso.setY(this.txtEstado.y + this.txtEstado.height + 3);
     if (ayuda) this.txtAviso.setText(`Ayuda: la palabra debe cumplir ${EXPRESION_TEXTO}  (${Math.ceil(this.celda.ayudaHasta - ahora)} s)`).setColor(TEXTO_HEX.espera);
     else if (mensaje) this.txtAviso.setText(mensaje.texto).setColor(mensaje.color);
     else this.txtAviso.setText(c.sugerencia).setColor(c.fallo ? TEXTO_HEX.fallo : TEXTO_HEX.texto);
   }
 
-  // ---- Pestañas: Autómata y Composición (solo en el HUD de las CNC) ----
+  // ---- Pestañas ----
 
   _cambiarPestana(pestana) {
-    if (pestana === this._pestana || (pestana === 'composicion' && this.tipo !== 'CNC')) return;
+    if (pestana === this._pestana || (pestana === 'composicion' && this.tipo === 'AGV')) return;
     this._pestana = pestana;
     this._aplicarPestana();
   }
@@ -912,7 +845,7 @@ Regla: ${this.celda.razonSupervisor}`,
   /** Muestra las capas de la pestaña actual y obliga a rehacer botones, consola, lista e historial. */
   _aplicarPestana() {
     const p = this._pestana;
-    for (const o of [this.gfxFijo, this.gfxNodo, this.gfxParpadeo, this.capaTextos, this.capaBotones]) o.setVisible(p === 'automata');
+    for (const o of [this.gfxFijo, this.gfxNodo, this.gfxParpadeo, this.capaTextos, this.capaBotones, this.leyenda, this.gHistorial]) o.setVisible(p === 'automata');
     this.capaAcciones.setVisible(p === 'acciones');
     if (p !== 'acciones') {
       // Los botones grandes solo existen en «Acciones» (ocultos seguirían recibiendo el puntero).
@@ -931,19 +864,13 @@ Regla: ${this.celda.razonSupervisor}`,
     this._estilizarPestanas();
   }
 
-  _estilizarPestanas() {
-    for (const [clave, p] of Object.entries(this.pestanas)) {
-      const activa = clave === this._pestana;
-      p.rect.setFillStyle(activa ? COLORES.banda : COLORES.panel);
-      fijarBorde(p.rect, activa ? 2 : 1, activa ? COLORES.texto : COLORES.maquina, 1);
-    }
-  }
-
-  /** Al abrir una máquina: pestaña «Autómata» (o la pedida); «Composición» solo existe en las CNC. */
+  /** Al abrir una máquina: pestaña «Autómata» (o la pedida); «Composición» existe en las fresadoras y en el brazo. */
   _reiniciarPestanas(pestana = 'automata') {
     this._pestana = pestana;
-    this.pestanas.composicion.rect.setVisible(this.tipo === 'CNC');
-    this.pestanas.composicion.t.setVisible(this.tipo === 'CNC');
+    const conComposicion = this.tipo !== 'AGV';
+    this.pestanas.composicion.rect.setVisible(conComposicion);
+    this.pestanas.composicion.t.setVisible(conComposicion);
+    if (this.pestanas.composicion.rect.input) this.pestanas.composicion.rect.input.enabled = conComposicion;
     this._aplicarPestana();
   }
 
@@ -993,7 +920,7 @@ Regla: ${this.celda.razonSupervisor}`,
     if (this._pestana !== 'acciones') return;
     const r = this.planta.pulsarControl(d.id, this.tipo === 'CNC' ? { cnc: this.maquinaId } : {});
     if (!r) return;
-    this._destello = { x: rect.x, y: rect.y, ancho: rect.width, alto: rect.height, inicio: this.time.now };
+    this._destello = { x: rect.x, y: rect.y, ancho: rect.width, alto: rect.height + 3, inicio: this.time.now };
     this._sucia = true;
     if (!r.ok && !r.reparar) this._mostrarTip(this._textoTip(r));
   }
@@ -1005,19 +932,22 @@ Regla: ${this.celda.razonSupervisor}`,
     const estado = this.automata.estado;
     const consola = this._modoConsola; // CNC en Falla: la consola ocupa el sitio de los botones
     const contexto = this.tipo === 'CNC' ? { cnc: id } : {};
+    const C = this.L.cuerpo;
     // Fase 2: en el panel de una CNC, además, el cambio preventivo de su herramienta (guía 5.7.2).
     const ids = c.herramientas ? [...verbosDe(id), ...verbosFase2De(id)] : verbosDe(id);
     const ds = consola ? [] : ids.map((v) => describir(c, v, contexto));
-    const columnas = ds.length > 4 ? 2 : 1;
-    const ancho = (ANCHO_UTIL - (columnas - 1) * 8) / columnas;
-    const lugar = (i) => ({ x: ACC.x + (i % columnas) * (ancho + 8), y: ACC.y + Math.floor(i / columnas) * (ACC.alto + ACC.hueco) });
+    const ancha = C.ancho > 600;
+    const columnas = ancha ? Math.min(3, Math.max(1, ds.length)) : ds.length > 3 ? 2 : 1;
+    const ancho = (C.ancho - (columnas - 1) * 8) / columnas;
+    const yBotones = C.y + 38;
+    const lugar = (i) => ({ x: C.x + (i % columnas) * (ancho + 8), y: yBotones + Math.floor(i / columnas) * (ACC.alto + ACC.hueco) });
     const firma = [estado, consola, ...ds.map((d) => `${d.verbo}|${d.tipo}|${d.tip}`)].join('#');
     if (firma !== this._firmaAccion) {
       this._firmaAccion = firma;
       const color = aspectoDe(this.tipo, estado).color;
-      this.accPunto.clear().fillStyle(color, 1).fillCircle(19, 38, 6).lineStyle(1.5, COLORES.texto, 0.9).strokeCircle(19, 38, 6);
-      this.accEstado.setText(`Estado: ${estado.replace(/_/g, ' ')}`);
-      this.accQueHace.setVisible(!consola);
+      this.accPunto.clear().fillStyle(color, 1).fillCircle(C.x + 7, C.y + 8, 6).lineStyle(1.5, COLORES.texto, 0.9).strokeCircle(C.x + 7, C.y + 8, 6);
+      this.accEstado.setPosition(C.x + 18, C.y).setText(`Estado: ${estado.replace(/_/g, ' ')}`);
+      this.accQueHace.setPosition(C.x, C.y + 18).setVisible(!consola);
       this.accBoton.removeAll(true);
       this.botonesAcc = [];
       this.tip.setVisible(false);
@@ -1025,13 +955,13 @@ Regla: ${this.celda.razonSupervisor}`,
         const { x, y } = lugar(i);
         const activo = d.tipo !== 'gris';
         const rect = this.add.rectangle(x, y, ancho, ACC.alto, COLOR_VERBO[d.tipo]).setOrigin(0).setInteractive({ useHandCursor: activo });
-        resaltable(rect, d.tipo === 'rojo' ? [3, COLORES.texto, 1] : [2, COLORES.texto, activo ? 0.9 : 0.25]);
+        resaltable(rect, d.tipo === 'rojo' ? [3, COLORES.texto, 1] : [2, CONTORNO, 1]);
         const tinta = activo ? COLORES.texto : COLORES.maquina;
         const icono = this.add.graphics();
         this._iconoVerbo(icono, d.id, x + 22, y + ACC.alto / 2, tinta);
         const colorTexto = activo ? TEXTO_HEX.texto : '#8794a3';
-        const verbo = this.add.text(x + 44, y + 5, this.enAnalisis ? d.verbo : this.siglas.texto(d.verbo), { fontFamily: 'Arial', fontSize: '15px', fontStyle: 'bold', color: colorTexto });
-        const evento = this.add.text(x + 44, y + 22, `${d.codigo} · ${d.nombre}`, { fontFamily: 'Arial', fontSize: '9px', color: colorTexto });
+        const verbo = this.add.text(x + 44, y + 5, this.enAnalisis ? d.verbo : this.siglas.texto(d.verbo), { fontFamily: 'Arial', fontSize: '14px', fontStyle: 'bold', color: colorTexto });
+        const evento = this.add.text(x + 44, y + 23, `${d.codigo} · ${d.nombre}`, { fontFamily: 'Arial', fontSize: '9px', color: colorTexto });
         const tecla = this.add.text(x + ancho - 6, y + 4, d.tecla, { fontFamily: 'Arial', fontSize: '10px', fontStyle: 'bold', color: colorTexto, backgroundColor: 'rgba(22,27,34,0.55)', padding: { x: 4, y: 1 } }).setOrigin(1, 0);
         this._conTooltip(rect, d, () => this._pulsarVerbo(d, rect));
         this.accBoton.add([rect, icono, verbo, evento, tecla]);
@@ -1051,41 +981,59 @@ Regla: ${this.celda.razonSupervisor}`,
     }
 
     // Historial: cada evento del autómata de esta máquina, uno por línea (los más nuevos abajo).
-    const yH = consola ? 256 : ACC.y + Math.ceil(ds.length / columnas) * (ACC.alto + ACC.hueco) + 4;
-    const lineas = Math.max(1, Math.floor((PANEL.alto - 26 - (yH + 16)) / 13));
+    const yH = consola ? (this._finConsola ?? C.y + 200) + 8 : yBotones + Math.ceil(ds.length / columnas) * (ACC.alto + ACC.hueco) + 4;
+    const lineas = Math.max(1, Math.floor((C.y + C.alto - (yH + 16)) / 13));
     const firmaH = `${consola}|${yH}|${c.bitacora.length}`;
     if (firmaH !== this._firmaHistorial) {
       this._firmaHistorial = firmaH;
       const filas = c.bitacora.filter((e) => e.tipo === 'automata' && e.maquina === id).slice(-lineas);
       const codigo = new Map(this.modelo.eventos.map((e) => [e.id, e.codigo]));
-      this.accCabecera.setPosition(12, yH).setText(filas.length ? `Últimos ${filas.length} eventos de ${NOMBRE_MAQUINA[id]} (los más nuevos abajo)` : 'Todavía no hay eventos en esta máquina');
-      this.accHistorial.setPosition(12, yH + 16).setText(
-        filas.map((h) => `${h.t.toFixed(1).padStart(6)} s  ${codigo.get(h.evento) ?? '?'}  ${h.evento.padEnd(16)} ${h.de} → ${h.a}`).join('\n'),
+      const ancho2 = ancha ? C.ancho : C.ancho;
+      this.accCabecera.setPosition(C.x, yH).setText(filas.length ? `Últimos ${filas.length} eventos de ${NOMBRE_MAQUINA[id]} (los más nuevos abajo)` : 'Todavía no hay eventos en esta máquina');
+      this.accHistorial.setPosition(C.x, yH + 16).setWordWrapWidth(ancho2).setText(
+        filas.map((h) => `${h.t.toFixed(1).replace('.', ',').padStart(6)} s  ${codigo.get(h.evento) ?? '?'}  ${h.evento.padEnd(16)} ${h.de} → ${h.a}`).join('\n'),
       );
+      // En el panel lateral la línea entera no cabe en 322 px: sin el nombre del evento.
+      if (this.accHistorial.width > C.ancho) {
+        this.accHistorial.setText(filas.map((h) => `${h.t.toFixed(1).replace('.', ',').padStart(6)} s ${codigo.get(h.evento) ?? '?'} ${h.de} → ${h.a}`).join('\n'));
+      }
     }
   }
 
   /** Pestaña Composición: tamaños de CNC ‖ Brazo y del sistema supervisado, y el estado compuesto actual. */
   _refrescarComposicion() {
     const c = this.celda;
-    const id = this.maquinaId;
+    // En el panel del brazo: la composición con la CNC que atiende (o la CNC 1 si está en reposo).
+    const id = this.tipo === 'CNC' ? this.maquinaId : c.atendida ?? 'CNC1';
     const sup = c.supervisores[id];
     const [q, b] = c.estadoCompuesto(id);
     const clave = claveDe([q, b]);
     const atiende = c.atendida === id;
     const deshabilitados = c.deshabilitadosPorSupervisor(id);
     const codigo = new Map([...MODELOS.cnc.eventos, ...MODELOS.brazo.eventos].map((e) => [e.id, e.codigo]));
+    const fijo = `CNC ‖ Brazo (planta): ${c.composicion.estados.length} estados, ${c.composicion.transiciones.length} transiciones
+Sistema supervisado: ${sup ? sup.estados.length : '-'} estados, ${sup ? sup.transiciones.length : '-'} transiciones
+Estado prohibido: (Fresando, Mandril_Abierto)
+Regla: ${c.razonSupervisor}`;
     const texto = [
-      `Supervisor de esta CNC: ${atiende ? `ACTIVO (el brazo atiende a ${id})` : `INACTIVO (el brazo no atiende a ${id}: sin restricción)`}`,
+      `Supervisor de ${NOMBRE_MAQUINA[id]}: ${atiende ? `ACTIVO (el brazo atiende a ${id})` : `INACTIVO (el brazo no atiende a ${id}: sin restricción)`}`,
       `¿En el sistema supervisado? ${sup.estados.includes(clave) ? 'sí ✔' : 'no ✗ (estado prohibido: solo ocurre porque el brazo atiende a la otra CNC)'}`,
       `Eventos deshabilitados ahora: ${deshabilitados.length ? deshabilitados.map((d) => `${codigo.get(d.evento)} · ${d.evento}`).join(', ') : 'ninguno'}`,
-      `Intentos bloqueados en esta CNC: ${sup.bloqueos} (−15 puntos cada uno)`,
+      `Intentos bloqueados en ${NOMBRE_MAQUINA[id]}: ${sup.bloqueos} (−15 puntos cada uno)`,
     ].join('\n');
-    const total = `${q}|${b}|${texto}`;
+    const total = `${id}|${q}|${b}|${texto}`;
     if (total === this._claveComp) return;
     this._claveComp = total;
-    this.txtCompEstado.setText(`(${q}, ${b})`).setColor(sup.estados.includes(clave) ? TEXTO_HEX.espera : TEXTO_HEX.fallo);
-    this.txtCompB.setText(texto);
+    // Lateral: todo en una columna; abajo (celular): las cifras a la izquierda y el estado compuesto a la derecha.
+    const C = this.L.cuerpo;
+    const ancha = C.ancho > 600;
+    const w = ancha ? C.ancho / 2 - 12 : C.ancho;
+    this.txtCompFijo.setPosition(C.x, C.y).setWordWrapWidth(w).setText(fijo);
+    const x2 = ancha ? C.x + C.ancho / 2 + 12 : C.x;
+    const y2 = ancha ? C.y : C.y + this.txtCompFijo.height + 10;
+    this.txtCompCab.setPosition(x2, y2).setText(`Estado compuesto actual (${NOMBRE_MAQUINA[id]}, Brazo):`);
+    this.txtCompEstado.setPosition(x2, y2 + 16).setText(`(${q}, ${b})`).setColor(sup.estados.includes(clave) ? TEXTO_HEX.espera : TEXTO_HEX.fallo);
+    this.txtCompB.setPosition(x2, y2 + 46).setWordWrapWidth(w).setText(texto);
   }
 
   _mostrarTip(texto) {
@@ -1104,25 +1052,25 @@ Regla: ${this.celda.razonSupervisor}`,
     if (!r.ok) this._mostrarTip(this._textoTip(d));
   }
 
-  // ---- Lista de eventos ----
+  // ---- Historial compacto de la pestaña «Autómata» ----
 
-  /** Últimos 10 eventos de la máquina: su palabra observada. */
+  /** Últimos eventos de la máquina (los más nuevos arriba) y su palabra observada. */
   _actualizarLista() {
     this._listaVisible(this._pestana === 'automata');
     if (this._pestana !== 'automata') return;
+    const h = this.L.historial;
+    const filasMax = Math.max(1, Math.floor((h.alto - 22) / 12));
     const eventos = this.celda.bitacora.filter((e) => e.tipo === 'automata' && e.maquina === this.maquinaId).slice(-10);
     const codigo = new Map(this.modelo.eventos.map((e) => [e.id, e.codigo]));
     const palabra = eventos.map((e) => codigo.get(e.evento)).join(' ');
-    const y = this._yLista ?? 300;
-    this.cabeceraLista.setPosition(12, y).setText(`Últimos ${eventos.length} eventos (palabra observada: ${palabra || '—'})`);
-    const filas = eventos.map((e) => ({ t: `${e.t.toFixed(1)} s`, c: codigo.get(e.evento), f: `${e.de} → ${e.a}` })).reverse();
-    this.columnas.forEach((col, k) => {
-      const x0 = 12 + k * 224;
-      const trozo = filas.slice(k * 5, k * 5 + 5);
-      col.t.setPosition(x0 + 32, y + 14).setText(trozo.map((r) => r.t).join('\n'));
-      col.c.setPosition(x0 + 40, y + 14).setText(trozo.map((r) => r.c).join('\n'));
-      col.f.setPosition(x0 + 54, y + 14).setText(trozo.map((r) => r.f).join('\n'));
-    });
+    this.cabeceraLista.setText(`Últimos eventos · palabra: ${palabra || '—'}`);
+    if (this.cabeceraLista.width > h.ancho - 16) this.cabeceraLista.setText(`Últimos eventos · palabra: …${palabra.slice(-(h.ancho > 340 ? 24 : 14))}`);
+    const filas = eventos.slice(-filasMax).reverse().map((e) => ({ t: `${e.t.toFixed(1).replace('.', ',')} s`, c: codigo.get(e.evento), f: `${e.de} → ${e.a}` }));
+    const col = this.columnas[0];
+    const y = h.y + 20;
+    col.t.setPosition(h.x + 44, y).setText(filas.map((r) => r.t).join('\n'));
+    col.c.setPosition(h.x + 52, y).setText(filas.map((r) => r.c).join('\n'));
+    col.f.setPosition(h.x + 66, y).setText(filas.map((r) => r.f).join('\n'));
   }
 
   _listaVisible(v) {
