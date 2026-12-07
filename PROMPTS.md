@@ -1359,7 +1359,7 @@ Resultado:
   diferencias y 16 de 16 criterios, `brazo` 39 de 39 (nuevo), `solapes` 131 de 131, `claro` 44 de 44, `vida` 38 de 38 (en la segunda
   corrida), `modos` 38 de 38, `movil` 67 bien, `azar juego` y `azar tutorial` sin errores ni atascos, `markov` 31 de 32 (la
   comparación de fps de siempre, con el Edge a 1–2 fps). **Pendiente:** `juego` fue detenida por falta de memoria del equipo tras 11
-  comprobaciones bien; no se volvió a lanzar.
+  comprobaciones bien; no se volvió a lanzar (se corrió aparte en el Prompt 41: 97 de 97).
 - **Arreglos encontrados al probar:** el medidor de textos no contaba el relleno del fondito de las etiquetas; la cámara guardaba un
   punto a medio camino al reabrir el panel; la placa y la X tapaban «quedan 146 s» del HUD de arriba.
 
@@ -1371,3 +1371,32 @@ Decisiones (BP-1 a BP-9 en `docs/decisiones_por_confirmar.md`):
 - Con el panel abierto las alertas se esconden; en el celular la barra de teclas se esconde bajo el panel de abajo.
 - La placa dice «Fresadora 1 · CNC 1» en Modo juego y «CNC 1 · Fresadora 1» en Modo análisis; las teclas del panel dicen el verbo en
   Modo juego y «c · cargar» en Modo análisis.
+
+
+## Prompt 41 · Funcionó (con un ajuste a la prueba)
+
+*La prueba de navegador `juego`, pendiente del Prompt 40, corrida sola con los demás programas cerrados.*
+
+Fecha: 2026-12-07
+
+```text
+Ya cerré programas. Corre la prueba de navegador "juego" sola. Si pasa, anota el
+resultado en pruebas.md y PROMPTS.md, commit "Prueba juego" y push. Si se vuelve
+a detener por memoria, déjala anotada como pendiente y no insistas.
+```
+
+Seguimiento (Claude Code preguntó qué hacer con 2 fallas de espera; el usuario eligió la opción 1: ajustar las esperas en
+`scripts/juego-navegador.mjs` como en `claro-navegador`, correrla otra vez sola y, si pasa, anotar, commit y push):
+
+```text
+1
+```
+
+Resultado:
+
+- Esta vez no se detuvo por memoria. La primera corrida llegó al final con **95 de 97** y 0 errores de página. Fallaron las dos
+  comprobaciones que leen el zoom de la cámara en la presentación del tutorial. Leía el zoom una sola vez, antes de que terminara el
+  viaje de 650 ms, y esperaba la vuelta solo 8 s, con el Edge sin ventana a pocos cuadros por segundo. El código del juego no cambió:
+  la presentación y la vista inicial siguen como cuando la prueba pasó 97 de 97.
+- Ajuste en `scripts/juego-navegador.mjs`: ahora espera la llegada de la cámara hasta 15 s y la vuelta hasta 20 s, igual que
+  `claro-navegador`. La segunda corrida, sola, pasó **97 de 97, 0 errores de página**. Anotado en `docs/pruebas.md`, sección m).

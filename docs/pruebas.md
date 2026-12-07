@@ -345,7 +345,7 @@ de memoria y el Edge sin ventana iba a 1–2 cuadros por segundo.
 | Fase 2 | `scripts/markov-navegador.mjs` | 31 de 32: la misma comparación de fps pendiente de la ronda anterior (1,9 → 1,3 fps con el Edge a 1–2 fps); en ms de CPU el panel suma ~1 ms |
 | Celular | `scripts/movil-navegador.mjs` | 67 bien, 0 errores |
 | Clics y teclas al azar | `scripts/azar-navegador.mjs juego 40 2` y `tutorial 40 2` | 0 errores y 0 atascos en los dos (51 y 33 acciones: el Edge iba a 1,1 fps) |
-| Recorrido de controles | `scripts/juego-navegador.mjs` | **Pendiente:** Claude Code la detuvo por falta de memoria del equipo tras 11 comprobaciones (las 11 bien); no se volvió a lanzar |
+| Recorrido de controles | `scripts/juego-navegador.mjs` | 97 de 97, 0 errores de página (corrida aparte, ver la nota; en esta ronda Claude Code la había detenido por falta de memoria tras 11 comprobaciones bien) |
 
 Qué comprueba `brazo-navegador`:
 
@@ -368,6 +368,11 @@ Notas:
   mientras volvía; la placa y la X subían 7 px sobre el HUD de arriba y tapaban «quedan 146 s».
 - `vida`: en la primera corrida falló «a los 3 s Rocío se va» con el Edge a ~1 fps (el código de Rocío no cambió); la segunda
   corrida pasó 38 de 38.
+- `juego` (2026-12-07, sola y con los demás programas cerrados): la primera corrida llegó al final con 95 de 97; fallaron
+  «primero la presentación de la fábrica, con la cámara en la Fresadora 2» y «Esc salta la presentación y la vista vuelve». No era
+  el juego (la presentación y la vista inicial no cambiaron desde la ronda en que pasó 97 de 97, y «Espacio pasa a la Fresadora 1»
+  sí pasó): la prueba leía el zoom una sola vez, antes de que acabara el viaje de cámara de 650 ms, y esperaba la vuelta solo 8 s.
+  Ahora espera la llegada hasta 15 s y la vuelta hasta 20 s, como `claro-navegador`. La segunda corrida pasó 97 de 97, 0 errores.
 - `solapes` y `brazo-navegador` esperan a que el panel y la cámara se queden quietos antes de medir (con pocos cuadros por segundo
   el deslizamiento de 260 ms tarda más).
 - Capturas: `docs/capturas/brazo_*.png` (ciclo del brazo, `brazo_panel_brazo`, `brazo_panel_fresadora`, `brazo_panel_carrito` y

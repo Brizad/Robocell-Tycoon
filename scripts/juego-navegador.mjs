@@ -277,12 +277,14 @@ ok('con localStorage bloqueado el título se dibuja sin errores', await ev(`${J}
 await abrir('?efectos=0');
 await ev(`${J}('Titulo')._iniciar(true)`); for (let i = 0; i < 40; i++) { await sl(500); if (await ev(`${J}('Planta').scene.isActive() && ${J}('Tutorial').scene.isActive()`)) break; } await sl(1500);
 // Presentación de la fábrica (19.16, punto D): sale sola al empezar el tutorial; Espacio avanza y Esc la salta.
-ok('tutorial: primero la presentación de la fábrica, con la cámara en la Fresadora 2', (await esperar(`${J}('Presentacion').abierto`, 8000)) && (await ev(`${J}('Planta').vista.zoom`)) > 1.5 && (await ev(`${J}('Presentacion').placa.texto.text`)) === 'Fresadora 2');
+// El viaje de la cámara es un tween (650 ms; 450 ms la vuelta): con el Edge sin ventana a 1–3 fps tarda varios segundos reales,
+// así que se espera a que la cámara llegue (como en claro-navegador) en vez de leer el zoom una sola vez.
+ok('tutorial: primero la presentación de la fábrica, con la cámara en la Fresadora 2', (await esperar(`${J}('Presentacion').abierto`, 8000)) && (await esperar(`${J}('Planta').vista.zoom > 1.5`, 15000)) && (await ev(`${J}('Presentacion').placa.texto.text`)) === 'Fresadora 2');
 await foto('17_presentacion');
 await tecla(' ', 'Space'); await sl(1200);
 ok('tutorial: Espacio pasa a la Fresadora 1', (await ev(`${J}('Presentacion').placa.texto.text`)) === 'Fresadora 1');
 await tecla('Escape', 'Escape');
-ok('tutorial: Esc salta la presentación y la vista vuelve', (await esperar(`!${J}('Presentacion').abierto && ${J}('Planta').vista.zoom === 1.1`, 8000)) && !(await ev(`${J}('MenuPausa').scene.isActive()`)));
+ok('tutorial: Esc salta la presentación y la vista vuelve', (await esperar(`!${J}('Presentacion').abierto && ${J}('Planta').vista.zoom === 1.1`, 20000)) && !(await ev(`${J}('MenuPausa').scene.isActive()`)));
 await ev(`${J}('Planta').reloj.pausar()`);
 const paso = () => ev(`${J}('Tutorial').guia.paso.id`);
 const llegar = async (id, accion) => { for (let i = 0; i < 14; i++) { if ((await paso()) === id) return true; if (accion && i % 4 === 0) await accion(); await sl(700); } return (await paso()) === id; };
