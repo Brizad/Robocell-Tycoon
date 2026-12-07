@@ -8,6 +8,12 @@ import { COLORES, POSICIONES, ALTOS, TIEMPOS } from '../config.js';
 import { aPantalla } from '../iso/proyeccion.js';
 import { oscurecer, aclarar, dibujarCilindro } from '../iso/formas.js';
 import { Entidad, valorAnimado, suave } from './Entidad.js';
+import { MEDIDAS, imagenConContorno, puntoSprite, siluetaSprite, dibujarSombra } from '../arte/sprites.js';
+
+// Sprite (sección 19.17): el brazo es una imagen plana, así que «girar» es voltearlo y achicarlo a lo ancho (escala X de 1 a −1
+// pasa por 0, como una vuelta sobre su eje) y se inclina un poco hacia arriba o hacia abajo según dónde esté lo que atiende.
+const REPOSO = { k: 0.8, angulo: -4 };
+const LARGO_PINZA = 10; // px de cada dedo de la pinza (dibujada en código)
 
 const ALTO_BASE = 14; // px: la base cilíndrica
 const ALCANCE_CELDAS = 0.9; // el brazo llega hasta nueve décimos del camino a la CNC
@@ -33,6 +39,86 @@ export class EntidadBrazo extends Entidad {
     });
     this.fijarProfundidad(this.pos.x + this.pos.y + 0.5);
     this.silueta = this._silueta();
+    if (escena.spritesListos?.brazo) this._crearSprite();
+  }
+
+  _crearSprite() {
+    const m = MEDIDAS.brazo;
+    const e = this.escena;
+    this.med = m;
+    this.base = aPantalla(this.pos.x + 0.5, this.pos.y + 0.5);
+    this.sombra = e.add.graphics().setDepth(4);
+    dibujarSombra(this.sombra, this.base.x, this.base.y + 1, 48);
+    const prof = this.cuerpo.depth - 0.1;
+    this.spBase = imagenConContorno(e, 'sprite_brazo_base', 'contorno_brazo_base', m.apoyo, m.escala);
+    this.spBase.img.setPosition(this.base.x, this.base.y).setDepth(prof);
+    this.pivote = puntoSprite(m, this.base, m.pivote.x, m.pivote.y);
+    this.spBrazo = imagenConContorno(e, 'sprite_brazo_brazo', 'contorno_brazo_brazo', m.pivote, m.escala);
+    this.spBrazo.img.setPosition(this.pivote.x, this.pivote.y).setDepth(prof + 0.03);
+    this.resaltes = [this.spBase, this.spBrazo];
+    this.silueta = siluetaSprite(m, this.base);
+  }
+
+  /** Punta de la colita de la burbuja: arriba a la derecha del brazo (no tapa a la fresadora 1, que está detrás). */
+  puntoBurbuja() {
+    return this.spBrazo ? { x: this.base.x + 70, y: this.base.y - 48 } : this.puntoIcono();
+  }
+
+  /** Pose hacia un punto de la pantalla: voltear (k < 0) si queda a la izquierda, achicar si queda arriba o abajo, inclinar. */
+  _pose(destino) {
+    const dx = destino.x - this.base.x;
+    const dy = destino.y - this.base.y;
+    const largo = Math.hypot(dx, dy) || 1;
+    const lado = dx < 0 ? -1 : 1;
+    const k = lado * Math.max(0.42, Math.abs(dx) / largo);
+    const inclinacion = Math.max(-22, Math.min(22, (Math.atan2(dy, Math.abs(dx)) * 180) / Math.PI * 0.45));
+    return { k, angulo: lado * inclinacion };
+  }
+
+  /** Dibujo con sprites: pose del brazo, pinza abierta o cerrada encima y la muñeca para las piezas que vuelan. */
+  _actualizarSprite(t) {
+    if (this.celda.atendida) this.objetivo = this.celda.atendida;
+    const m = this.med;
+    const r = suave(valorAnimado(this.alcance, t));
+    const rm = suave(valorAnimado(this.mesa, t));
+    let pose = REPOSO;
+    const mezcla = (a, b, k) => ({ k: a.k + (b.k - a.k) * k, angulo: a.angulo + (b.angulo - a.angulo) * k });
+    if (this.objetivo && r > 0) {
+      const o = POSICIONES[this.objetivo];
+      pose = mezcla(pose, this._pose(aPantalla(o.x + 0.5, o.y + 0.5)), r);
+    }
+    if (rm > 0) pose = mezcla(pose, this._pose(aPantalla(POSICIONES.MESA.x + 0.5, POSICIONES.MESA.y + 0.5)), rm);
+    // Que nunca quede de canto del todo (escala 0): se ve una franja mínima.
+    const k = Math.abs(pose.k) < 0.12 ? Math.sign(pose.k || 1) * 0.12 : pose.k;
+    const img = this.spBrazo.img;
+    img.setScale(m.escala * k, m.escala).setAngle(pose.angulo);
+    // Muñeca en el mundo: vector del pivote a la muñeca, escalado y girado como la imagen.
+    const a = (pose.angulo * Math.PI) / 180;
+    const vx = (m.muneca.x - m.pivote.x) * m.escala * k;
+    const vy = (m.muneca.y - m.pivote.y) * m.escala;
+    const w = { x: this.pivote.x + vx * Math.cos(a) - vy * Math.sin(a), y: this.pivote.y + vx * Math.sin(a) + vy * Math.cos(a) };
+    // Pinza: dos dedos hacia afuera (hacia donde mira el brazo), más cortos si el brazo está de canto.
+    const lado = Math.sign(k);
+    const largo = LARGO_PINZA * (0.55 + 0.45 * Math.abs(k));
+    const dir = { x: Math.cos(a) * lado, y: Math.sin(a) * lado };
+    const nor = { x: -dir.y, y: dir.x };
+    const abre = 1.6 + 4.2 * suave(valorAnimado(this.pinza, t));
+    const g = this.cuerpo;
+    g.clear();
+    g.fillStyle(0x1a1206, 1).fillCircle(w.x, w.y, 4.4);
+    g.fillStyle(0x8a94a3, 1).fillCircle(w.x, w.y, 3);
+    for (const s of [-1, 1]) {
+      const raiz = { x: w.x + nor.x * s * 2, y: w.y + nor.y * s * 2 };
+      const codo = { x: raiz.x + dir.x * largo * 0.45 + nor.x * s * abre, y: raiz.y + dir.y * largo * 0.45 + nor.y * s * abre };
+      const punta = { x: codo.x + dir.x * largo * 0.55 - nor.x * s * abre * 0.35, y: codo.y + dir.y * largo * 0.55 - nor.y * s * abre * 0.35 };
+      g.lineStyle(4.5, 0x1a1206, 1).lineBetween(raiz.x, raiz.y, codo.x, codo.y).lineBetween(codo.x, codo.y, punta.x, punta.y);
+      g.lineStyle(2.5, this.hover ? 0xc9d1d9 : 0x9aa4b2, 1).lineBetween(raiz.x, raiz.y, codo.x, codo.y).lineBetween(codo.x, codo.y, punta.x, punta.y);
+    }
+    this._muneca = { x: w.x + dir.x * largo, y: w.y + dir.y * largo };
+    this._estadoDibujado = this.automata.estado;
+    this.sucia = false;
+    this.redibujarIcono(t);
+    this.actualizarResalte();
   }
 
   alCambiarEstado(e) {
@@ -93,6 +179,7 @@ export class EntidadBrazo extends Entidad {
   }
 
   actualizar(t) {
+    if (this.spBrazo) return this._actualizarSprite(t);
     const g = this.cuerpo;
     const { hombro, codo, muneca } = this._geometria(t);
     g.clear();
@@ -124,12 +211,18 @@ export class EntidadBrazo extends Entidad {
   }
 
   destruir() {
+    for (const sp of [this.spBase, this.spBrazo]) {
+      sp?.img.destroy();
+      sp?.contorno?.destroy();
+    }
+    this.sombra?.destroy();
     this._bajaAGV();
     super.destruir();
   }
 
   /** El ícono queda fijo a un lado de la base, así nunca se encima con el de la CNC que el brazo atiende. */
   puntoIcono() {
+    if (this.spBrazo) return { x: this.base.x + 30, y: this.base.y - 40 };
     const base = aPantalla(this.pos.x + 0.5, this.pos.y + 0.5, ALTOS.BRAZO);
     return { x: base.x + 26, y: base.y - 4 };
   }

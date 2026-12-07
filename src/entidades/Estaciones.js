@@ -49,7 +49,7 @@ export class Estaciones {
     const rotulos = etiquetasEntregas(c.pedidos, estados);
     for (const [agv, it] of Object.entries(this.items)) {
       // AND-join: el AGV espera en la estación y la transición no está habilitada.
-      const aviso = estados[agv] === 'Esperando' ? textoEsperaAGV(c.faltantes(it.cfg.transicion)) : '';
+      let aviso = estados[agv] === 'Esperando' ? textoEsperaAGV(c.faltantes(it.cfg.transicion)) : '';
       // Entrega de metal que trae este AGV (libre en su base): cuenta regresiva con color.
       const i = rotulos.findIndex((r) => r.agv === agv);
       let pedido = '';
@@ -60,6 +60,8 @@ export class Estaciones {
         color = HEX_NIVEL[cuenta.nivel];
       }
       if (this.escena.enAnalisis === false) pedido = ''; // Modo juego: la cuenta de la entrega ya está en las tarjetas del HUD
+      const juego = this.escena.enAnalisis === false;
+      if (juego) aviso = ''; // Modo juego (sección 19.17): lo dice la burbuja del carrito («Espera robot» / «Espera mesa»)
       const clave = `${aviso}|${pedido}|${color}`;
       if (clave === it.clave) continue;
       it.clave = clave;

@@ -124,7 +124,11 @@ export class Presentacion extends Phaser.Scene {
     this.tweens.killTweensOf(this.planta.vista);
     const vista = this.planta.vista;
     // El tween de vuelta lo lleva la planta (esta escena se detiene ya).
-    this.planta.tweens.add({ targets: vista, ...this._vistaPrevia, duration: 450, ease: 'Cubic.easeInOut', onUpdate: () => this.planta._aplicarVista() });
+    const previa = { ...this._vistaPrevia };
+    this.planta.tweens.add({
+      targets: vista, ...previa, duration: 450, ease: 'Cubic.easeInOut', onUpdate: () => this.planta._aplicarVista(),
+      onComplete: () => { Object.assign(vista, previa); this.planta._aplicarVista(); }, // exacta (el tween deja decimales sueltos)
+    });
     for (const k of this._ocultas) this.scene.setVisible(true, k);
     if (!this._pausaPrevia) this.planta.reloj.reanudar();
     this.scene.stop();

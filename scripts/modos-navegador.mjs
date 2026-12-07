@@ -49,7 +49,7 @@ const modo = () => ev(`${J}('Planta').modoVista`);
 // Qué se ve del HUD y del mapa en este momento.
 const VISTA = `(()=>{const H=${J}('HUDGeneral');const P=${J}('Planta');
   const textosMapa=P.children.list.filter(o=>o.type==='Text'&&o.visible&&o.text&&o.depth<500).map(o=>o.text);
-  return {k:H.txtK.visible,fichas:H.fichasG.visible&&H.fichasTextos.some(t=>t.visible),radarNombre:H.radarNombre.visible,radarMini:H.radarMini.visible,
+  return {k:H.txtK.visible,fichas:H.fichasG.visible&&H.fichasTextos.some(t=>t.visible),radarNombre:H.radarNombres.some(t=>t.visible),radarMini:H.radarMini.visible,
     markov:H.botonMarkov.rect.visible,log:H.botonLog.rect.visible,insp:H.botonInspector.rect.visible,red:H.botonRed.rect.visible,
     indicador:!!H.indicadorMarkov?.g.visible,boton:H.botonModo.rect.visible,textoBoton:H.botonModo.texto.text,
     mapa:[...new Set(textosMapa)].sort()};})()`;
@@ -67,7 +67,7 @@ ok('Modo juego: el radar es un solo círculo (sin M0, M1… ni el mini-grafo)', 
 ok('Modo juego: sin los botones Markov, Log, Insp. y Red', !v.markov && !v.log && !v.insp && !v.red);
 ok('Modo juego: el botón dice «Modo análisis (O)»', v.boton && v.textoBoton.replace('\n', ' ') === 'Modo análisis (O)', JSON.stringify(v.textoBoton));
 const soloCuatro = v.mapa.filter((x) => !/^[+−-]?\d/.test(x)); // fuera de números flotantes (+100) y cuentas
-ok('Modo juego: en el mapa solo Fresadora 1, Fresadora 2, Brazo robot y Mesa (nombres sencillos, 19.16)', ['Brazo robot', 'Fresadora 1', 'Fresadora 2', 'Mesa'].every((x) => soloCuatro.includes(x)) && !soloCuatro.some((x) => /^(AGV \d|S\d|D\d|Entrada|Piezas terminadas|\d+\/\d+)$/.test(x)), soloCuatro.join(', '));
+ok('Modo juego: en el mapa solo las etiquetas Fresadora 1, Fresadora 2, Brazo, Mesa, Carrito 1 y Carrito 2 (nombres sencillos, 19.16 y 19.17)', ['Brazo', 'Carrito 1', 'Carrito 2', 'Fresadora 1', 'Fresadora 2', 'Mesa'].every((x) => soloCuatro.includes(x)) && !soloCuatro.some((x) => /^(AGV \d|S\d|D\d|Entrada|Piezas terminadas|\d+\/\d+)$/.test(x)), soloCuatro.join(', '));
 await foto('juego');
 // Pasar el mouse por un rótulo escondido lo muestra (S1).
 const s1 = await ev(`(()=>{const P=${J}('Planta');const t=P.tecnicos.find(o=>o.type==='Text'&&o.text==='S1');P.etiquetas.mover(t.x,t.y+t.height/2);return P.etiquetas.texto.visible?P.etiquetas.texto.text:''})()`);
@@ -116,7 +116,7 @@ ok('y el botón «Modo análisis (O)» otra vez a Modo análisis', (await modo()
 await ev(`(()=>{const h=${J}('HUDMaquina');h.abrir('CNC2','CNC 2');return 1})()`); await cuadros(4);
 const lado = await ev(`JSON.stringify({x:${J}('HUDGeneral').botonModo.rect.x,panel:${J}('HUDMaquina').panelX})`);
 const L = JSON.parse(lado);
-ok('con el panel de una máquina a la derecha el botón del modo pasa a su izquierda', L.panel > 480 ? L.x + 66 <= L.panel : L.x === 886, lado);
+ok('el botón del modo queda arriba a la derecha (sección 19.17: el panel de la máquina empieza en y 56 y no lo tapa)', L.x === 862, lado);
 await foto('analisis_panel');
 await ev(`${J}('HUDMaquina').cerrar()`); await cuadros(2);
 

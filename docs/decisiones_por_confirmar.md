@@ -183,3 +183,17 @@ indicado.
 | CJ-9 | Pestañas del panel de máquina | Empiezan en x 150 (antes 72) en los dos modos | El título «Fresadora 1 (CNC)» se encimaba con «Autómata» |
 | CJ-10 | Presentación del tutorial | Sale una vez por partida al empezar el tutorial; los carritos se presentan juntos, con la cámara entre los dos | El pedido nombra «carritos» como una parada |
 | CJ-11 | Mockups y dibujos de máquinas que agregó el equipo (`docs/mockups/`, `public/img/brazo, carrito, fresadora, mesa.webp`) | No se versionan en este commit ni se usan en el código; `docs/mockups/` queda fuera del ZIP completo | Las tarjetas usan recortes de `fondo_inicio.webp`, como pide el punto C; con los mockups el ZIP completo pasaba de 25 MB (27,9) |
+
+## Partida estilo juego (GDD, sección 19.17)
+
+| N.º | Duda | Decisión | Motivo |
+|---|---|---|---|
+| PJ-1 | ¿Qué fresadora se voltea? | La **Fresadora 1** (escala x negativa); la 2 queda como viene | En el sprite la ventana mira al frente-derecha: así las dos miran al brazo |
+| PJ-2 | Brazo que «rota o se inclina» con una sola imagen | Se parte en base y brazo; el brazo gira y se estira alrededor de un pivote sobre la base, y la pinza (borrada de la imagen) se dibuja con código | Con una imagen fija no se ve a qué fresadora atiende ni si la pinza está abierta |
+| PJ-3 | Contorno brillante de selección | Anillo amarillo hecho una vez como textura (no un filtro de brillo) | Los filtros de Phaser 4 costaban varios ms por cuadro con 6 máquinas |
+| PJ-4 | Íconos `◎` en Modo juego | Se quitan (los dice la burbuja); en Modo análisis siguen igual | El pedido pide burbujas en vez de círculos y textos técnicos en análisis |
+| PJ-5 | Botón del modo | Fijo arriba a la derecha (x 862) | Antes se corría a la izquierda del panel de máquina; el HUD nuevo deja sitio y el panel empieza más abajo |
+| PJ-6 | Barra de teclas en una fila | Brazo 6, fresadoras 2 + herramientas 2, carritos 2 y Controlador, centrados; fichas y alertas suben a y 400 | El mockup la pone centrada abajo; las fichas solo se ven en Modo análisis |
+| PJ-7 | «Turno con la hora del día» | Cada turno es una jornada de 8 h desde las 06:00 (14:00 y 22:00), escalada a la duración del turno, en pasos de 10 min | El pedido no da horas; el tiempo real del turno sigue en «⏱ m:ss» |
+| PJ-8 | Sprites y mockup en el repositorio | Se versionan `public/img/*.webp` (los usa el juego) y los 4 mockups de `docs/mockups/` | Revierte CJ-11: se versionan los sprites y todo `docs/mockups/`; los mockups siguen fuera del ZIP para que quede liviano |
+| PJ-9 | Teclas de Modo análisis (Markov, Log, Insp., Red) | En el borde izquierdo (x 8–120, y 396–486) y las fichas a su derecha (x 124–476) | El panel de Markov (x 160–800, y 70–470) tapaba «Markov» y «Log» y en el celular no se podía cerrar con otro toque |

@@ -236,6 +236,9 @@ Distribución del panel de una CNC, de arriba hacia abajo:
 
 ## 8. HUD general (zonas)
 
+> Desde la sección 16 (Prompt 39) las zonas cambiaron: HUD de arriba en paneles caricatura, barra de teclas centrada abajo
+> (y 490–534), fichas y alertas sobre ella (y 400–482) y el botón del modo arriba a la derecha. La tabla de abajo queda como historia.
+
 | Zona | Posición | Contenido |
 |---|---|---|
 | Arriba izquierda | x 8–124, y 8–48 | Reloj (s restantes; rojo y parpadeando en los últimos 30 s), turno y velocidad. A su derecha, los botones de pantalla completa, ayuda y altavoz (x 126–258) y x1, x2 y x4 (x 258–390) |
@@ -455,3 +458,84 @@ Mismo estilo que `fondo_inicio.webp`: **caricatura retro** con contorno grueso `
 Los recortes de las tarjetas salen de la misma imagen (`RECORTES_FABRICA`, en píxeles de 1920 × 1081): fresadora (250, 350,
 420 × 284), brazo (780, 320, 440 × 297), carrito (380, 690, 310 × 209) y mesa (712, 730, 488 × 330). Sin imagen, cada tarjeta muestra
 un ícono grande.
+
+## 16. Partida estilo juego: sprites, piso, burbujas y teclas (GDD, sección 19.17)
+
+Guía visual: `docs/mockups/mockup_partida.png`. Mismo estilo caricatura retro del menú (sección 15): contorno `#1a1206`, sombra
+abajo, amarillo `#ffc12e`. **Solo cambia la piel:** los estados los siguen diciendo los autómatas y se dibujan **encima** con código.
+
+### 16.1 Sprites de las máquinas (generados con IA)
+
+Cuatro imágenes nuevas en `public/img/`, **generadas con IA** con fondo transparente, en webp (30–42 KB cada una). Se cargan con
+rutas relativas (`src/arte/sprites.js`, `SPRITES`); si una no carga, esa máquina usa el dibujo en código de antes.
+
+| Sprite | Archivo | Escala | Apoyo (px del archivo) | Qué se dibuja encima con código |
+|---|---|---|---|---|
+| Fresadora | `fresadora.webp` | 0,21 | (262, 436) | Torre de luz (verde Libre/Fresando, amarillo Cargado/Terminado, rojo parpadeando en Falla), brillo de la ventana al fresar, chispas, humo y tinte rojo en Falla, halo amarillo pulsante con la herramienta en Alerta_Vibracion |
+| Brazo | `brazo.webp` | 0,23 | (215, 392) | Se parte en base y brazo; el brazo gira alrededor del pivote (215, 328) hacia la fresadora que atiende o la mesa (tween de la pose) y la pinza de dos dedos se dibuja abierta o cerrada según el estado |
+| Carrito | `carrito.webp` | 0,15 | (282, 352) | Se voltea según hacia dónde viaja; la caja de metal es una textura aparte que se oculta (y vuela a la mesa) al descargar |
+| Mesa | `mesa.webp` | 0,15 | (254, 360) | Nada: es fija |
+
+- La ventana de la fresadora mira al frente-derecha: la **Fresadora 1 se voltea** (escala x negativa alrededor del apoyo) y las dos
+  miran al brazo.
+- Profundidad isométrica: cada sprite va en `10 + x + y` de su celda (como las cajas de antes); sombra elíptica oscura debajo.
+- **Resalte**: contorno amarillo `#ffc12e` (un anillo de 3 px hecho una vez como textura, no un filtro, que es caro) al pasar el
+  mouse, al seleccionar y en el destello de un evento.
+- Etiqueta oscura bajo cada máquina (Modo juego): píldora `#242a33` con contorno, sombra y texto blanco 11 px: Fresadora 1, Fresadora 2,
+  Brazo, Mesa, Carrito 1, Carrito 2. En Modo análisis siguen los nombres técnicos.
+
+### 16.2 Piso de fábrica
+
+| Elemento | Aspecto |
+|---|---|
+| Baldosas | Tablero de dos grises con bisel (borde claro arriba, oscuro abajo) |
+| Franjas de seguridad | Amarillo y negro, en anillo (radio 0,85 celdas) alrededor del brazo y en marco alrededor de cada fresadora |
+| Ruta de los carritos | Banda oscura con raya amarilla punteada (8 px cada 14) y flechas `›` que avanzan con el tiempo de la simulación (18 px/s) |
+| Borde de la planta | Línea oscura de 4 px y amarilla de 2 px |
+| Luz | Dos elipses cálidas muy suaves en el centro de la planta |
+| Cámara | `VISTA_INICIAL` = zoom 1,1 y 28 px hacia abajo: menos piso vacío, sin cortar las máquinas |
+
+### 16.3 Burbujas (Modo juego)
+
+En vez de los círculos `◎`: burbuja blanca con contorno de 3 px, sombra y colita hacia la máquina, con un ícono y texto corto
+(`src/burbujas.js` decide qué dice; `src/entidades/Burbujas.js` la dibuja). Fondo según el tono: normal blanco, listo `#fff4cc`,
+alerta `#f3e6ff`, fallo `#ffe0dc`.
+
+| Máquina | Textos |
+|---|---|
+| Fresadora | «✋ Falta bloque», «📦 Bloque dentro», «▶️ Fresar: G», «⚙️ Fresando» con barra de progreso, «✅ Pieza lista», «⚠️ ¡Dañada! R», «🔧 Vibra: V», «🔧 ¡Rota! V» |
+| Brazo | «➡️ En camino», «✋ Pinza abierta», «✊ Pinza cerrada» (en reposo no hay burbuja) |
+| Carrito | «🚚 En camino», «📦 Descargando», «⏳ Espera robot», «⏳ Espera mesa», «📦 ¡Metal! W» |
+
+La burbuja de la máquina bajo el mouse se esconde (ahí sale la etiqueta amarilla). En Modo análisis no hay burbujas: quedan los íconos
+técnicos de siempre.
+
+### 16.4 Barra de teclas (abajo, centrada)
+
+Una fila en y 490 (44 px de alto), centrada en los 960 px (`barraTeclas` en `src/disposicion.js`; sin cadenas de Markov se quitan las
+teclas de herramienta y se vuelve a centrar). Cada botón es una **tecla caricatura** (`src/escenas/teclaJuego.js`): contorno de 2 px,
+sombra de 3 px abajo, cara con bisel y brillo; **se hunde 3 px al pulsar** y la letra va en una esquinita oscura.
+
+| Grupo | Color | Teclas |
+|---|---|---|
+| Brazo | naranja `#ffaa45` | Z X A D S C |
+| Fresadoras | verde `#52d97c` | F G (con luz de estado y barra de progreso) |
+| Herramienta | morado | V (con el ícono de la herramienta) |
+| Carritos | azul `#5aa6f5` | Q W |
+| Sistema | gris | Controlador de celda (−150) |
+
+Gris apagado cuando no se puede usar, **rojo** cuando el supervisor la bloquea, dorado para «Reparar».
+
+### 16.5 HUD de arriba
+
+Paneles redondeados con contorno grueso y sombra (`panelCaricatura`). De izquierda a derecha: **«TURNO 1 · 06:10»** (la hora del día
+avanza 8 h por turno) y **«⏱ 2:53»**; teclas ⏸/▶, 🔊/🔇, ?, ⛶, x1 x2 x4 x8 (la velocidad activa en verde, la pausa en dorado);
+**★ puntaje** dorado con «Piezas 2/6» y su barra naranja con brillo y una división por pieza; el **radar como una luz** con halo y
+brillo (en Modo análisis, a su lado los últimos 3 marcados); y el botón **«Modo análisis (O)»** azul (verde «Modo juego (O)» en
+análisis), siempre en x 862.
+
+### 16.6 Rocío en la partida
+
+Sus frases salen abajo a la izquierda (x 10, y 404) en su **marco circular dorado** (radio 30, cara feliz o preocupada) con el globo
+blanco a la derecha, sobre la barra de teclas sin taparla. Las alertas van abajo a la derecha (x 570–952), también sobre la barra.
+

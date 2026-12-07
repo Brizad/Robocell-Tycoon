@@ -1,5 +1,6 @@
 // Rótulos de la planta (docs/GDD.md, sección 18.19):
-//  - Nombres fijos de las máquinas: "CNC 1", "CNC 2", "Brazo", "AGV 1" y "AGV 2" (el del AGV lo sigue por su ruta). "Mesa" lo pone el Escenario.
+//  - Nombres fijos de las máquinas: "CNC 1", "CNC 2", "Brazo", "Mesa", "AGV 1" y "AGV 2" (el del AGV lo sigue por su ruta). En Modo
+//    juego (sección 19.17) son etiquetas oscuras con contorno bajo cada máquina: Fresadora 1, Fresadora 2, Brazo, Mesa, Carrito 1 y 2.
 //  - Textos flotantes en el sitio del evento: "+100 pieza", "+40 metal", "−15 bloqueado", "−20 entrega perdida". Suben y se
 //    desvanecen con un tween.
 // Solo muestran lo que ya pasó en el modelo: no cambian reglas ni puntajes.
@@ -10,7 +11,14 @@ import { etiquetaPuntos } from '../textos.js';
 import { NOMBRE_JUEGO } from '../nombres.js';
 
 const PROFUNDIDAD = 420;
-const NOMBRES = { CNC1: 'CNC 1', CNC2: 'CNC 2', BRAZO: 'Brazo', AGV1: 'AGV 1', AGV2: 'AGV 2' };
+const NOMBRES = { CNC1: 'CNC 1', CNC2: 'CNC 2', BRAZO: 'Brazo', MESA: 'Mesa', AGV1: 'AGV 1', AGV2: 'AGV 2' };
+// Modo juego: el nombre sencillo y corto que pide la sección 19.17 («Brazo», no «Brazo robot»: la etiqueta va bajo la máquina).
+const NOMBRES_JUEGO = { ...NOMBRE_JUEGO, BRAZO: 'Brazo' };
+// Distancia (px) del punto de apoyo de cada sprite al borde de arriba de su etiqueta.
+const BAJO = { CNC: 16, BRAZO: 12, MESA: 18, AGV: 12 };
+// La Fresadora 1 está justo detrás del brazo: su etiqueta se corre a la izquierda para no tapar el brazo.
+const CORRER = { CNC1: { x: -40, y: -2 } };
+const sumar = (p, dy) => ({ x: p.x, y: p.y + dy });
 const SIN_MAQUINA = aPantalla(9.5, 4.5, 30); // puntos que no son de una máquina (pedido vencido, deadlock): entre las dos estaciones
 
 export class Rotulos {
@@ -40,17 +48,24 @@ export class Rotulos {
   }
 
   /** Dónde va el nombre de cada máquina (punto de arriba y al centro del rótulo). */
-  _posicion(id) {
+  _posicion(id, analisis) {
+    if (id === 'MESA') {
+      const p = POSICIONES.MESA;
+      return this.escena.spritesListos?.mesa ? sumar(aPantalla(p.x + 0.5, p.y + 0.5), BAJO.MESA) : aPantalla(p.x + 0.5, p.y + 1.05);
+    }
     if (id.startsWith('CNC')) {
       const p = POSICIONES[id];
-      return aPantalla(p.x + 0.5, p.y + 1.05); // bajo la cara del frente, como los rótulos del Escenario
+      if (!this.escena.spritesListos?.fresadora) return aPantalla(p.x + 0.5, p.y + 1.05);
+      const c = sumar(aPantalla(p.x + 0.5, p.y + 0.5), BAJO.CNC);
+      return { x: c.x + (CORRER[id]?.x ?? 0), y: c.y + (CORRER[id]?.y ?? 0) };
     }
     if (id === 'BRAZO') {
       const c = aPantalla(POSICIONES.BRAZO.x + 0.5, POSICIONES.BRAZO.y + 0.5);
-      return { x: c.x, y: c.y + 9 };
+      return { x: c.x, y: c.y + (this.escena.spritesListos?.brazo ? BAJO.BRAZO : 9) };
     }
-    // AGV: a la derecha del carrito, siguiéndolo por la ruta.
+    // AGV: en Modo juego bajo el carrito; en Modo análisis a su derecha (debajo va «Espera el robot» de las estaciones).
     const e = this.entidades().find((q) => q.id === id);
+    if (!analisis && e.base) return sumar(e.base, BAJO.AGV);
     const c = aPantalla(e.fx, e.fy, ALTOS.AGV);
     return { x: c.x + 30, y: c.y - 6 };
   }
@@ -59,24 +74,31 @@ export class Rotulos {
   actualizar() {
     // Con la vista de la red de Petri activa los nombres se esconden: allí mandan los rótulos de lugares y transiciones.
     const visible = !this.escena.vistaRed?.activa;
-    // Modo juego (GDD 19.13): solo CNC 1, CNC 2 y Brazo (y Mesa, del Escenario); los AGV, al pasar el mouse.
     const analisis = this.escena.enAnalisis !== false;
-    const pos = Object.keys(NOMBRES).filter((id) => analisis || !id.startsWith('AGV')).map((id) => [id, this._posicion(id)]);
-    for (const id of Object.keys(NOMBRES)) if (!analisis && id.startsWith('AGV')) this.textos[id].setVisible(false);
+    const pos = Object.keys(NOMBRES).map((id) => [id, this._posicion(id, analisis)]);
     const clave = `${visible}|${analisis}|` + pos.map(([, p]) => `${Math.round(p.x)},${Math.round(p.y)}`).join('|');
     if (clave === this._clave) return;
     this._clave = clave;
-    this.fondo.clear();
-    this.fondo.fillStyle(COLORES.panel, 0.7);
+    const f = this.fondo;
+    f.clear();
     for (const [id, p] of pos) {
       const t = this.textos[id];
-      // Modo juego (sección 19.16): «Fresadora 1», «Brazo robot»; Modo análisis: «CNC 1», «Brazo».
-      const nombre = analisis ? NOMBRES[id] : NOMBRE_JUEGO[id];
+      const nombre = analisis ? NOMBRES[id] : NOMBRES_JUEGO[id];
       if (t.text !== nombre) t.setText(nombre);
       t.setVisible(visible);
       if (!visible) continue;
-      t.setPosition(p.x, p.y + 2);
-      this.fondo.fillRoundedRect(p.x - t.width / 2 - 4, p.y, t.width + 8, t.height + 4, 3);
+      if (analisis) {
+        t.setFontSize(10).setPosition(p.x, p.y + 2);
+        f.fillStyle(COLORES.panel, 0.7);
+        f.fillRoundedRect(p.x - t.width / 2 - 4, p.y, t.width + 8, t.height + 4, 3);
+      } else {
+        // Etiqueta caricatura: fondo casi negro, contorno oscuro grueso y sombra abajo.
+        t.setFontSize(11).setPosition(p.x, p.y + 3);
+        const [x, y, w, h] = [p.x - t.width / 2 - 7, p.y, t.width + 14, t.height + 6];
+        f.fillStyle(0x000000, 0.35).fillRoundedRect(x, y + 2, w, h, h / 2);
+        f.fillStyle(0x1a1206, 1).fillRoundedRect(x - 1.5, y - 1.5, w + 3, h + 3, (h + 3) / 2);
+        f.fillStyle(0x242a33, 0.95).fillRoundedRect(x, y, w, h, h / 2);
+      }
     }
   }
 

@@ -1,12 +1,13 @@
-// Zona de alertas del HUD general: abajo a la derecha, x 540 a 952 y y 450 a 532 (docs/arte.md, sección 8).
+// Zona de alertas del HUD general: abajo a la derecha, sobre la barra de teclas (ZONAS.alertas; docs/arte.md, secciones 8 y 16).
 // Muestra los últimos avisos del núcleo (falla del husillo, puntos de la reparación, ayuda...). Cada aviso guarda dos textos: el
 // simple (Modo juego) y el formal (Modo análisis); se dibuja el del modo actual (docs/GDD.md, sección 19.13).
 
-import { COLORES, TEXTO_HEX } from '../config.js';
+import { TEXTO_HEX } from '../config.js';
 import { textoAlerta } from '../textos.js';
 import { MODO_ANALISIS } from '../vista.js';
+import { ZONAS } from '../disposicion.js';
 
-const ZONA = { x: 540, y: 450, ancho: 412, alto: 82 };
+const ZONA = ZONAS.alertas;
 const LINEAS = 4;
 const DURACION = 9000; // ms de reloj de pared que dura cada aviso en pantalla
 
@@ -55,8 +56,8 @@ export class Alertas {
   actualizar() {
     const ahora = this.escena.time.now;
     this.avisos = this.avisos.filter((a) => a.hasta > ahora);
-    this._ajustarFondo(this.avisos.length);
     const clave = this.modo() === MODO_ANALISIS ? 'analisis' : 'juego';
+    this._ajustarFondo(this.avisos.length, clave);
     this.textos.forEach((t, i) => {
       const a = this.avisos[i];
       // Modo juego (sección 19.16): nombres sencillos, con la sigla solo la primera vez en la pantalla (la del HUD).
@@ -72,18 +73,21 @@ export class Alertas {
   }
 
   /** Sin avisos la zona es un recuadro pequeño con "Sin alertas"; con avisos crece lo justo hacia arriba. */
-  _ajustarFondo(n) {
-    if (n === this._lineas) return;
-    this._lineas = n;
+  _ajustarFondo(n, modo = 'analisis') {
+    if (`${n}|${modo}` === this._lineas) return;
+    this._lineas = `${n}|${modo}`;
     const alto = n === 0 ? 24 : 10 + n * 19;
     const ancho = n === 0 ? 90 : ZONA.ancho;
     const y0 = ZONA.y + ZONA.alto - alto;
     this.fondo.clear();
-    this.fondo.fillStyle(COLORES.panel, n === 0 ? 0.5 : 0.75);
-    this.fondo.fillRect(ZONA.x, y0, ancho, alto);
-    this.fondo.lineStyle(1, COLORES.banda, n === 0 ? 0.5 : 1);
-    this.fondo.strokeRect(ZONA.x, y0, ancho, alto);
-    this.vacio.setVisible(n === 0).setPosition(ZONA.x + 8, y0 + 5);
+    // Sección 19.17: en Modo juego, sin avisos no se dibuja nada (la planta queda libre); con avisos, un panel redondeado.
+    const vacioOculto = n === 0 && modo === 'juego';
+    if (!vacioOculto) {
+      this.fondo.fillStyle(0x000000, 0.3).fillRoundedRect(ZONA.x, y0 + 3, ancho, alto, 8);
+      this.fondo.fillStyle(0x1a1206, 1).fillRoundedRect(ZONA.x - 2, y0 - 2, ancho + 4, alto + 4, 9);
+      this.fondo.fillStyle(0x1d2430, n === 0 ? 0.7 : 0.95).fillRoundedRect(ZONA.x, y0, ancho, alto, 8);
+    }
+    this.vacio.setVisible(n === 0 && !vacioOculto).setPosition(ZONA.x + 8, y0 + 5);
     this.textos.forEach((t, i) => t.setPosition(ZONA.x + 8, y0 + 5 + i * 19));
   }
 

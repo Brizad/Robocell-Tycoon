@@ -1,6 +1,6 @@
-// Escena de arranque: carga las 3 imágenes del título y de la Ing. Rocío, crea los servicios compartidos (reloj y aleatorio)
-// y pasa al título. Las máquinas y los tokens se dibujan en código; las imágenes (generadas con IA) se usan solo en el título,
-// la historia, las misiones, los diálogos y los resultados (docs/GDD.md, sección 19.15). Si una no carga, el juego sigue sin ella.
+// Escena de arranque: carga las 3 imágenes del título y de la Ing. Rocío y los 4 sprites de las máquinas, crea los servicios compartidos (reloj y aleatorio)
+// y pasa al título. Las imágenes (generadas con IA) se usan en el título, la historia, las misiones, los diálogos y los
+// resultados (docs/GDD.md, sección 19.15) y, desde la sección 19.17, como piel de las máquinas en la partida. Si una no carga, el juego sigue sin ella.
 
 import { COLORES, TEXTO_HEX, ANCHO, ALTO, SEMILLA, VELOCIDADES } from '../config.js';
 import { Reloj } from '../sed/reloj.js';
@@ -9,6 +9,7 @@ import { Partida } from '../sed/partida.js';
 import { Sonidos } from '../audio/sonidos.js';
 import { camaraLogica } from './camara.js';
 import { cargarImagenes } from './personaje.js';
+import { cargarSprites } from '../arte/sprites.js';
 
 export class Arranque extends Phaser.Scene {
   constructor() {
@@ -24,6 +25,7 @@ export class Arranque extends Phaser.Scene {
     this.load.on('progress', (f) => { barra.width = 240 * f; });
     this.load.once('complete', () => texto.setText('¡Listo!'));
     cargarImagenes(this);
+    cargarSprites(this); // fresadora, brazo, carrito y mesa (sección 16 de docs/arte.md)
   }
 
   create() {

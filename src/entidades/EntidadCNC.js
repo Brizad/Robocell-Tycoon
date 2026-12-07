@@ -10,6 +10,14 @@ import { oscurecer, aclarar, puntosPrisma, dibujarPrisma, siluetaPrisma } from '
 import { Entidad, valorAnimado, suave } from './Entidad.js';
 import { dibujarHerramienta, colorHerramienta, mezclar } from '../arte/herramienta.js';
 import { NOMBRE_ESTADO_HERRAMIENTA } from '../textos.js';
+import { MEDIDAS, imagenConContorno, imagenAnillo, puntoSprite, siluetaSprite, dibujarSombra } from '../arte/sprites.js';
+
+// Sección 19.17: la ventana del sprite mira al frente-derecha. La CNC 2 (a la izquierda del brazo) ya lo mira así; la CNC 1 (detrás
+// del brazo) se voltea para que su ventana quede de cara al brazo y a la mesa, y las dos enmarquen la celda.
+export const VOLTEAR_CNC = { CNC1: true, CNC2: false };
+// Luz encendida de la torre según el estado: verde Libre/Fresando, amarillo Cargado/Terminado, rojo Falla.
+const LUZ = { Libre: 'operacion', Fresando: 'operacion', Cargado: 'espera', Terminado: 'espera', Falla: 'fallo' };
+const AMARILLO = 0xffc12e;
 
 const TWEEN_COLOR_MS = 300;
 const ETIQUETA_MS = 1200;
@@ -26,6 +34,7 @@ export class EntidadCNC extends Entidad {
     this.pr = puntosPrisma(this.pos.x, this.pos.y, 1, 1, ALTOS.CNC);
     this.silueta = siluetaPrisma(this.pr);
     this.fijarProfundidad(this.pos.x + this.pos.y);
+    if (escena.spritesListos?.fresadora) this._crearSprite();
     this.puerta = { desde: 0, hasta: 0, t0: 0, dur: 0 }; // 0 = abierta, 1 = cerrada
     // Fase 2: herramienta de esta CNC (si la partida usa la cadena).
     const h = celda.herramientas;
@@ -34,6 +43,93 @@ export class EntidadCNC extends Entidad {
       if (e.tipo === 'markov' && e.maquina === id) this._cambioHerramienta(e.hacia);
       if (e.tipo === 'restaurado') this._cambioHerramienta(h.estado(id), false);
     }) : () => {};
+  }
+
+  /** Sprite de la fresadora (sección 19.17) con su sombra, su contorno y el brillo de la alerta de vibración. */
+  _crearSprite() {
+    const m = MEDIDAS.fresadora;
+    const e = this.escena;
+    this.med = m;
+    this.voltear = VOLTEAR_CNC[this.id];
+    this.base = aPantalla(this.pos.x + 0.5, this.pos.y + 0.5);
+    const prof = this.cuerpo.depth - 0.05;
+    this.sombra = e.add.graphics().setDepth(4);
+    dibujarSombra(this.sombra, this.base.x, this.base.y + 2, 74);
+    this.brilloAlerta = imagenAnillo(e, 'brillo_fresadora', 'sprite_fresadora', m.apoyo)
+      .setPosition(this.base.x, this.base.y).setScale(m.escala * (this.voltear ? -1 : 1), m.escala).setDepth(prof - 0.02)
+      .setTint(AMARILLO).setVisible(false);
+    this.sp = imagenConContorno(e, 'sprite_fresadora', 'contorno_fresadora', m.apoyo, m.escala);
+    this.sp.img.setPosition(this.base.x, this.base.y).setScale(m.escala * (this.voltear ? -1 : 1), m.escala).setDepth(prof);
+    this.resaltes = [this.sp];
+    this.silueta = siluetaSprite(m, this.base, this.voltear);
+  }
+
+  /** Punta de la colita de la burbuja de Modo juego: sobre la torre de luz. */
+  puntoBurbuja() {
+    return this.sp ? { x: this.base.x, y: this.base.y - 86 } : this.puntoIcono();
+  }
+
+  /** Punto del sprite (píxeles del archivo) en el mundo. */
+  punto(x, y) {
+    return puntoSprite(this.med, this.base, x, y, this.voltear);
+  }
+
+  /** Donde salen las chispas (punta del husillo, en la ventana) y el humo (techo). */
+  puntoChispas() {
+    if (!this.sp) {
+      const c = aPantalla(this.pos.x + 0.5, this.pos.y + 0.5, ALTOS.CNC);
+      return { x: c.x, y: c.y - 14 };
+    }
+    return this.punto(this.med.husillo.x, this.med.husillo.y);
+  }
+
+  puntoHumo() {
+    if (!this.sp) {
+      const c = aPantalla(this.pos.x + 0.5, this.pos.y + 0.5, ALTOS.CNC);
+      return { x: c.x, y: c.y - 10 };
+    }
+    return this.punto(this.med.humo.x, this.med.humo.y);
+  }
+
+  /** Por cuadro, sobre el sprite: luces de la torre, brillo de la ventana, parpadeo rojo y brillo de la alerta. */
+  _dibujarEstado(t) {
+    const g = this.cuerpo;
+    const m = this.med;
+    const q = this.automata.estado;
+    const ahora = this.escena.time.now;
+    g.clear();
+    // Torre de luz: la del estado brilla; las otras se apagan (en Falla, la roja parpadea).
+    const encendida = LUZ[q];
+    const parpadeo = q !== 'Falla' || Math.floor(ahora / 250) % 2 === 0;
+    const r = m.radioLuz * m.escala;
+    for (const [nombre, p] of Object.entries(m.luces)) {
+      const c = this.punto(p.x, p.y);
+      if (nombre === encendida && parpadeo) {
+        const color = COLORES[nombre];
+        g.fillStyle(color, 0.35).fillCircle(c.x, c.y, r * 2.4);
+        g.fillStyle(aclarar(color, 0.35), 1).fillCircle(c.x, c.y, r * 1.15);
+        g.fillStyle(0xffffff, 0.8).fillCircle(c.x - r * 0.3, c.y - r * 0.3, r * 0.4);
+      } else {
+        g.fillStyle(0x1a1206, 0.6).fillCircle(c.x, c.y, r * 1.05);
+      }
+    }
+    // Ventana: brilla mientras fresa (late) y se ve roja en la falla.
+    const ventana = m.ventana.map(([x, y]) => this.punto(x, y));
+    if (q === 'Fresando') {
+      g.fillStyle(0xfff4c2, 0.22 + 0.16 * Math.sin(ahora / 90)).fillPoints(ventana, true);
+    } else if (q === 'Falla') {
+      g.fillStyle(COLORES.fallo, parpadeo ? 0.4 : 0.15).fillPoints(ventana, true);
+    } else if (q === 'Terminado') {
+      g.fillStyle(COLORES.celda, 0.25).fillPoints(ventana, true);
+    }
+    // Falla: todo el sprite parpadea en rojo.
+    if (q === 'Falla' && parpadeo) this.sp.img.setTint(0xff9a8a);
+    else this.sp.img.clearTint();
+    // Alerta de vibración (Markov): brillo amarillo que late alrededor de la máquina.
+    const alerta = this.herr?.estado === 'Alerta_Vibracion';
+    this.brilloAlerta.setVisible(alerta);
+    if (alerta) this.brilloAlerta.setAlpha(0.55 + 0.4 * Math.sin(ahora / 160));
+    void t;
   }
 
   /** La cadena cambió el estado de la herramienta: tween de color, etiqueta flotante y efectos (solo muestran el modelo). */
@@ -82,8 +178,12 @@ export class EntidadCNC extends Entidad {
     this.escena.time.delayedCall(1700, () => p.destroy());
   }
 
-  /** Centro del círculo de la herramienta en pantalla. */
+  /** Centro del círculo de la herramienta en pantalla. En Modo juego va pegado a la máquina (la burbuja ocupa el techo). */
   puntoHerramienta() {
+    if (this.sp && this.conBurbujas) {
+      const p = this.punto(108, 250);
+      return { x: p.x, y: p.y };
+    }
     const p = this.puntoIcono();
     return { x: p.x + DESPLAZAMIENTO_HERRAMIENTA.x, y: p.y + DESPLAZAMIENTO_HERRAMIENTA.y };
   }
@@ -112,6 +212,10 @@ export class EntidadCNC extends Entidad {
 
   destruir() {
     this._bajaHerr();
+    this.sp?.img.destroy();
+    this.sp?.contorno?.destroy();
+    this.brilloAlerta?.destroy();
+    this.sombra?.destroy();
     super.destruir();
   }
 
@@ -129,6 +233,14 @@ export class EntidadCNC extends Entidad {
   }
 
   actualizar(t) {
+    if (this.sp) {
+      this._dibujarEstado(t);
+      this._estadoDibujado = this.automata.estado;
+      this.sucia = false;
+      this.redibujarIcono(t);
+      this.actualizarResalte();
+      return;
+    }
     if (t < this.puerta.t0 + this.puerta.dur + 0.05) this.sucia = true; // la puerta se está moviendo
     super.actualizar(t);
   }
@@ -177,6 +289,10 @@ export class EntidadCNC extends Entidad {
   }
 
   puntoIcono() {
+    if (this.sp) {
+      const p = this.punto(this.med.techo.x, this.med.techo.y);
+      return { x: p.x - 18, y: p.y - 6 };
+    }
     // El ícono mide 16 px y queda centrado 8 px sobre la máquina (docs/arte.md, sección 5).
     const c = aPantalla(this.pos.x + 0.5, this.pos.y + 0.5);
     return { x: c.x, y: c.y - ALTOS.CNC - 8 - 14 - 8 };

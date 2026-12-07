@@ -1248,3 +1248,36 @@ el modelo, récord = tabla con −175, etiqueta, presentación y que el núcleo 
 `test/disposicion.test.js` (menú y «Cómo jugar» sin encimarse y dentro de 960 × 540), `scripts/claro-navegador.mjs` (menú con
 flechas, W S, Enter y Esc, «Cómo jugar», nombres en los dos modos, etiqueta, presentación y celular) y `scripts/solapes-navegador.mjs`
 (menú, submenú, puntajes, las 3 pestañas, la presentación y la etiqueta, en 960 × 540 y en el celular).
+
+### 19.17 Partida estilo juego: sprites, piso, burbujas, teclas y HUD
+
+La **partida** se ve como videojuego, en el mismo estilo caricatura retro del menú, siguiendo `docs/mockups/mockup_partida.png`.
+**No cambian reglas, modelos (autómatas, red de Petri, Markov), puntaje, teclas ni el log**: todo lo nuevo solo lee la Celda. Detalle
+visual en `docs/arte.md`, sección 16; decisiones PJ-1 a PJ-9 en `docs/decisiones_por_confirmar.md`.
+
+1. **Máquinas con sprites generados con IA** (`public/img/fresadora.webp`, `brazo.webp`, `carrito.webp`, `mesa.webp`, fondo
+   transparente; `src/arte/sprites.js`). Rutas relativas; si una imagen no carga, se usa el dibujo en código de antes. A escala de la
+   rejilla isométrica, con sombra y el orden de profundidad de siempre. La Fresadora 1 se voltea para que las dos miren al brazo. Los
+   estados van **encima, con código**: torre de luz de la fresadora (verde Libre o Fresando, amarillo Cargado o Terminado, rojo Falla),
+   brillo de la ventana y chispas al fresar, humo y parpadeo rojo en Falla, halo amarillo en Alerta_Vibracion; el brazo gira hacia la
+   fresadora que atiende (o la mesa) y su pinza se dibuja abierta o cerrada; el carrito se voltea según su dirección y su caja de metal
+   se oculta al descargar. Etiqueta oscura con el nombre sencillo bajo cada máquina y contorno amarillo al pasar el mouse o seleccionar.
+2. **Piso de fábrica**: baldosas con bisel, franjas amarillas y negras alrededor del brazo y de cada fresadora, ruta de los carritos
+   punteada en amarillo con flechas que avanzan, borde amarillo de la planta y luz cálida. La cámara se acerca (zoom 1,1) sin cortar nada.
+3. **Burbujas** (`src/burbujas.js`, sin Phaser): sobre cada máquina, burbuja blanca con contorno grueso, ícono y texto corto: «Falta
+   bloque», «Fresando» con barra de progreso, «Pieza lista», «¡Dañada! R», «Vibra: V», «Espera robot», «Espera mesa»… La tecla sale de
+   la misma tabla que la barra. **En Modo análisis** se mantienen los íconos y textos técnicos.
+4. **Barra de teclas** centrada abajo (y 490): teclas caricatura que se hunden al pulsar, por grupo: brazo naranja, fresadoras verde,
+   herramienta morado, carritos azul, sistema gris. Gris apagado si no se puede usar, rojo si el supervisor la bloquea; la letra en la
+   esquina. Sin cadenas de Markov la barra se vuelve a centrar sin las teclas V.
+5. **HUD de arriba** en paneles redondeados: «TURNO 1 · 06:10» con la hora del día (8 h por turno), el tiempo como reloj «⏱ 2:53»,
+   íconos ⏸ ▶ 🔊 🔇 ? ⛶ y x1–x8, ★ puntaje, «Piezas 2/6» con barra con brillo, el radar como una luz y el botón «Modo análisis (O)»,
+   siempre arriba a la derecha (el panel de una máquina empieza en y 56 y ya no lo tapa).
+6. **Rocío** habla abajo a la izquierda en su marco circular dorado con su globo, sobre la barra de teclas sin taparla.
+7. **Rendimiento:** 0,27 ms de JS por cuadro en la partida, 0,38 ms con el panel abierto y 0,40 ms con una falla (presupuesto a 60 fps:
+   16,7 ms). Los contornos son texturas hechas una vez, no filtros.
+
+**Pruebas:** `test/partida.test.js` (burbujas desde el modelo y sin cambiarlo, sprites con rutas relativas y de menos de 400 KB, hora y
+reloj), `test/disposicion.test.js` y `test/controles.test.js` (barra centrada sin encimarse, botón del modo arriba, vista inicial) y
+los scripts de navegador de siempre, actualizados (colores por grupo en `tipo` y `tono`, zoom 1,1).
+

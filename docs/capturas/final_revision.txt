@@ -94,7 +94,7 @@ ok    presentacion_4: ningún texto se encima con otro
 ok    presentacion_5: ningún texto se sale de la pantalla 
 ok    presentacion_5: ningún texto se encima con otro 
 ok    al terminar la presentación la vista vuelve a la de siempre 
-ok    etiqueta de la máquina: dentro de la pantalla Fresadora 2 · corta el metal · herramienta: Vibra [220,149,264,21,true,{"zoom":1,"sx":0,"sy":0}]
+ok    etiqueta de la máquina: dentro de la pantalla Fresadora 2 · corta el metal · herramienta: Vibra [232,140.9090909090909,240,19.090909090909093,true,{"zoom":1.1,"sx":0,"sy":-28}]
 ok    el tutorial empieza en Modo juego aunque el jugador eligió Modo análisis 
 ok    tutorial_planta: ningún texto se sale de la pantalla 
 ok    tutorial_planta: ningún texto se encima con otro 

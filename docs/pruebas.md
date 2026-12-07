@@ -287,3 +287,43 @@ Notas:
 - Con el Edge propio del equipo abierto, el Edge sin ventana bajó a 2–3 cuadros por segundo: los scripts esperan condiciones (la
   vista que vuelve, el logo que baja, la tarjeta nueva) en vez de tiempos fijos.
 - Capturas de esta ronda: `docs/capturas/claro_*.png` y `docs/capturas/final_*.png`.
+
+## l) Partida estilo juego: sprites, piso, burbujas, teclas y HUD (GDD 19.17)
+
+Las pruebas de navegador se corrieron **una por una** (servidor y Edge sin ventana cerrados entre cada una) porque el equipo andaba
+corto de memoria.
+
+| Prueba | Script | Resultado |
+|---|---|---|
+| Pruebas unitarias | `npm test` | 257 de 257. Nueva: `test/partida.test.js` (burbujas desde el modelo y sin cambiarlo, sprites con rutas relativas y de menos de 400 KB, hora del turno y reloj); actualizadas las de disposición (barra centrada, botón del modo, vista inicial) |
+| Modelo de la Fase 1 y 2 | `npm run pruebas` | 68 comparaciones sin diferencias; 16 de 16 criterios |
+| Textos encimados o fuera de pantalla | `scripts/solapes-navegador.mjs` | 131 de 131 (960 × 540 y celular, Modo juego y Modo análisis) |
+| Recorrido de controles | `scripts/juego-navegador.mjs` | 97 comprobaciones bien, 0 errores de página (el estado de cada tecla se lee en `tipo` y `tono`) |
+| Juego más claro | `scripts/claro-navegador.mjs` | 44 de 44 |
+| Vida de videojuego | `scripts/vida-navegador.mjs` | 38 de 38 |
+| Modos de vista | `scripts/modos-navegador.mjs` | 38 de 38 |
+| Fase 2 | `scripts/markov-navegador.mjs` | 31 de 32 en la última corrida (ver notas); la sección 5.7.4 sola, 4 de 4 (χ² = 4,869, gl = 4, p = 0,301) |
+| Celular | `scripts/movil-navegador.mjs` | 67 bien, 0 errores |
+| Clics y teclas al azar | `scripts/azar-navegador.mjs juego` y `tutorial` | Juego: 198 acciones, 0 errores, 0 atascos. Tutorial: 0 errores, el guion llega al último paso; 1 «QUIETO» (ver notas) |
+| Costo por cuadro | `update` de Planta y los HUD, 600 cuadros | 0,27 ms en la partida, 0,38 ms con el panel de máquina abierto y 0,40 ms con una falla (presupuesto a 60 fps: 16,7 ms) |
+
+Notas:
+- **Pendiente:** `markov` marcó «el panel de Markov abierto no baja los fps» (3,7 → 1,9 fps) en una corrida en que el Edge sin ventana
+  iba a 1 fps de principio a fin (equipo sin memoria libre). En ms de CPU por cuadro el panel suma unos 1 ms (2,6 a 4,3 ms en total).
+  La misma comprobación pasó en la corrida anterior (15,2 y 12,3 fps). No se repitió para no forzar la memoria.
+- **Arreglo en la prueba de Markov:** la sección 5.7.3 forzaba la herramienta de la CNC 1 a Alerta_Vibracion para ver el aviso y no la
+  devolvía; el paso siguiente salía de un estado al que la cadena no llegó y la chi-cuadrado de 5.7.4 contaba una transición imposible
+  (p = 0). Ahora se devuelve el estado. El modelo (`src/sed/`) no cambió.
+- **Arreglo de disposición encontrado al probar en el celular:** el panel de Markov (x 160–800, y 70–470) tapaba las teclas «Markov»
+  y «Log», así que un segundo toque no lo cerraba. Las 4 teclas de Modo análisis (Markov, Log, Insp., Red) pasaron al borde izquierdo
+  (x 8–120) y las fichas a su derecha.
+- **Arreglo:** el retrato de Rocío en la partida no recordaba su ánimo (`foto.animo`); `vida` lo detectó.
+- `azar tutorial`: el tutorial termina a propósito en un deadlock y la pantalla de game over espera un clic en un botón; con el Edge
+  a ~10 fps hubo pocas acciones al azar (79 a 152) y ninguna cayó en un botón en 40 s. Se comprobó aparte que un clic real en
+  «Reintentar desde el último marcado verde» cierra el game over y quita el deadlock.
+- `solapes`: en una corrida la portada del celular midió el logo aún bajando (y −9); la captura muestra el logo en su sitio y en la
+  corrida final pasó 131 de 131.
+- `claro`: la prueba movía el mouse a (480, 20) para «salir de la máquina»; ahí está ahora la tecla x8 del HUD. Se usa un punto de piso
+  vacío.
+- Capturas de esta ronda: `docs/capturas/final_*.png`, `vida_*.png` y `fase2_*.png`.
+

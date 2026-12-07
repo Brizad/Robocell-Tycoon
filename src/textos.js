@@ -279,6 +279,25 @@ export function horaTurno(indice) {
   return HORAS_TURNO[Math.max(0, Math.min(HORAS_TURNO.length - 1, indice))];
 }
 
+/**
+ * Hora del día dentro del turno (sección 19.17): el turno empieza a su hora (06:00, 14:00 o 22:00) y sus segundos de simulación
+ * cubren las 8 horas del turno. Cada 10 minutos de la fábrica.
+ * @returns {string} «HH:MM»
+ */
+export function horaDelDia(indice, ahora, duracion) {
+  const inicio = Number(horaTurno(indice).slice(0, 2));
+  const k = duracion > 0 ? Math.min(1, Math.max(0, ahora / duracion)) : 0;
+  const minutos = Math.floor((inicio * 60 + k * 8 * 60) / 10) * 10;
+  const h = Math.floor(minutos / 60) % 24;
+  return `${String(h).padStart(2, '0')}:${String(minutos % 60).padStart(2, '0')}`;
+}
+
+/** Segundos como reloj «m:ss» (2:36). */
+export function relojMinutos(segundos) {
+  const s = Math.max(0, Math.floor(segundos));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
 /** Frase de Rocío sobre el reto del turno (tarjeta de misión). Sale de los parámetros del turno: si cambian, cambia la frase. */
 export function fraseMision(parametros, indice) {
   if (parametros.parejas) {
@@ -341,7 +360,7 @@ export const CREDITOS = {
   curso: 'Modelado y Simulación de SED',
   universidad: 'Universidad de Pamplona',
   anio: 2026,
-  imagenes: 'Imágenes de título y personaje generadas con IA',
+  imagenes: 'Imágenes de título, personaje y máquinas generadas con IA',
   sonido: 'Música y sonidos sintetizados con Web Audio · Motor Phaser 4',
 };
 

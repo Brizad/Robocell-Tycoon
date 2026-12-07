@@ -123,9 +123,12 @@ if (secciones === 'all' || secciones.includes('573')) {
   ok('5.7.3: clic derecho sobre la CNC 1 abre su cadena', (await ev(`${J}('PanelMarkov').abierto`)) && (await ev(`${J}('PanelMarkov').estadoPanel.cnc`)) === 'CNC1');
   await tecla('m', 'KeyM');
   // Aviso amarillo: con la herramienta en Alerta_Vibracion el riesgo en 3 pasos es 0,657 ≥ 0,50.
-  await ev(`(()=>{const h=${J}('Planta').celda.herramientas;h.cadenas.CNC1._i=2;return 1})()`); await cuadros(4);
+  // Se fuerza el estado solo para ver el aviso y luego se devuelve: si no, el paso siguiente saldría de un estado al que la cadena no
+  // llegó y la prueba chi-cuadrado de 5.7.4 contaría una transición imposible.
+  await ev(`(()=>{const h=${J}('Planta').celda.herramientas;window.__iPrevio=h.cadenas.CNC1._i;h.cadenas.CNC1._i=2;return 1})()`); await cuadros(4);
   ok('5.7.3: aviso amarillo del indicador con P(Ruptura en 3) ≥ 0,50', JSON.stringify(await ev(`${J}('HUDGeneral').avisoMarkov`)).includes('CNC1'));
   await foto('573_aviso_amarillo');
+  await ev(`(()=>{${J}('Planta').celda.herramientas.cadenas.CNC1._i=window.__iPrevio;return 1})()`);
   await ev(`(()=>{${J}('Planta').reloj.reanudar();return 1})()`);
 }
 

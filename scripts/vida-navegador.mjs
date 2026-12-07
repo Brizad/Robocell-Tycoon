@@ -1,6 +1,6 @@
 // Vida de videojuego en el navegador (docs/GDD.md, sección 19.15) con Edge sin ventana (CDP), contra el servidor de desarrollo:
 //   - Portada: la imagen de la fábrica, el logo y «Presiona cualquier tecla»; una tecla real pasa al menú y pide el nombre.
-//   - Créditos (R): integrantes, curso, universidad, año y «Imágenes de título y personaje generadas con IA».
+//   - Créditos (R): integrantes, curso, universidad, año y «Imágenes de título, personaje y máquinas generadas con IA».
 //   - Historia (la primera vez por jugador): texto letra por letra, Espacio completa y avanza, la cara cambia, Esc salta.
 //   - Tarjeta de misión: hora del turno, meta y frase de Rocío; Esc la salta y el reloj corre.
 //   - Rocío en la partida: solo en Modo juego, 3 s en pantalla; «quedan 30 s»; música más rápida al final y callada con N.
@@ -80,7 +80,7 @@ ok('menú (19.16): el jugador arriba a la derecha y solo JUGAR, TUTORIAL y MÁS;
 await foto('menu');
 await tecla('r');
 const cred = await ev(`${J}('Titulo').panelCreditos.list.filter(o=>o.type==='Text').map(o=>o.text).join(' | ')`);
-ok('R abre los créditos con integrantes, curso, universidad, año y la nota de IA', (await titulo('panelCreditos.visible')) && ['Brian Acevedo', 'Brayan Amado', 'Manuel Carvajal', 'Modelado y Simulación de SED', 'Universidad de Pamplona · 2026', 'Imágenes de título y personaje generadas con IA'].every((x) => cred.includes(x)), cred);
+ok('R abre los créditos con integrantes, curso, universidad, año y la nota de IA', (await titulo('panelCreditos.visible')) && ['Brian Acevedo', 'Brayan Amado', 'Manuel Carvajal', 'Modelado y Simulación de SED', 'Universidad de Pamplona · 2026', 'Imágenes de título, personaje y máquinas generadas con IA'].every((x) => cred.includes(x)), cred);
 await foto('creditos');
 await tecla('Escape');
 ok('Esc cierra los créditos', !(await titulo('panelCreditos.visible')));

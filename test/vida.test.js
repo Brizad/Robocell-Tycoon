@@ -112,7 +112,7 @@ test('créditos: integrantes, curso, universidad, año y la nota de las imágene
   assert.equal(CREDITOS.curso, 'Modelado y Simulación de SED');
   assert.equal(CREDITOS.universidad, 'Universidad de Pamplona');
   assert.equal(CREDITOS.anio, 2026);
-  assert.equal(CREDITOS.imagenes, 'Imágenes de título y personaje generadas con IA');
+  assert.equal(CREDITOS.imagenes, 'Imágenes de título, personaje y máquinas generadas con IA');
 });
 
 test('la historia sale una sola vez POR jugador (queda guardado) y sin almacenamiento no lanza errores', () => {
@@ -202,9 +202,11 @@ test('Rocío en la partida y la tarjeta de misión no tapan el HUD, los botones 
   const rocio = { ...ROCIO_JUEGO };
   assert.ok(dentro(mision) && dentro(rocio));
   // En Modo juego no se ven las fichas (zona de Rocío); todo lo demás del HUD sí cuenta.
+  // Tampoco las teclas Markov, Log, Insp. y Red: solo están en Modo análisis, donde Rocío no habla (sección 19.13).
   const hud = { ...ZONAS };
   delete hud.fichas;
-  for (const [nombre, z] of [...Object.entries(hud), ...Object.entries(BOTONES)]) {
+  const botones = Object.entries(BOTONES).filter(([nombre]) => !['markov', 'log', 'inspector', 'red'].includes(nombre));
+  for (const [nombre, z] of [...Object.entries(hud), ...botones]) {
     assert.ok(!choca(rocio, z), `Rocío tapa ${nombre}`);
     assert.ok(!choca(mision, z), `la misión tapa ${nombre}`);
   }

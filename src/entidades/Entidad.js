@@ -6,6 +6,8 @@ import { dibujarIcono } from '../arte/iconos.js';
 
 const PROFUNDIDAD_BASE = 10; // las entidades se dibujan encima del suelo y los muros
 const PROFUNDIDAD_ICONOS = 300; // los íconos quedan por encima de todas las máquinas
+const AMARILLO = 0xffc12e; // contorno de selección (el mismo amarillo de los botones caricatura)
+const DESTELLO_MS = 700;
 
 /** Interpolación lineal en el tiempo de simulación: {desde, hasta, t0, dur}. */
 export function valorAnimado(a, t) {
@@ -36,6 +38,10 @@ export class Entidad {
     this.hover = false;
     this.sucia = true;
     this._estadoDibujado = null;
+    // Sprites (sección 19.17): contornos que se encienden con el mouse, la selección o un cambio de estado.
+    this.resaltes = [];
+    this.seleccionada = false;
+    this._destello = -Infinity;
     // La Celda avisa de cada cambio de estado: aquí solo se anota que hay que redibujar.
     this._baja = celda.alCambiar((e) => {
       if (e.tipo === 'automata' && e.maquina === this.id) this.alCambiarEstado(e);
@@ -74,9 +80,33 @@ export class Entidad {
     this.redibujarIcono(t);
   }
 
+  /** Destello amarillo del contorno (0,7 s) al cambiar de estado. Devuelve falso si la máquina no tiene sprite. */
+  destellar() {
+    if (!this.resaltes.length) return false;
+    this._destello = this.escena.time.now;
+    return true;
+  }
+
+  /** Contorno amarillo del sprite: fijo con el mouse encima o seleccionada; se apaga solo tras un destello. */
+  actualizarResalte() {
+    if (!this.resaltes.length) return;
+    const k = (this.escena.time.now - this._destello) / DESTELLO_MS;
+    const alfa = this.hover || this.seleccionada ? 1 : k >= 0 && k < 1 ? 1 - k * k : 0;
+    for (const r of this.resaltes) {
+      r.sincronizar();
+      r.contorno?.setVisible(alfa > 0).setAlpha(alfa).setTint(AMARILLO);
+    }
+  }
+
+  /** Modo juego (sección 19.17): las burbujas reemplazan a los discos de estado. */
+  get conBurbujas() {
+    return this.escena.enAnalisis === false;
+  }
+
   /** Dibuja el ícono del estado actual en su punto. */
   redibujarIcono(t) {
     this.iconos.clear();
+    if (this.conBurbujas) return;
     const { x, y } = this.puntoIcono(t);
     const a = this.aspecto;
     dibujarIcono(this.iconos, a.icono, x, y, a.color, t);

@@ -287,7 +287,7 @@ export class Titulo extends Phaser.Scene {
       etiqueta(168, 'CURSO'),
       e(186, `${CREDITOS.curso}\n${CREDITOS.universidad} · ${CREDITOS.anio}`, { lineSpacing: 3 }),
       etiqueta(240, 'ARTE'),
-      e(258, `${CREDITOS.imagenes} (la Ing. Rocío y el fondo del título). La partida se dibuja en código.`, { fontSize: '13px' }),
+      e(258, `${CREDITOS.imagenes}. Los estados, el piso y el HUD se dibujan en código.`, { fontSize: '13px' }),
       etiqueta(318, 'SONIDO'),
       e(336, CREDITOS.sonido, { fontSize: '13px' }),
     ];

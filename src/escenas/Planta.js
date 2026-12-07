@@ -27,6 +27,7 @@ import { Etiquetas } from '../entidades/Etiquetas.js';
 import { VistaRed } from '../entidades/VistaRed.js';
 import { Piezas } from '../entidades/Piezas.js';
 import { Efectos } from '../entidades/Efectos.js';
+import { Burbujas } from '../entidades/Burbujas.js';
 import { Logros } from '../sed/logros.js';
 import { camaraLogica } from './camara.js';
 import { alternarPantallaCompleta } from '../pantalla.js';
@@ -34,6 +35,8 @@ import { guardarLogros, registrarPuntaje, jugadorActual, modoVistaGuardado, guar
 import { MODO_ANALISIS, modoInicial, otroModo } from '../vista.js';
 import { DESCRIPCION_MAQUINA } from '../textos.js';
 import { etiquetaMaquina } from '../nombres.js';
+import { prepararSprites } from '../arte/sprites.js';
+import { VISTA_INICIAL } from '../disposicion.js';
 
 const ALTO_MURO = ALTOS.MURO; // px (docs/arte.md, sección 3)
 const ZOOM_MIN = 0.8;
@@ -84,7 +87,8 @@ export class Planta extends Phaser.Scene {
   create() {
     camaraLogica(this);
     // Vista de la planta en coordenadas lógicas (zoom alrededor del centro de 960x540); _aplicarVista la pasa a la cámara real.
-    this.vista = { zoom: 1, sx: 0, sy: 0 };
+    // Sección 19.17: la cámara empieza un poco más cerca (sin piso vacío y sin cortar ninguna máquina, el HUD ni la barra).
+    this.vista = { ...VISTA_INICIAL };
     // Servicios creados en Arranque.
     this.reloj = this.registry.get('reloj');
     this.reloj.reiniciar();
@@ -105,6 +109,7 @@ export class Planta extends Phaser.Scene {
 
     this.cameras.main.setBackgroundColor(COLORES.panel);
     this.cameras.main.fadeIn(350, 22, 27, 34); // transición desde el título o los resultados
+    this._aplicarVista();
     this._dibujarSuelo();
     this._dibujarMuros();
     this._crearCelda();
@@ -144,6 +149,7 @@ export class Planta extends Phaser.Scene {
       this.piezas.destruir();
       this.efectos.destruir();
       this.rotulos.destruir();
+      this.burbujas.destruir();
       this.racha.destruir();
       this.sonidos.zumbido(false);
       this.sonidos.ambiente(false);
@@ -193,7 +199,12 @@ export class Planta extends Phaser.Scene {
     }
     const texto = this._textoEtiqueta(id);
     let p;
-    if (id.startsWith('AGV')) {
+    const ent = this.entidades.find((q) => q.id === id);
+    if (ent?.puntoBurbuja && this.spritesListos?.[id.startsWith('CNC') ? 'fresadora' : id.startsWith('AGV') ? 'carrito' : 'brazo']) {
+      // Sección 19.17: en el sitio de la burbuja de la máquina (mientras el mouse está encima, la burbuja se esconde).
+      const q = ent.puntoBurbuja();
+      p = { x: q.x, y: q.y - 4 };
+    } else if (id.startsWith('AGV')) {
       const e = this.entidades.find((q) => q.id === id);
       p = aPantalla(e.fx, e.fy, ALTOS.AGV + 30);
     } else {
@@ -212,18 +223,43 @@ export class Planta extends Phaser.Scene {
 
   // ---- Dibujo estático ----
 
-  /** Suelo: 12 x 10 rombos con una línea de rejilla más oscura. */
+  /**
+   * Piso de fábrica (sección 19.17): baldosas en damero con bisel (luz arriba a la izquierda, sombra abajo), una luz cálida en el
+   * centro de la celda y el borde amarillo de la planta. Se dibuja una sola vez.
+   */
   _dibujarSuelo() {
     const g = this.add.graphics().setDepth(0);
-    g.fillStyle(COLORES.suelo, 1);
-    g.lineStyle(1, oscurecer(COLORES.suelo, 0.25), 1);
+    const claro = aclarar(COLORES.suelo, 0.04);
+    const oscuro = oscurecer(COLORES.suelo, 0.1);
     for (let gx = 0; gx < PLANTA.columnas; gx++) {
       for (let gy = 0; gy < PLANTA.filas; gy++) {
         const rombo = [aPantalla(gx, gy), aPantalla(gx + 1, gy), aPantalla(gx + 1, gy + 1), aPantalla(gx, gy + 1)];
+        g.fillStyle((gx + gy) % 2 === 0 ? claro : oscuro, 1);
         g.fillPoints(rombo, true);
+        // Bisel: dos bordes claros (arriba) y dos oscuros (abajo), un poco hacia adentro.
+        const d = 0.06;
+        const [a, b, c, e] = [aPantalla(gx + d, gy + d), aPantalla(gx + 1 - d, gy + d), aPantalla(gx + 1 - d, gy + 1 - d), aPantalla(gx + d, gy + 1 - d)];
+        g.lineStyle(1, aclarar(COLORES.suelo, 0.22), 0.55);
+        g.strokePoints([e, a, b], false);
+        g.lineStyle(1.5, oscurecer(COLORES.suelo, 0.45), 0.8);
+        g.strokePoints([b, c, e], false);
+        // Junta entre baldosas.
+        g.lineStyle(1, oscurecer(COLORES.suelo, 0.55), 1);
         g.strokePoints(rombo, true);
       }
     }
+    // Luz cálida que cae sobre la celda de trabajo (elipses 2:1 cada vez más chicas y más claras).
+    const centro = aPantalla(5.6, 4.6);
+    for (let i = 6; i >= 1; i--) {
+      g.fillStyle(0xffb347, 0.022);
+      g.fillEllipse(centro.x, centro.y, 120 * i, 60 * i);
+    }
+    // Borde amarillo de la planta.
+    const borde = [aPantalla(0, 0), aPantalla(PLANTA.columnas, 0), aPantalla(PLANTA.columnas, PLANTA.filas), aPantalla(0, PLANTA.filas)];
+    g.lineStyle(4, oscurecer(COLORES.espera, 0.3), 1);
+    g.strokePoints(borde, true);
+    g.lineStyle(2, 0xffc12e, 1);
+    g.strokePoints(borde, true);
   }
 
   /** Muros de 24 px en los dos bordes del fondo (gy = 0 y gx = 0). */
@@ -299,6 +335,7 @@ export class Planta extends Phaser.Scene {
     this.markov.arrancar();
     this.piloto = new Piloto(this.celda);
     this.racha = new Racha(this.celda); // piezas seguidas sin errores: solo visual, no cambia el puntaje (sección 18.20)
+    this.spritesListos = prepararSprites(this); // sección 19.17: fresadora, brazo, carrito y mesa (si cargaron)
     this.escenario = new Escenario(this);
     this.entidades = [
       new EntidadCNC(this, this.celda, 'CNC1'),
@@ -316,6 +353,7 @@ export class Planta extends Phaser.Scene {
     this.efectos = new Efectos(this, this.celda, () => this.entidades);
     this.piezas.efectos = this.efectos;
     this.rotulos = new Rotulos(this, this.celda, () => this.entidades);
+    this.burbujas = new Burbujas(this, this.celda, () => this.entidades); // Modo juego (sección 19.17)
     this._lento = 0; // segundos seguidos por debajo de 50 fps
     // Insistir en un botón rojo (evento que el supervisor deshabilita): la cámara tiembla 0,3 s (docs/arte.md, sección 9).
     this._bajaTemblor = this.celda.alCambiar((e) => {
@@ -405,6 +443,7 @@ export class Planta extends Phaser.Scene {
   _dibujar() {
     const r = this.reloj;
     for (const e of this.entidades) e.actualizar(r.ahora);
+    this.escenario.actualizar(r.ahora);
     this.fichas.actualizar();
     this.estaciones.actualizar();
     this.vistaRed.actualizar();
@@ -412,6 +451,7 @@ export class Planta extends Phaser.Scene {
     this.efectos.actualizar(hud.abierto ? hud.maquinaId : null); // glow en la máquina seleccionada
     this.piezas.actualizar();
     this.rotulos.actualizar();
+    this.burbujas.actualizar();
     // Zumbido de fresado mientras alguna CNC fresa y la simulación corre.
     this.sonidos.zumbido(!this.reloj.enPausa && ['CNC1', 'CNC2'].some((id) => this.celda.estado(id) === 'Fresando'));
     // Zumbido de fábrica de fondo, muy suave, mientras el turno corre.

@@ -1194,3 +1194,120 @@ Decisiones (CJ-1 a CJ-10 en `docs/decisiones_por_confirmar.md`):
 - Los atajos del menú siguen funcionando aunque ya no se listan; el submenú lleva «◀ Volver» para el celular.
 - El panel de máquina corre sus pestañas a la derecha (x 150) para que quepa «Fresadora 1 (CNC)».
 - Las entregas dicen «¡Carrito 1!» o «Carrito 2 viene» porque «Carrito 1 trae metal · 12 s» no cabe en la tarjeta.
+
+## Prompt 39 · Funcionó (con decisiones anotadas)
+
+*Partida estilo juego: sprites de las máquinas generados con IA, piso de fábrica, burbujas, barra de teclas caricatura, HUD en
+paneles redondeados y Rocío en su marco dorado, sin cambiar reglas, modelos, puntaje, teclas ni el log.*
+
+Fecha: 2026-12-06
+
+```text
+Objetivo: que la PARTIDA se vea como videojuego, en el mismo estilo caricatura
+retro del menú. No cambies reglas, modelos (autómatas, red de Petri, Markov),
+puntaje, teclas ni el log. Todo en español.
+
+REFERENCIA VISUAL: ABRE Y MIRA la imagen docs/mockups/mockup_partida.png antes
+de empezar y úsala como guía: sprites con sombra, etiquetas oscuras con nombre
+sencillo bajo cada máquina, burbujas blancas con contorno grueso arriba,
+franjas de seguridad alrededor del brazo, ruta punteada amarilla de los
+carritos, HUD redondeado y barra de teclas de colores centrada abajo. (En
+docs/mockups/ también están los ejemplos del menú y de Cómo jugar, por si sirven
+para mantener el mismo estilo.)
+
+SPRITES NUEVOS (en public/img/, generados con IA, fondo transparente):
+fresadora.webp, brazo.webp, carrito.webp, mesa.webp. Cárgalos con rutas
+relativas. Si alguno no carga, se usa el dibujo en código de hoy.
+
+1. MÁQUINAS CON SPRITES
+   - Reemplaza las cajas grises por los sprites, a escala de la rejilla
+     isométrica, con sombra y el orden de profundidad correcto. La fresadora
+     mira a la izquierda: usa flipX donde haga falta para que las 2 miren
+     hacia el brazo.
+   - Los estados se dibujan ENCIMA con código, no con otras imágenes: color de
+     la torre de luz de la fresadora (verde Libre/Fresando, amarillo
+     Cargado/Terminado, rojo Falla), brillo en la ventana y chispas al fresar,
+     humo y parpadeo rojo en Falla, glow amarillo en Alerta_Vibracion.
+   - El brazo rota o se inclina hacia la fresadora que atiende (tween), y la
+     pinza se dibuja abierta o cerrada encima según el estado.
+   - Carritos: el sprite viaja por la ruta girando según la dirección; la caja
+     de metal se oculta cuando la descargan.
+   - Etiqueta oscura con el nombre sencillo bajo cada máquina (Fresadora 1,
+     Fresadora 2, Brazo, Mesa, Carrito 1, Carrito 2).
+   - Selección: contorno brillante amarillo al pasar el mouse o seleccionar.
+
+2. PISO DE FÁBRICA
+   Baldosas con textura y bordes, franjas amarillas y negras de seguridad
+   alrededor del brazo y de cada fresadora, la ruta de los carritos punteada
+   en amarillo con flechas animadas, borde amarillo de la planta y algo de luz
+   cálida. Acerca un poco la cámara para que no sobre piso vacío, sin cortar
+   nada.
+
+3. BURBUJAS EN VEZ DE CÍRCULOS
+   Cambia los íconos de círculos amarillos (◎) por burbujas blancas con
+   contorno grueso sobre cada máquina, con un ícono y texto corto de lo que
+   pasa o necesita: "Falta bloque", "Fresando" con barra de progreso, "Pieza
+   lista", "¡Dañada! R", "Vibra: V", "Espera robot" o "Espera mesa". En Modo
+   análisis se mantienen los textos técnicos.
+
+4. BARRA DE CONTROL TIPO TECLAS (centrada abajo)
+   Botones con forma de tecla caricatura (contorno grueso, sombra abajo, se
+   hunden al pulsar), coloreados por grupo: brazo naranja, fresadoras verde,
+   carritos azul, herramienta morado, sistema gris. Grises cuando no se pueden
+   usar, rojo cuando el supervisor bloquea. Tecla visible en la esquina de
+   cada botón.
+
+5. HUD SUPERIOR
+   Paneles redondeados con contorno grueso y sombra, como el menú; íconos en
+   vez de palabras donde se pueda (⏸, 🔊, ?, ⛶), turno con la hora del día,
+   tiempo como reloj, puntaje con estrella, barra de piezas con brillo, radar
+   como una luz y el botón "Análisis (O)".
+
+6. ROCÍO
+   Sus frases durante la partida salen en el marco circular dorado abajo a la
+   izquierda con su globo, sin tapar la barra de teclas.
+
+7. CIERRE
+   ~60 fps (mide ms por cuadro). Nada encimado a 960×540 ni en celular, en
+   Modo juego y Modo análisis. Las pruebas de la Fase 1 y 2 deben seguir
+   pasando (el modelo no cambia). Actualiza arte.md, GDD y PROMPTS.md (sprites
+   generados con IA), regenera el ZIP de la Fase 2 (menos de 5 MB), commit
+   "Partida estilo juego" y push.
+```
+
+Resultado:
+
+- **Sprites generados con IA** (`public/img/fresadora.webp`, `brazo.webp`, `carrito.webp`, `mesa.webp`, 30–42 KB cada uno), cargados
+  con rutas relativas desde `src/arte/sprites.js`; sin imagen, cada máquina usa su dibujo en código. Los estados se dibujan encima:
+  torre de luz, ventana que brilla, chispas, humo y parpadeo rojo en Falla, halo amarillo en Alerta_Vibracion. El brazo se parte en
+  base y brazo, gira hacia la fresadora que atiende o la mesa, y su pinza de dos dedos se abre y cierra en código. El carrito se voltea
+  según su dirección y su caja vuela a la mesa al descargar. Etiquetas oscuras con el nombre sencillo y contorno amarillo al pasar el
+  mouse o seleccionar.
+- **Piso:** baldosas con bisel, franjas de seguridad alrededor del brazo y de cada fresadora, ruta punteada amarilla con flechas que
+  avanzan, borde amarillo y luz cálida; zoom inicial 1,1.
+- **Burbujas** (`src/burbujas.js`, sin Phaser, solo lee la Celda): «Falta bloque», «Fresando» con barra, «Pieza lista», «¡Dañada! R»,
+  «Vibra: V», «Espera robot», «Espera mesa», «En camino»… En Modo análisis quedan los íconos técnicos.
+- **Barra de teclas** centrada abajo (`src/escenas/teclaJuego.js`): teclas caricatura que se hunden, por grupo de color, grises si no
+  se pueden usar, rojas si el supervisor bloquea, con la letra en la esquina.
+- **HUD de arriba:** paneles redondeados, «TURNO 1 · 06:10», «⏱ 2:53», ⏸ 🔊 ? ⛶ x1–x8, ★ puntaje, barra de piezas con brillo, radar
+  como una luz y «Modo análisis (O)» fijo arriba a la derecha. **Rocío** habla abajo a la izquierda en su marco dorado con su globo.
+- **Modo análisis:** las teclas Markov, Log, Insp. y Red pasaron al borde izquierdo porque el panel de Markov las tapaba en el celular.
+- **Arreglos encontrados al probar:** Rocío en la partida no recordaba su ánimo; la vista no volvía exacta tras la presentación
+  (`sy` −27,99999); la prueba de Markov dejaba la herramienta forzada en Alerta_Vibracion y la chi-cuadrado contaba una transición
+  imposible (el modelo no cambió).
+- **Pruebas** (navegador una por una, por falta de memoria del equipo): `npm test` 257 de 257 (nueva `test/partida.test.js`),
+  `npm run pruebas` 68 comparaciones sin diferencias y 16 de 16 criterios, `solapes` 131 de 131, `juego` 97 bien, `claro` 44 de 44,
+  `vida` 38 de 38, `modos` 38 de 38, `movil` 67 bien, `azar juego` sin errores ni atascos, `azar tutorial` sin errores (un «QUIETO» en
+  el game over por pocas acciones al azar; el botón funciona), `markov` 31 de 32: **pendiente** la comparación de fps con el panel
+  abierto, que falló con el Edge sin ventana a 1 fps (en ms de CPU el panel suma ~1 ms; en la corrida anterior pasó). Costo por
+  cuadro: 0,27 ms en la partida, 0,40 ms con una falla.
+
+Decisiones (PJ-1 a PJ-9 en `docs/decisiones_por_confirmar.md`):
+
+- **La Fresadora 1 se voltea** (no la 2): en el sprite la ventana mira al frente-derecha; así las dos miran al brazo.
+- **El brazo se parte en base y brazo** para poder girarlo hacia cada fresadora; la pinza se borra de la imagen y se dibuja en código.
+- **Contorno amarillo como textura** hecha una vez, no como filtro de brillo (los filtros costaban varios ms por cuadro).
+- **Hora del día:** cada turno es una jornada de 8 h desde las 06:00 (14:00, 22:00), escalada a la duración real del turno.
+- **Botón del modo fijo** arriba a la derecha; las fichas y las alertas suben sobre la barra de teclas.
+- Se versionan los sprites (`public/img/*.webp`, generados con IA) y `docs/mockups/` (revierte CJ-11); los mockups siguen fuera del ZIP.
+

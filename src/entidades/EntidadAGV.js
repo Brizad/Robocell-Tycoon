@@ -8,6 +8,7 @@ import { COLORES, RUTAS_AGV, ALTOS, TIEMPOS, POSICIONES } from '../config.js';
 import { aPantalla, aCelda } from '../iso/proyeccion.js';
 import { aclarar, oscurecer, puntosPrisma, dibujarPrisma, siluetaPrisma } from '../iso/formas.js';
 import { Entidad, valorAnimado, suave } from './Entidad.js';
+import { MEDIDAS, imagenConContorno, siluetaSprite, dibujarSombra } from '../arte/sprites.js';
 
 const LADO = 0.8; // celdas
 const VUELTA = TIEMPOS.agvViaje; // el regreso al depósito tarda lo mismo que la ida (solo visual)
@@ -27,6 +28,19 @@ export class EntidadAGV extends Entidad {
     this.caja = escena.add.graphics().setDepth(306); // caja de metal: por encima de las máquinas (viaja del AGV a la mesa)
     this.descarga = null; // {t0}: instante en que empezó a descargar
     this.destello = null; // {t0}: instante en que terminó (la caja desaparece con un destello)
+    // Sprite (sección 19.17): mira hacia la izquierda; se voltea cuando avanza hacia la derecha de la pantalla.
+    const d = puntos[1].x - puntos[0].x;
+    this.mira = d > 0 ? -1 : 1; // 1 = como el sprite (hacia la izquierda), −1 = volteado
+    if (escena.spritesListos?.carrito) {
+      const m = MEDIDAS.carrito;
+      this.med = m;
+      this.sombra = escena.add.graphics().setDepth(4);
+      this.sp = imagenConContorno(escena, 'sprite_carrito', 'contorno_carrito', m.apoyo, m.escala);
+      this.resaltes = [this.sp];
+      this.cajaImg = escena.add.image(0, 0, 'sprite_carrito_caja').setVisible(false).setDepth(306);
+      const f = escena.textures.get('sprite_carrito_caja').getSourceImage();
+      this.cajaImg.setOrigin(m.apoyo.x / f.width, m.apoyo.y / f.height);
+    }
     this._colocar(0);
   }
 
@@ -65,9 +79,42 @@ export class EntidadAGV extends Entidad {
     this.pr = puntosPrisma(this.fx - LADO / 2, this.fy - LADO / 2, LADO, LADO, ALTOS.AGV);
     this.silueta = siluetaPrisma(this.pr);
     this.fijarProfundidad(this.fx + this.fy);
+    if (this.sp) {
+      // Hacia dónde va: se compara con la posición del cuadro anterior (quieto, conserva la última dirección).
+      if (this._ultimo && Math.abs(punto.x - this._ultimo.x) > 0.05) this.mira = punto.x > this._ultimo.x ? -1 : 1;
+      this._ultimo = { x: punto.x, y: punto.y };
+      const voltear = this.mira < 0;
+      this.sp.img.setPosition(punto.x, punto.y).setScale(this.med.escala * (voltear ? -1 : 1), this.med.escala).setDepth(this.cuerpo.depth - 0.05);
+      this.silueta = siluetaSprite(this.med, punto, voltear);
+      this.base = punto;
+    }
+  }
+
+  /** Punta de la colita de la burbuja: sobre la caja del carrito. */
+  puntoBurbuja() {
+    return this.sp ? { x: this.base.x, y: this.base.y - 54 } : this.puntoIcono();
+  }
+
+  /** Dibujo con sprite: carrito con la caja de metal (o vacío al descargarla), su sombra y la caja que vuela a la mesa. */
+  _actualizarSprite(t) {
+    const p = valorAnimado(this.progreso, t);
+    this._colocar(p);
+    const q = this.automata.estado;
+    // La caja va en el carrito mientras trae el metal; al descargar pasa a la mesa y el carrito vuelve vacío.
+    const conCaja = q !== 'Descargando' && !(q === 'Libre' && p > 0.001);
+    this.sp.textura(conCaja ? 'sprite_carrito' : 'sprite_carrito_vacio', conCaja ? 'contorno_carrito' : 'contorno_carrito_vacio');
+    this.sombra.clear();
+    dibujarSombra(this.sombra, this.base.x, this.base.y + 1, 50);
+    this.cuerpo.clear();
+    this._estadoDibujado = q;
+    this.sucia = false;
+    this.redibujarIcono(t);
+    this.actualizarResalte();
+    this._dibujarCaja(t);
   }
 
   actualizar(t) {
+    if (this.sp) return this._actualizarSprite(t);
     this._colocar(valorAnimado(this.progreso, t));
     const g = this.cuerpo;
     g.clear();
@@ -110,7 +157,18 @@ export class EntidadAGV extends Entidad {
       const k = suave(Math.min(1, Math.max(0, (t - this.descarga.t0) / PASO_CAJA)));
       p = { x: sobreAGV.x + (mesa.x - sobreAGV.x) * k, y: sobreAGV.y + (mesa.y - sobreAGV.y) * k - 22 * Math.sin(Math.PI * k) };
     }
-    if (p) {
+    if (this.cajaImg) {
+      // Con sprite la caja del carrito vuela entera a la mesa (sobre el tablero) y allí se queda hasta el destello.
+      this.cajaImg.setVisible(!!p && q === 'Descargando');
+      if (p) {
+        const m = this.med;
+        const k = this.descarga ? Math.min(1, Math.max(0, (t - this.descarga.t0) / PASO_CAJA)) : 0;
+        const sobreMesa = { x: mesa.x, y: mesa.y - 18 };
+        const x = this.base.x + (sobreMesa.x - this.base.x) * suave(k);
+        const y = this.base.y + (sobreMesa.y - this.base.y) * suave(k) - 22 * Math.sin(Math.PI * suave(k));
+        this.cajaImg.setPosition(x, y).setScale(m.escala * (this.mira < 0 ? -1 : 1) * (1 - 0.15 * suave(k)), m.escala * (1 - 0.15 * suave(k)));
+      }
+    } else if (p) {
       // Cubo pequeño en proyección 2:1 (18 px de ancho, 9 de alto) con los tonos del metal.
       const [w, h, alto] = [9, 4.5, 9];
       const arriba = [{ x: p.x, y: p.y - alto - h }, { x: p.x + w, y: p.y - alto }, { x: p.x, y: p.y - alto + h }, { x: p.x - w, y: p.y - alto }];
@@ -141,9 +199,14 @@ export class EntidadAGV extends Entidad {
   destruir() {
     super.destruir();
     this.caja.destroy();
+    this.sp?.img.destroy();
+    this.sp?.contorno?.destroy();
+    this.cajaImg?.destroy();
+    this.sombra?.destroy();
   }
 
   puntoIcono() {
+    if (this.sp) return { x: this.base.x, y: this.base.y - 62 };
     const c = aPantalla(this.fx, this.fy, ALTOS.AGV);
     return { x: c.x, y: c.y - 8 - 8 - 4 };
   }

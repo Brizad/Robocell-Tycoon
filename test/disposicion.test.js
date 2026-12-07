@@ -2,7 +2,7 @@
 // tapaba el título del Inspector y el cuadro del tutorial. Esta prueba evita que vuelva a pasar: nada se encima y todo cabe.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ZONAS, BOTONES, BOTON_TACTIL, ANCHO_LOGICO, ALTO_LOGICO, BOTON_MODO_ALTERNO, PANEL_MAQUINA, RADAR_JUEGO } from '../src/disposicion.js';
+import { ZONAS, BOTONES, BOTON_TACTIL, ANCHO_LOGICO, ALTO_LOGICO, PANEL_MAQUINA, RADAR_JUEGO, barraTeclas, VISTA_INICIAL } from '../src/disposicion.js';
 
 const todos = [
   ...Object.entries(ZONAS).map(([nombre, r]) => ({ nombre: `zona ${nombre}`, ...r })),
@@ -31,7 +31,7 @@ test('todos los botones miden al menos 44 px (mínimo táctil) en cada lado', ()
 });
 
 test('los botones de la barra superior no tapan los paneles que se abren debajo (que empiezan en y = 52)', () => {
-  for (const nombre of ['pantalla', 'ayuda', 'silencio', 'vel1', 'vel2', 'vel4', 'vel8', 'pausa', 'inspector', 'red']) {
+  for (const nombre of ['pantalla', 'ayuda', 'silencio', 'vel1', 'vel2', 'vel4', 'vel8', 'pausa', 'modo']) {
     assert.ok(BOTONES[nombre].y + BOTONES[nombre].alto <= 52, `${nombre} baja de la barra superior`);
   }
 });
@@ -100,11 +100,28 @@ test('«Cómo jugar» (19.16): pestañas, tarjetas, teclado, Rocío y botones de
   for (const [id, [x, y, w, h]] of Object.entries(RECORTES_FABRICA)) assert.ok(x >= 0 && y >= 0 && x + w <= 1920 && y + h <= 1081 && w / h > 1.3 && w / h < 1.7, id);
 });
 
-test('botón del modo de vista (19.13): bajo el radar y, con el panel a la derecha, entre el cuadro del tutorial y el panel', () => {
+test('botón del modo de vista (19.13 y 19.17): arriba a la derecha junto al radar, que el panel de una máquina (y ≥ 56) nunca tapa', () => {
   const b = BOTONES.modo;
-  assert.ok(b.y >= 52, 'el botón va bajo la barra superior');
-  const alterno = { ...BOTON_MODO_ALTERNO, ancho: b.ancho, alto: b.alto };
-  assert.ok(alterno.x >= 418 + 2, 'no tapa el cuadro del tutorial (x 8–418)');
-  assert.ok(alterno.x + alterno.ancho <= PANEL_MAQUINA.xDerecha, 'no tapa el panel de una máquina a la derecha');
-  assert.ok(RADAR_JUEGO.x + RADAR_JUEGO.ancho <= ANCHO_LOGICO && RADAR_JUEGO.y + RADAR_JUEGO.alto <= 52, 'el círculo del radar cabe en la barra');
+  assert.ok(b.y + b.alto <= PANEL_MAQUINA.y, 'el panel de la máquina no tapa el botón');
+  assert.ok(b.x >= ZONAS.radar.x + ZONAS.radar.ancho && b.x + b.ancho <= ANCHO_LOGICO, 'va a la derecha del radar');
+  assert.ok(RADAR_JUEGO.x >= ZONAS.radar.x && RADAR_JUEGO.x + RADAR_JUEGO.ancho <= ZONAS.radar.x + ZONAS.radar.ancho && RADAR_JUEGO.y + RADAR_JUEGO.alto <= 52, 'la luz del radar cabe en su panel');
+});
+
+test('barra de teclas (19.17): sin las teclas de herramienta (sin Markov) se vuelve a centrar y nada se encima', () => {
+  const sin = barraTeclas((c) => !c.startsWith('herr'));
+  const lista = Object.values(sin).sort((a, b) => a.x - b.x);
+  assert.equal(lista.length, 11);
+  for (let i = 1; i < lista.length; i++) assert.ok(lista[i].x >= lista[i - 1].x + lista[i - 1].ancho);
+  assert.ok(Math.abs(lista[0].x - (ANCHO_LOGICO - lista.at(-1).x - lista.at(-1).ancho)) <= 1);
+});
+
+test('vista inicial de la planta (19.17): un poco más cerca y la fábrica entre el HUD de arriba y la barra de teclas', () => {
+  const { zoom, sx, sy } = VISTA_INICIAL;
+  assert.ok(zoom > 1 && zoom <= 1.2);
+  const aPantalla = (x, y) => ({ x: (x - sx - 480) * zoom + 480, y: (y - sy - 270) * zoom + 270 });
+  // Las máquinas del mundo (en px de la planta sin zoom) van de la torre de la Fresadora 1 (y ≈ 100) a la etiqueta del Carrito 2
+  // en su base (y ≈ 420); de izquierda a derecha, de x ≈ 128 a 832 (las esquinas del piso).
+  assert.ok(aPantalla(0, 100).y >= 86, 'la Fresadora 1 queda bajo las tarjetas de entregas');
+  assert.ok(aPantalla(0, 420).y <= BOTONES.ir2.y, 'el Carrito 2 queda sobre la barra de teclas');
+  assert.ok(aPantalla(128, 0).x >= 0 && aPantalla(832, 0).x <= ANCHO_LOGICO, 'el piso cabe a lo ancho');
 });

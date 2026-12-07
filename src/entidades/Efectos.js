@@ -30,16 +30,20 @@ export class Efectos {
     }
     this.emisores = {};
     for (const cnc of CNCS) {
+      // Sección 19.17: las chispas salen de la punta del husillo (en la ventana) y el humo del techo de la fresadora.
+      const ent = entidades().find((e) => e.id === cnc);
       const p = POSICIONES[cnc];
-      const c = aPantalla(p.x + 0.5, p.y + 0.5, ALTOS.CNC);
-      const chispas = escena.add.particles(c.x, c.y - 14, 'punto', {
+      const c0 = aPantalla(p.x + 0.5, p.y + 0.5, ALTOS.CNC);
+      const pc = ent?.puntoChispas?.() ?? { x: c0.x, y: c0.y - 14 };
+      const ph = ent?.puntoHumo?.() ?? { x: c0.x, y: c0.y - 10 };
+      const chispas = escena.add.particles(pc.x, pc.y, 'punto', {
         speed: { min: 40, max: 110 }, angle: { min: -140, max: -40 }, gravityY: 260, lifespan: { min: 260, max: 520 },
         scale: { start: 0.5, end: 0 }, alpha: { start: 1, end: 0 }, tint: COLORES.espera, blendMode: 'ADD',
         frequency: 60, quantity: 2, emitting: false,
       }).setDepth(290);
-      const humo = escena.add.particles(c.x, c.y - 10, 'punto', {
+      const humo = escena.add.particles(ph.x, ph.y, 'punto', {
         speed: { min: 8, max: 22 }, angle: { min: -100, max: -80 }, lifespan: { min: 900, max: 1500 },
-        scale: { start: 0.5, end: 1.6 }, alpha: { start: 0.55, end: 0 }, tint: COLORES.maquina,
+        scale: { start: 0.6, end: 2.2 }, alpha: { start: 0.65, end: 0 }, tint: COLORES.maquina,
         frequency: 140, quantity: 1, emitting: false,
       }).setDepth(289);
       this.emisores[cnc] = { chispas, humo };
@@ -61,6 +65,7 @@ export class Efectos {
   /** Contorno amarillo que se desvanece en 0,7 s (tween sobre un Graphics plano, sin filtros). */
   destellar(id) {
     const ent = this.entidades().find((x) => x.id === id);
+    if (ent?.destellar?.()) return; // con sprite: el contorno de la imagen destella
     if (!ent?.silueta) return;
     let g = this._destellos[id];
     if (!g) g = this._destellos[id] = this.escena.add.graphics().setDepth(292);
@@ -125,10 +130,11 @@ export class Efectos {
     // Contorno amarillo de la máquina seleccionada: un polígono plano (un filtro glow ralentizaba el juego al abrir el HUD).
     if (seleccionada !== this.seleccionada) {
       this.seleccionada = seleccionada;
+      for (const e of this.entidades()) e.seleccionada = e.id === seleccionada;
       this.contorno ??= this.escena.add.graphics().setDepth(291);
       this.contorno.clear();
       const nueva = this.entidades().find((e) => e.id === seleccionada);
-      if (nueva?.silueta) {
+      if (nueva?.silueta && !nueva.resaltes?.length) {
         this.contorno.lineStyle(3, COLORES.espera, 1);
         this.contorno.strokePoints(nueva.silueta, true);
       }

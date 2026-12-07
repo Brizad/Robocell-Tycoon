@@ -4,29 +4,29 @@
  "tabla": [
   {
    "momento": "Turno en curso a x1",
-   "fpsSinPanel": 28.6,
-   "fpsConPanel": 25.6,
-   "cpuSinPanelMs": 2.5,
-   "cpuConPanelMs": 2.03,
-   "panelMs": 0.04
+   "fpsSinPanel": 1,
+   "fpsConPanel": 1,
+   "cpuSinPanelMs": 2.82,
+   "cpuConPanelMs": 3.17,
+   "panelMs": 1.07
   },
   {
    "momento": "Velocidad x8 con 982 casos en el log",
-   "fpsSinPanel": 29.6,
-   "fpsConPanel": 25.3,
-   "cpuSinPanelMs": 2.38,
-   "cpuConPanelMs": 2.47,
-   "panelMs": 0.16
+   "fpsSinPanel": 1,
+   "fpsConPanel": 1,
+   "cpuSinPanelMs": 2.58,
+   "cpuConPanelMs": 4.14,
+   "panelMs": 0.97
   },
   {
    "momento": "Exportación del log (CSV y XES) a x8",
-   "fpsSinPanel": 29.6,
-   "fpsConPanel": 24.9,
-   "cpuSinPanelMs": 2.49,
-   "cpuConPanelMs": 2.4,
-   "panelMs": 0.16
+   "fpsSinPanel": 1,
+   "fpsConPanel": 1,
+   "cpuSinPanelMs": 3.45,
+   "cpuConPanelMs": 4.25,
+   "panelMs": 1.47
   }
  ],
- "msExportar": 75.20000000298023,
+ "msExportar": 41.099999994039536,
  "cerrados": 982
 }

@@ -110,13 +110,13 @@ await ev(`${J}('Planta').reloj.pausar()`);
 const HG = `${J}('HUDGeneral')`;
 const barra = () => ev(`['ir2','ir1','agv2','agv1','fresar2','fresar1'].map(k=>${HG}.controles[k].texto.text.replace(/\\n/g,' ')).join('|')`);
 ok('Modo juego: la barra dice Fresadora y Carrito', (await barra()) === 'Ir a Fresadora 2|Ir a Fresadora 1|Atender Carrito 2|Atender Carrito 1|Fresar 2|Fresar 1', await barra());
-const pos = JSON.parse(await ev(`(async()=>{const {aPantalla}=await import('/src/iso/proyeccion.js');const {POSICIONES,ALTOS}=await import('/src/config.js');return JSON.stringify(aPantalla(POSICIONES.CNC2.x+0.5,POSICIONES.CNC2.y+0.5,ALTOS.CNC/2))})()`));
+const pos = JSON.parse(await ev(`(async()=>{const {aPantalla}=await import('/src/iso/proyeccion.js');const {POSICIONES,ALTOS}=await import('/src/config.js');const m=aPantalla(POSICIONES.CNC2.x+0.5,POSICIONES.CNC2.y+0.5,ALTOS.CNC/2);const P=window.juego.scene.getScene('Planta');return JSON.stringify({...P.aPantallaLogica(m.x,m.y),mundo:m})})()`));
 await raton(Math.round(pos.x), Math.round(pos.y)); await sl(400);
 const etiqueta = await ev(`(()=>{const t=${J}('Planta').txtEtiqueta;return t&&t.visible?t.text:null})()`);
 ok('mouse sobre la Fresadora 2: «Fresadora 2 · corta el metal · herramienta: …»', /^Fresadora 2 · corta el metal · herramienta: (Nueva|Gastada|Vibra|Rota)$/.test(etiqueta ?? ''), etiqueta);
-ok('la etiqueta queda sobre la máquina', await ev(`(()=>{const t=${J}('Planta').txtEtiqueta;const b=t.getBounds();return Math.abs((b.x+b.width/2)-${pos.x})<40&&b.bottom<${pos.y}})()`));
+ok('la etiqueta queda sobre la máquina', await ev(`(()=>{const t=${J}('Planta').txtEtiqueta;const b=t.getBounds();return Math.abs((b.x+b.width/2)-${pos.mundo.x})<40&&b.bottom<${pos.mundo.y}})()`)); // coordenadas del mundo (la vista tiene zoom)
 await foto('etiqueta');
-await raton(480, 20); await sl(300);
+await raton(905, 300); await sl(300); // piso vacío a la derecha (arriba, en (480, 20), ahora está la tecla x8 del HUD)
 ok('al salir de la máquina la etiqueta se va', !(await ev(`${J}('Planta').txtEtiqueta?.visible`)));
 await tecla('z'); await sl(300);
 ok('con teclas no sale ninguna etiqueta', !(await ev(`${J}('Planta').txtEtiqueta?.visible`)));
@@ -151,7 +151,7 @@ for (let i = 0; i < 5; i++) {
 }
 ok('orden: Fresadora 2, Fresadora 1, Brazo robot, Mesa, Carritos', paradas.join(',') === 'Fresadora 2,Fresadora 1,Brazo robot,Mesa,Carritos', paradas.join(','));
 ok('tras la última, Espacio termina', !(await ev(`${J}('Presentacion').abierto`)));
-ok('la vista vuelve a la de siempre', await esperar(`(()=>{const v=${J}('Planta').vista;return v.zoom===1&&v.sx===0&&v.sy===0})()`, 20000));
+ok('la vista vuelve a la de siempre', await esperar(`(()=>{const v=${J}('Planta').vista;return v.zoom===1.1&&v.sx===0&&v.sy===-28})()`, 20000));
 ok('el HUD y el tutorial vuelven y el reloj corre', (await esperar(`${HG}.sys.isVisible()`, 10000)) && (await ev(`${HG}.sys.isVisible() && ${J}('Tutorial').sys.isVisible()`)) && !(await ev(`${J}('Planta').reloj.enPausa`)));
 ok('el tutorial habla con nombres sencillos y la sigla la primera vez', /Fresadora 1 \(CNC\)/.test(await ev(`${J}('Tutorial').texto.text`)), await ev(`${J}('Tutorial').texto.text`));
 await ev(`${J}('Planta').scene.launch('Presentacion')`); await esperar(`${J}('Presentacion').abierto`); await sl(800);

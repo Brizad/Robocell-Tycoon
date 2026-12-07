@@ -10,8 +10,9 @@ Modelado Discreto, Corte 3.
 
 **Integrantes:** Brian Acevedo, Brayan Amado y Manuel Carvajal · Modelado y Simulación de SED · Universidad de Pamplona · 2026.
 
-**Imágenes de título y personaje generadas con IA** (la fábrica del título y la Ing. Rocío, en `public/img/`). La partida se dibuja
-en código; la música y los sonidos se sintetizan con Web Audio.
+**Imágenes generadas con IA** (en `public/img/`): la fábrica del título, la Ing. Rocío y los sprites de las máquinas (fresadora,
+brazo, carrito y mesa). Los estados de las máquinas (luces, pinza, chispas, burbujas), el piso y el HUD se dibujan en código; la
+música y los sonidos se sintetizan con Web Audio.
 
 **Jugar en línea (Netlify):** https://flourishing-caramel-127c26.netlify.app
 

@@ -134,8 +134,13 @@ test('la barra de control cabe en 960 × 540, con botones de 44 px o más, sin t
       assert.ok(!encima, `${v.id} tapa una zona del HUD`);
     }
   }
-  // El hueco del medio deja ver la punta de la planta (la base del AGV 2).
-  assert.ok(BOTONES.volver.x + BOTONES.volver.ancho <= 428 && BOTONES.fresar2.x >= 596);
+  // Sección 19.17: una sola fila de teclas, centrada abajo y bajo las fichas y las alertas, sin tocarse entre sí.
+  const teclas = [...BARRA.map((id) => BOTONES[BOTON_DE_VERBO[id]]), BOTONES.controlador].sort((p, q) => p.x - q.x);
+  for (let i = 1; i < teclas.length; i++) assert.ok(teclas[i].x >= teclas[i - 1].x + teclas[i - 1].ancho + 4, 'dos teclas se tocan');
+  assert.ok(teclas.every((t) => t.y === teclas[0].y && t.y >= ZONAS.alertas.y + ZONAS.alertas.alto && t.y + t.alto <= 540));
+  const izq = teclas[0].x;
+  const der = 960 - (teclas.at(-1).x + teclas.at(-1).ancho);
+  assert.ok(Math.abs(izq - der) <= 1, `la barra no está centrada (${izq} y ${der})`);
 });
 
 test('la racha cuenta piezas seguidas sin errores, se reinicia con un error y NO cambia el puntaje', () => {

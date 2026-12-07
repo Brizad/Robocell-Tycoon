@@ -214,8 +214,8 @@ for (let i = 0; i < 30 && !(await ev(`${J}('Presentacion').abierto`)); i++) awai
 for (let k = 0; k < 5; k++) { await sl(1400); await revisar(`presentacion_${k + 1}`); await ev(`${J}('Presentacion').avanzar()`); }
 for (let i = 0; i < 30 && (await ev(`${J}('Presentacion').abierto`)); i++) await sl(300);
 // La vista vuelve en 450 ms de juego (a 2-3 cuadros por segundo, varios segundos reales).
-for (let i = 0; i < 80 && (await ev(`${J}('Planta').vista.zoom`)) !== 1; i++) await sl(250);
-ok('al terminar la presentación la vista vuelve a la de siempre', (await ev(`JSON.stringify(${J}('Planta').vista)`)) === '{"zoom":1,"sx":0,"sy":0}');
+for (let i = 0; i < 80 && (await ev(`${J}('Planta').vista.zoom`)) !== 1.1; i++) await sl(250);
+ok('al terminar la presentación la vista vuelve a la de siempre', (await ev(`JSON.stringify(${J}('Planta').vista)`)) === '{"zoom":1.1,"sx":0,"sy":-28}');
 await ev(`${J}('Planta').reloj.pausar()`);
 // Etiqueta de Modo juego al pasar el mouse por la Fresadora 2 (19.16, punto E): dentro de la pantalla.
 await ev(`${J}('Planta')._sobreId='CNC2'`); await cuadros(3);
