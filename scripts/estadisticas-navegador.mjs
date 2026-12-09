@@ -46,6 +46,7 @@ const almacen = new Almacen();
   for (const [tipo, turno, minutos] of recientes) d = aplicarEvento(d, { tipo, turno, cantidad: tipo === 'pieza' ? 4 : 1 }, ahora - minutos * 60_000);
   almacen.valor = d;
 }
+const VISITAS_SEMBRADAS = almacen.valor.totales.visita;
 const recibidos = []; // cuerpos de POST /api/evento tal como llegaron
 const manejar = crearManejador({ obtenerAlmacen: () => almacen, rafagas: new Rafagas() });
 
@@ -124,8 +125,11 @@ ok('A: el juego carga y muestra el menú', await abrir(WEB_A));
 ok('A: el contador encuentra el servicio', await esperar('window.contadorPublico.disponible === true', 20000));
 ok('A: la insignia del menú se ve con partidas y visitas', await esperar(`${T}.insigniaMundo.visible && /^🌍 \\d[\\d.]* partidas · \\d[\\d.]* visitas$/.test(${T}.txtMundo.text)`, 15000), await ev(`${T}.txtMundo.text`));
 await sl(1500);
-const visitasA = recibidos.filter((c) => JSON.parse(c).tipo === 'visita').length;
-ok('A: la visita se cuenta una vez', visitasA === 1, `(${visitasA})`);
+// Se mira lo que CONTÓ el servidor: si la página se recarga antes de que termine el primer envío, el navegador puede repetirlo
+// (la marca del día se escribe al confirmarse) y el freno de ráfagas del servidor lo rechaza.
+const contadas = () => almacen.valor.totales.visita - VISITAS_SEMBRADAS;
+const visitasA = contadas();
+ok('A: la visita se cuenta una vez', visitasA === 1, `(${visitasA}; envíos ${recibidos.filter((c) => JSON.parse(c).tipo === 'visita').length})`);
 ok('A: la marca del día queda en localStorage', /^\d{4}-\d{2}-\d{2}$/.test(await ev(`localStorage.getItem('robocell-contador-visita')`) ?? ''));
 const caja = await ev(`(()=>{const c=${T}.insigniaMundo;const b=c.getBounds();return {x:b.x,y:b.y,w:b.width,h:b.height}})()`);
 ok('A: la insignia queda abajo, sin tapar el récord, el globo ni Rocío', caja && caja.y > 480 && caja.x >= 220 && caja.x + caja.w <= 478, JSON.stringify(caja));
@@ -156,7 +160,7 @@ ok('A: Esc cierra el panel', await esperar(`!${T}.panelEstadisticas.visible`, 10
 // Recargar el mismo día: no se cuenta otra visita.
 ok('A: al recargar vuelve el menú', await abrir(WEB_A, false));
 await esperar('window.contadorPublico.disponible === true', 20000); await sl(1500);
-const visitasA2 = recibidos.filter((c) => JSON.parse(c).tipo === 'visita').length;
+const visitasA2 = contadas();
 ok('A: recargar el mismo día no cuenta otra visita', visitasA2 === 1, `(${visitasA2})`);
 
 // Empezar el turno 1: «partida_iniciada» con turno 1.

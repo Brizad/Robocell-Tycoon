@@ -107,7 +107,8 @@ await ev(`import('/src/sed/logros.js').then(m=>${J}('Titulo')._abrirFicha(m.LOGR
 await ev(`${J}('Titulo')._modal?.cerrar()`); await ev(`${J}('Titulo')._verLogros(false)`);
 // Menú de 19.16: el submenú MÁS y «Mejores puntajes» (la tabla y «Borrar puntajes» viven ahí).
 await ev(`${J}('Titulo')._verSubmenu(true)`); await sl(500); await revisar('titulo_mas');
-ok('MÁS: 8 botones (con «Estadísticas») sin tocarse', await ev(`(()=>{const b=${J}('Titulo').botonesMas;return b.length===8&&b.every((x,i)=>i===0||x.y-b[i-1].y>=b[i-1].alto+6)})()`));
+// Sin /api (npm run dev) «Ranking» no sale: quedan 8 visibles, uno debajo de otro y sin huecos.
+ok('MÁS: 8 botones visibles (sin «Ranking» sin /api) sin tocarse', await ev(`(()=>{const T=${J}('Titulo');const b=T.botonesMas.filter(x=>x.contenedor.visible);return T.botonesMas.length===9&&b.length===8&&b.every((x,i)=>i===0||x.y-b[i-1].y>=b[i-1].alto+6)})()`));
 await ev(`${J}('Titulo')._verSubmenu(false)`);
 ok('récord del título = el mejor de Ana en la tabla', (await ev(`${J}('Titulo').txtRecord.text`)) === '🏆 Récord: 2400');
 await ev(`${J}('Titulo')._verPuntajes(true)`); await revisar('titulo_puntajes');

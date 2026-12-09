@@ -116,7 +116,7 @@ with zipfile.ZipFile(salida) as z:
                       'docs/modelo/markov.md', 'docs/log.md', '.agents/skills/ingeniero-estocastico/SKILL.md',
                       '.agents/skills/analista-procesos/SKILL.md', 'src/sed/markov.js', 'src/telemetria/registrador.js',
                       'src/telemetria/exportarXES.js', 'analisis/markov_validacion.py', 'analisis/resultados_python.json',
-                      'analisis/mineria.py', 'public/img/fondo_inicio.webp', 'netlify/functions/estadisticas.mjs', 'src/contadorPublico.js', 'src/escenas/Historia.js', 'analisis/mineria.ipynb', 'analisis/modelo_normativo.pnml', 'analisis/requirements.txt',
+                      'analisis/mineria.py', 'public/img/fondo_inicio.webp', 'netlify/functions/estadisticas.mjs', 'src/contadorPublico.js', 'netlify/lib/ranking.mjs', 'netlify/lib/groserias.mjs', 'src/rankingPublico.js', 'src/escenas/Historia.js', 'analisis/mineria.ipynb', 'analisis/modelo_normativo.pnml', 'analisis/requirements.txt',
                       'analisis/logs/entrega/base.csv', 'analisis/logs/entrega/base.xes', 'analisis/logs/entrega/mejorado.csv',
                       'analisis/logs/entrega/mejorado.xes', 'analisis/salidas/mineria_resultados.json']:
         assert necesario in nombres, f'falta {necesario} en el ZIP completo'

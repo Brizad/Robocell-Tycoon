@@ -17,6 +17,7 @@ import { PanelMarkov } from './escenas/PanelMarkov.js';
 import { Historia } from './escenas/Historia.js';
 import { Final } from './escenas/Final.js';
 import { contador } from './contadorPublico.js';
+import { ranking } from './rankingPublico.js';
 
 // Textos nítidos al agrandar: resolución del texto = densidad de pantalla (mínimo 2).
 const RESOLUCION_TEXTO = RES;
@@ -47,6 +48,9 @@ window.juego = new Phaser.Game(configuracion);
 // silencio y el juego sigue igual.
 window.contadorPublico = contador; // para las pruebas en el navegador
 contador.iniciar().catch(() => {});
+// Ranking público (récord mundial en el menú, MÁS → Ranking y «Publicar mi puntaje»): igual, oculto si no hay /api.
+window.rankingPublico = ranking;
+ranking.iniciar().catch(() => {});
 
 // En el celular, al girar o al mostrarse/ocultarse la barra del navegador, el área visible cambia sin que siempre
 // llegue un «resize» a tiempo: se vuelve a ajustar el juego para que entre completo (en PC no cambia nada).

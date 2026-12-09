@@ -6,6 +6,8 @@
 // Vida de videojuego (sección 19.15): las estrellas entran una por una con sonido; al ganar, confeti y la Ing. Rocío feliz
 // felicita; al perder, Rocío preocupada da un consejo según lo que más falló. Tras ganar el turno 3, «Ver el final» abre la
 // pantalla final. Esc salta las animaciones.
+// Ranking público: al final de la partida (victoria del turno 3 o un turno perdido; nunca en el tutorial) aparece «🌍 Publicar mi
+// puntaje», solo si el ranking responde. Solo se publica si el jugador lo pulsa (apodo editable, una vez por partida).
 
 import { COLORES, TEXTO_HEX, ANCHO, TURNOS, COLORES_HERRAMIENTA } from '../config.js';
 import { LOGROS_TODOS as LOGROS } from '../sed/logros.js';
@@ -15,7 +17,8 @@ import { Siglas, HERRAMIENTA_JUEGO } from '../nombres.js';
 import { estrellas, felicitacion, consejoDerrota } from '../textos.js';
 import { retrato, globo, confeti } from './personaje.js';
 import { resaltable } from './resaltar.js';
-import { fichaLogro } from './ventanas.js';
+import { fichaLogro, publicarPuntaje } from './ventanas.js';
+import { ranking, limpiarApodo, apodoSugerido, idPartidaAleatorio, datosPublicacion } from '../rankingPublico.js';
 import { datosJugador } from '../guardado.js';
 
 const PANEL = { ancho: 920, alto: 494 };
@@ -145,6 +148,48 @@ export class Resultados extends Phaser.Scene {
     });
     else boton(20, 270, 'Reintentar', COLORES.mantenimiento, () => this._reiniciar(false));
     if (!victoria) boton(300, 300, 'Reiniciar la partida', COLORES.banda, () => this._reiniciar(true));
+    if (!partida.tutorial && (final || !victoria)) this._botonPublicar(x0, y0, partida, r);
+  }
+
+  /** «🌍 Publicar mi puntaje» abajo a la derecha (bajo los botones del log). Oculto hasta que el ranking responda. */
+  _botonPublicar(x0, y0, partida, r) {
+    const X = x0 + IZQ + 10;
+    const Y = y0 + 440;
+    const W = PANEL.ancho - IZQ - 26;
+    const H = 46;
+    const c = this.add.container(0, 0).setVisible(false);
+    const rect = resaltable(this.add.rectangle(X, Y, W, H, 0xd4af37).setOrigin(0).setInteractive({ useHandCursor: true }));
+    const t1 = this.add.text(X + W / 2, Y + 15, '🌍 Publicar mi puntaje', { fontFamily: 'Arial', fontSize: '15px', fontStyle: 'bold', color: '#1a1206' }).setOrigin(0.5);
+    const t2 = this.add.text(X + W / 2, Y + 34, 'Tu apodo y tu puntaje serán públicos', { fontFamily: 'Arial', fontSize: '10px', color: '#3a2f10' }).setOrigin(0.5);
+    c.add([rect, t1, t2]);
+    this.botonPublicar = { contenedor: c, rect, texto: t1, nota: t2 };
+    const marcar = (pub) => {
+      t1.setText(`🌍 Publicado · puesto ${pub.puesto}`).setColor('#ffc12e');
+      t2.setText(`como «${pub.apodo}»`).setColor('#d4af37');
+      rect.setFillStyle(0x3a2f10).disableInteractive();
+    };
+    if (partida.publicacion) marcar(partida.publicacion); // ya se publicó esta partida (por ejemplo, antes de reintentar)
+    rect.on('pointerup', () => this._abrirPublicar(partida, r, marcar));
+    ranking.cargar().then(() => {
+      if (this.abierto && c.active) c.setVisible(ranking.disponible === true);
+    });
+  }
+
+  _abrirPublicar(partida, r, marcar) {
+    if (this._ficha || this.ventanaRanking || partida.publicacion) return;
+    partida.idRanking ??= idPartidaAleatorio(); // una sola publicación por partida (el servidor rechaza el mismo id)
+    this.ventanaRanking = publicarPuntaje(this, {
+      inicial: ranking.apodosPropios()[0] ?? apodoSugerido(this.planta.jugador),
+      puntaje: r.puntaje,
+      turno: partida.turno + 1,
+      limpiar: limpiarApodo,
+      enviar: (apodo) => ranking.publicar(datosPublicacion(partida, r, apodo)),
+      alPublicar: (res, apodo) => {
+        partida.publicacion = { puesto: res.puesto, apodo };
+        marcar(partida.publicacion);
+      },
+      alCerrar: () => { this.ventanaRanking = null; },
+    });
   }
 
   /** Columna de la Fase 2: Event Log de la partida, herramientas del turno y frecuencias frente a π. */

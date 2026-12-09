@@ -400,3 +400,33 @@ Qué comprueba `estadisticas-navegador` (sirve `dist/` y conecta `/api/*` a la f
   lleva el nombre del jugador y en el almacén no queda ni el nombre ni la IP.
 - **Sin `/api` (404, como el ZIP en un servidor estático):** el contador queda apagado, no hay insignia, «Estadísticas» muestra el
   aviso, el turno empieza igual y no se envía ningún evento.
+
+## o) Ranking público (GDD 19.20)
+
+| Prueba | Script | Resultado |
+|---|---|---|
+| Pruebas unitarias | `npm test` | 327 de 327. Nuevas: `test/ranking.test.js` (17: envíos válidos, apodo grosero, puntaje, piezas y duración imposibles, envío repetido, ráfagas, borrado con y sin clave, solo 5 campos guardados, recorte a 1000, la lista de groserías fuera de `src/`), `test/rankingCliente.test.js` (7) y 2 de disposición (las dos insignias y el panel del ranking) |
+| Modelo de la Fase 1 y 2 | `npm run pruebas` | 68 comparaciones sin diferencias; 16 de 16 criterios |
+| Ranking en el navegador | `scripts/ranking-navegador.mjs` (nuevo) | 32 de 32, 0 excepciones |
+| Contador en el navegador | `scripts/estadisticas-navegador.mjs` | 27 de 27 (ahora cuenta las visitas que guardó el servidor, ver nota) |
+| ZIP de entrega sin `/api` | `scripts/zip-navegador.mjs` | 9 de 9: contador y ranking ocultos, solo 404 en `/api/…`, el log sigue idéntico al de Node |
+| Juego más claro (MÁS) | `scripts/claro-navegador.mjs` con `npm run dev` | 44 de 44 |
+| Textos encimados o fuera de pantalla | `scripts/solapes-navegador.mjs` con `npm run dev` | 130 de 131 en las dos corridas: falló «movil_844x390_portada», el logo de la portada todavía en su caída tras 48 s de espera (el Edge sin ventana iba muy lento; la portada no cambió y el mismo fallo ya había salido en 1 de 3 corridas en la sección n). La comprobación nueva «MÁS: 8 botones visibles sin /api» pasó |
+| Vida de videojuego | `scripts/vida-navegador.mjs` | **Pendiente:** Claude Code la detuvo porque el equipo se quedó sin memoria; no se volvió a lanzar |
+
+Qué comprueba `ranking-navegador` (sirve `dist/` y conecta `/api/*` a la función real con un almacén en memoria sembrado con 12
+puntajes **simulados**, solo para la prueba y las capturas `docs/capturas/ranking_*.png`):
+
+- **Con `/api`:** «🏆 Récord mundial: Turbo · 5.200» abajo, entre el récord y el globo de Rocío; MÁS con 9 botones sin tocarse y sin
+  las insignias; Ranking con medallas 🥇🥈🥉, «Esta semana» sin los de hace 20 días, → pasa a «Recientes» con «hace…»; al perder el
+  turno 1, Resultados muestra «🌍 Publicar mi puntaje» con la nota; nada se envía sin pulsarlo; la ventana trae «Prueba» escrito;
+  «malparido» → «Ese apodo no está permitido» y no se guarda; el build no contiene la lista; «Ana Prueba» → «¡Quedaste en el
+  puesto 13!»; viajan solo los 6 campos y se guardan 5; el botón queda «Publicado · puesto 13»; reenviar la misma partida da 409; en
+  el menú, Recientes muestra «Ana Prueba ← tú» y ningún texto se sale de la tabla.
+- **Sin `/api` (404):** sin récord mundial, MÁS con 8 botones sin huecos, sin botón en Resultados y sin envíos.
+
+Notas:
+- `estadisticas-navegador` falló una vez «la visita se cuenta una vez (2)»: la prueba recarga la página justo después de abrirla y,
+  con la petición nueva del ranking, a veces la recarga llegaba antes de confirmar la visita (la marca del día se escribe al
+  confirmarse), así que el navegador la reenviaba. El servidor ya rechazaba ese segundo envío por ráfaga; la prueba ahora mira lo que
+  el servidor contó.

@@ -168,9 +168,22 @@ export const MENU_TITULO = {
   record: { x: 16, y: 482, ancho: 200, alto: 42 },
   rocio: { x: 808, y: 392, ancho: 132, alto: 132, cx: 874, cy: 458, radio: 60 },
   globo: { x: 478, y: 428, ancho: 314, alto: 62 }, // crece hacia arriba desde y + alto; la cola apunta a Rocío
-  submenu: { x: 335, y: 150, ancho: 290, alto: 34, paso: 42, filas: 8 },
-  // Contador público: insignia «🌍 N partidas · M visitas» abajo, entre el récord y el globo de Rocío (fuera de la columna de MÁS).
-  estadisticas: { x: 232, y: 494, ancho: 236, alto: 28 },
+  // MÁS: hasta 9 botones (Ranking solo si el ranking público responde). Mientras está abierto se esconden el globo de Rocío y
+  // las dos insignias de abajo, que quedan bajo la columna.
+  submenu: { x: 335, y: 146, ancho: 290, alto: 34, paso: 40, filas: 9 },
+  // Insignias públicas abajo, entre el récord y el globo de Rocío: «🏆 Récord mundial: apodo · puntaje» y, debajo,
+  // «🌍 N partidas · M visitas».
+  mundial: { x: 228, y: 461, ancho: 244, alto: 28 },
+  estadisticas: { x: 228, y: 494, ancho: 244, alto: 28 },
+};
+
+// MÁS → «Ranking» (ranking público): pestañas Histórico / Esta semana / Recientes y la tabla de 10 filas. Píxeles lógicos.
+export const PANEL_RANKING = {
+  panel: { x: 40, y: 22, ancho: 880, alto: 496 },
+  pestanas: { x: 205, y: 62, ancho: 170, alto: 38, hueco: 20 }, // 3 pestañas centradas: 205 + 3 × 170 + 2 × 20 = 755
+  tabla: { x: 64, y: 118, ancho: 832, alto: 336, cabecera: 26, fila: 30 },
+  nota: { x: 64, y: 466, ancho: 560, alto: 36 },
+  cerrar: { x: 756, y: 462, ancho: 140, alto: 44 },
 };
 
 // MÁS → «Estadísticas» (contador público): totales, gráfica de 30 días, resumen del año y actividad reciente. Píxeles lógicos.

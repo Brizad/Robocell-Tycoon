@@ -7,8 +7,17 @@
 // Privacidad: solo se guardan el tipo de evento, la hora y el turno (1-3). Sin nombres, sin datos personales y sin IP: la IP solo
 // se usa, convertida en un resumen SHA-256 y en la memoria de la función (nunca en Blobs), para frenar ráfagas repetidas.
 // No toca reglas, modelos, puntaje ni el Event Log del juego.
+//
+// La misma función atiende el RANKING PÚBLICO (lógica en netlify/lib/ranking.mjs):
+//   POST   /api/puntaje   publica {apodo, puntaje, turno, piezas, duracion, id}; responde el puesto
+//   GET    /api/ranking   top 10 histórico, top 10 de los últimos 7 días y las últimas 10 publicadas
+//   DELETE /api/puntaje   moderación con la cabecera «x-admin-key» = variable de entorno ADMIN_KEY de Netlify
 
 import { createHash } from 'node:crypto';
+import {
+  validarPuntaje, agregarPuntaje, resumirRanking, borrarPuntajes, claveCorrecta, clavePartida, limpiarApodo, rankingVacio,
+  CLAVE_RANKING,
+} from '../lib/ranking.mjs';
 
 /** Lista cerrada de eventos: cualquier otro tipo se rechaza. */
 export const TIPOS = ['visita', 'partida_iniciada', 'turno_ganado', 'turno_perdido', 'deadlock', 'pieza', 'tutorial_completo', 'log_exportado'];
@@ -161,25 +170,95 @@ const json = (estado, cuerpo, extra = {}) =>
  * Lee, suma y escribe con escritura condicional (ETag) para no perder conteos cuando llegan dos eventos a la vez.
  * `almacen` tiene la interfaz de Netlify Blobs: getWithMetadata(clave, {type:'json'}) y setJSON(clave, datos, {onlyIfMatch|onlyIfNew}).
  */
-export async function registrar(almacen, evento, ahora, intentos = 6) {
+export async function actualizarJSON(almacen, clave, cambiar, intentos = 6) {
   for (let i = 0; i < intentos; i++) {
-    const actual = await almacen.getWithMetadata(CLAVE, { type: 'json' });
-    const nuevo = aplicarEvento(actual?.data, evento, ahora);
+    const actual = await almacen.getWithMetadata(clave, { type: 'json' });
+    const r = cambiar(actual?.data ?? null);
     const condicion = actual ? { onlyIfMatch: actual.etag } : { onlyIfNew: true };
-    const r = await almacen.setJSON(CLAVE, nuevo, condicion);
-    if (r?.modified !== false) return nuevo;
+    const w = await almacen.setJSON(clave, r.datos, condicion);
+    if (w?.modified !== false) return r;
   }
-  throw new Error('no se pudo guardar el evento (demasiadas escrituras a la vez)');
+  throw new Error('no se pudo guardar (demasiadas escrituras a la vez)');
+}
+
+export async function registrar(almacen, evento, ahora, intentos = 6) {
+  return (await actualizarJSON(almacen, CLAVE, (d) => ({ datos: aplicarEvento(d, evento, ahora) }), intentos)).datos;
+}
+
+/** Cabecera de la clave de moderación: «x-admin-key: …» o «Authorization: Bearer …». */
+function claveEnviada(req) {
+  return req.headers.get('x-admin-key') ?? req.headers.get('authorization')?.replace(/^Bearer\s+/i, '') ?? '';
+}
+
+/** Lee el cuerpo JSON con un tope de bytes. Devuelve {ok, cuerpo} o {ok:false, estado, error}. */
+async function leerJSON(req, maximo) {
+  if (Number(req.headers.get('content-length') ?? 0) > maximo) return { ok: false, estado: 413, error: 'cuerpo demasiado grande' };
+  const texto = await req.text();
+  if (new TextEncoder().encode(texto).length > maximo) return { ok: false, estado: 413, error: 'cuerpo demasiado grande' };
+  try {
+    return { ok: true, cuerpo: JSON.parse(texto) };
+  } catch {
+    return { ok: false, estado: 400, error: 'JSON inválido' };
+  }
+}
+
+export const MAX_CUERPO_PUNTAJE = 512;
+
+/** Clave de moderación desde la variable de entorno ADMIN_KEY (panel de Netlify). */
+export function claveAdminEntorno() {
+  return globalThis.Netlify?.env?.get?.('ADMIN_KEY') ?? globalThis.process?.env?.ADMIN_KEY ?? '';
 }
 
 /**
  * Crea el manejador HTTP. `obtenerAlmacen` devuelve el almacén (Netlify Blobs en producción, uno simulado en las pruebas).
  * @param {{obtenerAlmacen:()=>Promise<any>|any, ahora?:()=>number, rafagas?:Rafagas}} op
  */
-export function crearManejador({ obtenerAlmacen, ahora = Date.now, rafagas = new Rafagas() }) {
+export function crearManejador({
+  obtenerAlmacen, ahora = Date.now, rafagas = new Rafagas(),
+  // Ranking: una publicación cada 15 s por IP y como mucho 10 en 10 minutos; la moderación, 20 intentos en 10 minutos.
+  rafagasPuntaje = new Rafagas({ intervaloMs: 15_000, maximo: 10 }),
+  rafagasAdmin = new Rafagas({ intervaloMs: 0, maximo: 20 }),
+  claveAdmin = claveAdminEntorno,
+}) {
   return async (req, context = {}) => {
     const ruta = new URL(req.url).pathname.replace(/\/+$/, '');
+    const ipDe = () => context.ip ?? req.headers.get('x-nf-client-connection-ip') ?? req.headers.get('x-forwarded-for')?.split(',')[0]?.trim();
     try {
+      if (ruta.endsWith('/ranking')) {
+        if (req.method !== 'GET') return json(405, { error: 'usa GET' }, { allow: 'GET' });
+        const datos = await (await obtenerAlmacen()).get(CLAVE_RANKING, { type: 'json' });
+        return json(200, resumirRanking(datos, ahora()));
+      }
+      if (ruta.endsWith('/puntaje') && req.method === 'POST') {
+        const l = await leerJSON(req, MAX_CUERPO_PUNTAJE);
+        if (!l.ok) return json(l.estado, { publicado: false, motivo: 'formato', error: l.error });
+        const v = validarPuntaje(l.cuerpo);
+        if (!v.ok) return json(v.estado, { publicado: false, motivo: v.motivo, error: v.error });
+        const t = ahora();
+        if (!rafagasPuntaje.permitir(ipDe(), 'puntaje', t)) return json(429, { publicado: false, motivo: 'rafaga', error: 'espera un momento antes de publicar otra vez' });
+        const almacen = await obtenerAlmacen();
+        // Un solo envío por id de partida: la marca se crea solo si no existía (atómico en Blobs).
+        const marca = await almacen.setJSON(clavePartida(v.id), {}, { onlyIfNew: true });
+        if (marca?.modified === false) return json(409, { publicado: false, motivo: 'repetido', error: 'esta partida ya se publicó' });
+        const r = await actualizarJSON(almacen, CLAVE_RANKING, (d) => agregarPuntaje(d ?? rankingVacio(), v, t));
+        return json(200, { publicado: true, puesto: r.puesto, total: r.total, entrada: r.entrada });
+      }
+      if (ruta.endsWith('/puntaje') && req.method === 'DELETE') {
+        if (!rafagasAdmin.permitir(ipDe(), 'admin', ahora())) return json(429, { error: 'demasiados intentos' });
+        const configurada = claveAdmin();
+        if (!configurada) return json(503, { error: 'moderación no configurada: falta la variable de entorno ADMIN_KEY' });
+        const enviada = claveEnviada(req);
+        if (!enviada) return json(401, { error: 'falta la clave de moderación (cabecera x-admin-key)' });
+        if (!claveCorrecta(enviada, configurada)) return json(403, { error: 'clave de moderación incorrecta' });
+        const l = await leerJSON(req, MAX_CUERPO_PUNTAJE);
+        if (!l.ok) return json(l.estado, { error: l.error });
+        const apodo = limpiarApodo(l.cuerpo?.apodo);
+        const fecha = l.cuerpo?.fecha;
+        if (!apodo || (fecha !== undefined && typeof fecha !== 'string')) return json(400, { error: 'indica {"apodo": "...", "fecha"?: "..."}' });
+        const r = await actualizarJSON(await obtenerAlmacen(), CLAVE_RANKING, (d) => borrarPuntajes(d ?? rankingVacio(), { apodo, fecha }));
+        return json(200, { borrados: r.borrados });
+      }
+      if (ruta.endsWith('/puntaje')) return json(405, { error: 'usa POST o DELETE' }, { allow: 'POST, DELETE' });
       if (ruta.endsWith('/estadisticas')) {
         if (req.method !== 'GET') return json(405, { error: 'usa GET' }, { allow: 'GET' });
         const almacen = await obtenerAlmacen();
@@ -215,4 +294,4 @@ const manejador = crearManejador({
 
 export default manejador;
 
-export const config = { path: ['/api/evento', '/api/estadisticas'] };
+export const config = { path: ['/api/evento', '/api/estadisticas', '/api/puntaje', '/api/ranking'] };

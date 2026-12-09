@@ -1345,3 +1345,50 @@ en hora de Colombia, años, 400 días, actividad sin IP ni nombres, ráfagas y t
 `test/contador.test.js` (el cliente sin `/api` en ZIP, dev, 404, JSON ajeno y sin red; visita una vez por día; ráfagas; piezas
 juntas; ningún nombre; geometría de la gráfica), `test/disposicion.test.js` (insignia y panel sin encimarse) y
 `scripts/estadisticas-navegador.mjs` (el build con la función conectada y sin `/api`).
+
+### 19.20 Ranking público (tabla de puntajes mundial)
+
+Usa la **misma función de Netlify** del contador (19.19) y Netlify Blobs. **No cambia reglas, modelos, puntaje, teclas ni el Event Log**:
+solo lee la Partida al terminar y comprueba que el puntaje enviado sea posible. La tabla local «Mejores puntajes» de cada dispositivo
+sigue igual.
+
+1. **Servidor** (rutas en `netlify/functions/estadisticas.mjs`, lógica en `netlify/lib/ranking.mjs`):
+   - `POST /api/puntaje` con `apodo`, `puntaje`, `turno` alcanzado (1-3), `piezas`, `duracion` (segundos de simulación de todos los
+     intentos) e `id` de partida aleatorio (32 hexadecimales). Responde el **puesto** en el histórico.
+   - **Apodo:** de 1 a 16 caracteres (letras, números, espacio o guion) y sin groserías. El filtro básico en español
+     (`netlify/lib/groserias.mjs`) vive **solo en el servidor**: normaliza tildes, números «leet» (4→a, 3→e, 1→i, 0→o…), letras
+     repetidas y separadores; las palabras cortas se comparan enteras (para no rechazar «computadora» o «Penélope») y las raíces
+     largas en cualquier parte. El juego solo dice «Ese apodo no está permitido».
+   - **Máximo razonable** (cota generosa; una prueba la compara con `src/config.js` y con el jugador simulado experto de
+     `docs/datos/balance_fase2.json`). Un intento del turno *t* da como mucho: meta × 100 (el turno termina al cumplirla) + 40 por
+     cada entrega de metal posible (una cada `intervaloPedidos` s y las parejas) + (meta + 2) × (50 de reparación + 30 de cambio
+     preventivo) + 25 del radar cada 20 s (9 en 180 s) + 25 de repuestos bien dimensionados. Resulta **1770, 2170 y 2470** para los
+     turnos 1, 2 y 3 (el experto hace 806, 1109 y 1383 en turnos completos). Para una partida que llegó al turno *T* en *D* s:
+     `puntaje ≤ Σ máx(t ≤ T) + ⌊D / 180⌋ × máx(T)`, porque cada turno perdido dura 180 s y reintentar conserva el puntaje (regla del
+     GDD); `piezas` entre la suma de las metas de los turnos ganados y `Σ (meta + 1) + ⌊D / 180⌋ × (meta(T) − 1)`.
+   - **Duración mínima realista:** la mitad del tiempo en que el experto cumplió la meta (88,6 / 111,2 / 152,8 s), es decir 44, 55 y
+     76 s por turno ganado: llegar al turno 3 exige al menos 175 s de simulación. Máximo 6 h.
+   - **Un solo envío por id de partida** (marca atómica `onlyIfNew` con el resumen SHA-256 del id, sin datos) y **ráfagas por IP**:
+     una publicación cada 15 s y 10 cada 10 min; la IP solo se usa cifrada en memoria, nunca se guarda.
+   - Guarda **solo** `{apodo, puntaje, turno, piezas, fecha}` (hasta 1000; si sobran, salen los más bajos de más de 7 días).
+   - `GET /api/ranking`: top 10 histórico, top 10 de los últimos 7 días y las últimas 10 publicadas.
+   - **Moderación:** `DELETE /api/puntaje` con la cabecera `x-admin-key` igual a la variable de entorno **`ADMIN_KEY`** de Netlify y
+     el cuerpo `{"apodo": "…"}` (todas sus entradas) o `{"apodo": "…", "fecha": "…"}` (una). Sin `ADMIN_KEY` responde 503; sin clave,
+     401; con clave mala, 403; 20 intentos en 10 min por IP.
+2. **En el juego** (`src/rankingPublico.js`):
+   - **Resultados**, solo al **final de la partida** (victoria del turno 3 o un turno perdido; nunca en el tutorial ni entre turnos
+     ganados): botón dorado **«🌍 Publicar mi puntaje»** con «Tu apodo y tu puntaje serán públicos». Abre una ventana con el apodo ya
+     escrito (el último publicado en este navegador o el nombre del jugador sin caracteres no permitidos) y editable; **solo se
+     publica al pulsar Publicar** y responde **«¡Quedaste en el puesto N!»**. Luego el botón queda «Publicado · puesto N»: una vez
+     por partida (reintentar no la vuelve a publicar; «Reiniciar la partida» empieza otra).
+   - **MÁS → Ranking** (`src/escenas/panelRanking.js`): pestañas **Histórico / Esta semana / Recientes** como botones caricatura
+     (dorada la elegida; ← → también cambian), medallas **🥇🥈🥉** para los 3 primeros y **tus apodos resaltados** («← tú»).
+   - **Menú principal:** sobre la insignia del contador, **«🏆 Récord mundial: apodo · puntaje»** (tocarla abre el ranking).
+     MÁS tiene ahora hasta 9 botones; mientras está abierto se esconden las dos insignias, como el globo de Rocío.
+   - **Sin /api** (ZIP, `npm run dev`, sin red) se ocultan el botón de Resultados, «Ranking» en MÁS (los demás suben) y el récord
+     mundial, sin errores.
+
+**Pruebas:** `test/ranking.test.js` (17: envíos válidos, apodo grosero, puntaje, piezas y duración imposibles, envío repetido, ráfagas,
+borrado con y sin clave, solo 5 campos guardados, sin IP ni id, recorte a 1000 y la lista fuera de `src/`), `test/rankingCliente.test.js`
+(7: cliente sin /api, campos enviados, mensajes, medallas y apodos propios), `test/disposicion.test.js` (insignias y panel) y
+`scripts/ranking-navegador.mjs` (el build con /api simulado y sin /api).

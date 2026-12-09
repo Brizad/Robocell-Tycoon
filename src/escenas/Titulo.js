@@ -6,6 +6,8 @@
 // MÁS ▾: Controles, Logros, Mejores puntajes (top 10 y «Borrar puntajes»), Créditos, Ver historia, Generar log (300 casos) y
 // Estadísticas (contador público anónimo: totales, 30 días, el año y la actividad reciente). Abajo, la insignia «🌍 N partidas ·
 // M visitas» (solo si el servidor del contador responde: desde el ZIP o sin red no sale).
+// Ranking público: MÁS → Ranking (Histórico / Esta semana / Recientes) y, sobre la insignia del contador, «🏆 Récord mundial:
+// apodo · puntaje». Los dos solo aparecen si el ranking responde.
 // Mouse o flechas / W-S mueven el foco (el botón se agranda, brilla y suena); Enter lo activa; Esc vuelve.
 // Al entrar por primera vez pide el nombre (máx. 16 caracteres, sin vacío) y recuerda el último.
 // Fase 2 (guía 5.7.6): «Generar log» corre solo el núcleo, sin dibujar, hasta 300 casos cerrados y descarga CSV y XES.
@@ -32,6 +34,8 @@ import { exportarXES } from '../telemetria/exportarXES.js';
 import { descargar, nombreArchivo } from '../telemetria/descarga.js';
 import { contador, contarEvento } from '../contadorPublico.js';
 import { PanelEstadisticas, numero } from './panelEstadisticas.js';
+import { ranking } from '../rankingPublico.js';
+import { PanelRanking } from './panelRanking.js';
 
 /** Casos cerrados del modo rápido (guía 5.7.6: 300 por defecto). */
 export const CASOS_LOG = 300;
@@ -77,6 +81,16 @@ export class Titulo extends Phaser.Scene {
       if (this.panelEstadisticas?.visible) this._dibujarEstadisticas();
     });
     this.events.once('shutdown', dejar);
+    // Ranking público: el récord mundial, el botón de MÁS y el panel se actualizan cuando llegan datos.
+    const dejarRanking = ranking.alCambiar(() => {
+      this._refrescarInsignia();
+      if (this.submenu) this._colocarSubmenu();
+      if (this.panelRanking?.visible) this._dibujarRanking();
+    });
+    this.events.once('shutdown', () => {
+      dejarRanking();
+      this.panelRanking?.destruir();
+    });
   }
 
   /** Degradado suave en los 4 bordes: oscurece las orillas para que se lean el logo, el jugador, el récord y Rocío. */
@@ -155,7 +169,7 @@ export class Titulo extends Phaser.Scene {
 
   /** Los paneles que se abren sobre el menú. */
   _paneles() {
-    return [this.panel, this.panelLogros, this.panelCreditos, this.panelPuntajes, this.panelEstadisticas];
+    return [this.panel, this.panelLogros, this.panelCreditos, this.panelPuntajes, this.panelEstadisticas, this.panelRanking];
   }
 
   /** Menú principal: 3 botones, el submenú de MÁS, el jugador, el récord y Rocío. */
@@ -181,6 +195,7 @@ export class Titulo extends Phaser.Scene {
       ['Créditos', 'azul', () => this._creditos(true)],
       ['Ver historia', 'naranja', () => this._verHistoria()],
       [`Generar log (${CASOS_LOG} casos)`, 'morado', () => this._generarLog()],
+      ['Ranking', 'dorado', () => this._verRanking(true)],
       ['Estadísticas', 'verde', () => this._verEstadisticas(true)],
       ['◀ Volver', 'gris', () => this._verSubmenu(false)],
     ];
@@ -200,6 +215,7 @@ export class Titulo extends Phaser.Scene {
     this._panelLogros();
     this._panelCreditos();
     this.panelEstadisticas = new PanelEstadisticas(this, { alCerrar: () => this._verEstadisticas(false) });
+    this.panelRanking = new PanelRanking(this, { alCerrar: () => this._verRanking(false), propios: () => [...ranking.apodosPropios(), ...(this.jugador ? [this.jugador] : [])] });
     this._actualizarJugador();
     // Atajos (sin la línea que los listaba, sección 19.16): siguen funcionando para quien los conoce.
     const libre = () => this.libre();
@@ -218,6 +234,7 @@ export class Titulo extends Phaser.Scene {
       this._creditos(false);
       this._verPuntajes(false);
       this._verEstadisticas(false);
+      this._verRanking(false);
       if (!habia && this.submenu) this._verSubmenu(false); // Esc en el submenú vuelve a los 3 botones
     });
   }
@@ -228,7 +245,9 @@ export class Titulo extends Phaser.Scene {
     for (const b of this.principal) b.setVisible(!ver);
     for (const b of this.botonesMas) b.setVisible(ver);
     this.globo.setVisible(!ver); // el globo de Rocío quedaría bajo la columna del submenú
+    this._refrescarInsignia(); // las insignias de abajo también (se esconden mientras MÁS está abierto)
     if (ver) {
+      this._colocarSubmenu();
       this.navPrincipal.soltar();
       this.navMas.enfocar(0);
       this.botonesMas.forEach((b, i) => {
@@ -289,33 +308,85 @@ export class Titulo extends Phaser.Scene {
    * público respondió; tocarla abre «Estadísticas».
    */
   _insigniaMundo() {
-    const z = M.estadisticas;
-    this.insigniaMundo = this.add.container(z.x, z.y).setVisible(false);
-    this.fondoMundo = this.add.graphics();
-    this.txtMundo = this.add.text(12, z.alto / 2, '', {
-      fontFamily: 'Arial', fontSize: '14px', fontStyle: 'bold', color: '#ffffff', stroke: '#1a1206', strokeThickness: 3,
-    }).setOrigin(0, 0.5);
-    this.zonaMundo = this.add.rectangle(0, 0, z.ancho, z.alto, 0xffffff, 0).setOrigin(0).setInteractive({ useHandCursor: true });
-    this.zonaMundo.on('pointerup', () => this.libre() && this._verEstadisticas(true));
-    this.insigniaMundo.add([this.fondoMundo, this.txtMundo, this.zonaMundo]);
+    const c = this._insignia(M.estadisticas, 0x5aa6f5, () => this._verEstadisticas(true));
+    this.insigniaMundo = c.contenedor;
+    this.txtMundo = c.texto;
+    this._fijarMundo = c.fijar;
+    const r = this._insignia(M.mundial, AMARILLO, () => this._verRanking(true));
+    this.insigniaRecordMundial = r.contenedor;
+    this.txtRecordMundial = r.texto;
+    this._fijarRecordMundial = r.fijar;
   }
 
+  /** Insignia en forma de píldora (contorno oscuro y borde de color) que se ajusta a su texto; tocarla abre su panel. */
+  _insignia(z, borde, alTocar) {
+    const contenedor = this.add.container(z.x, z.y).setVisible(false);
+    const fondo = this.add.graphics();
+    const texto = this.add.text(12, z.alto / 2, '', {
+      fontFamily: 'Arial', fontSize: '14px', fontStyle: 'bold', color: '#ffffff', stroke: '#1a1206', strokeThickness: 3,
+    }).setOrigin(0, 0.5);
+    const zona = this.add.rectangle(0, 0, z.ancho, z.alto, 0xffffff, 0).setOrigin(0).setInteractive({ useHandCursor: true });
+    zona.on('pointerup', () => this.libre() && alTocar());
+    contenedor.add([fondo, texto, zona]);
+    const fijar = (s) => {
+      texto.setScale(1).setText(s);
+      texto.setScale(Math.min(1, (z.ancho - 24) / texto.width));
+      const ancho = Math.min(z.ancho, texto.displayWidth + 24);
+      fondo.clear();
+      fondo.fillStyle(CONTORNO, 0.85).fillRoundedRect(0, 0, ancho, z.alto, z.alto / 2);
+      fondo.lineStyle(2, borde, 1).strokeRoundedRect(0, 0, ancho, z.alto, z.alto / 2);
+      zona.setSize(ancho, z.alto);
+      zona.input?.hitArea.setSize(ancho, z.alto);
+    };
+    return { contenedor, texto, fijar };
+  }
+
+  /** Las dos insignias públicas de abajo: solo con datos, fuera de la portada y con MÁS cerrado (quedarían bajo su columna). */
   _refrescarInsignia() {
+    const libre = this._fase !== 'portada' && !this.submenu;
     const d = contador.datos;
-    const ver = !!d && this._fase !== 'portada';
-    this.insigniaMundo.setVisible(ver);
-    if (!d) return;
-    const z = M.estadisticas;
-    const p = d.totales.partida_iniciada ?? 0;
-    const v = d.totales.visita ?? 0;
-    this.txtMundo.setText(`🌍 ${numero(p)} ${p === 1 ? 'partida' : 'partidas'} · ${numero(v)} ${v === 1 ? 'visita' : 'visitas'}`);
-    this.txtMundo.setScale(Math.min(1, (z.ancho - 24) / this.txtMundo.width));
-    const ancho = Math.min(z.ancho, this.txtMundo.displayWidth + 24);
-    this.fondoMundo.clear();
-    this.fondoMundo.fillStyle(CONTORNO, 0.85).fillRoundedRect(0, 0, ancho, z.alto, z.alto / 2);
-    this.fondoMundo.lineStyle(2, 0x5aa6f5, 1).strokeRoundedRect(0, 0, ancho, z.alto, z.alto / 2);
-    this.zonaMundo.setSize(ancho, z.alto);
-    this.zonaMundo.input?.hitArea.setSize(ancho, z.alto);
+    this.insigniaMundo.setVisible(!!d && libre);
+    if (d) {
+      const p = d.totales.partida_iniciada ?? 0;
+      const v = d.totales.visita ?? 0;
+      this._fijarMundo(`🌍 ${numero(p)} ${p === 1 ? 'partida' : 'partidas'} · ${numero(v)} ${v === 1 ? 'visita' : 'visitas'}`);
+    }
+    const r = ranking.disponible === true ? ranking.datos : null;
+    this.insigniaRecordMundial.setVisible(!!r && libre);
+    if (r) {
+      const top = r.historico[0];
+      this._fijarRecordMundial(top ? `🏆 Récord mundial: ${top.apodo} · ${numero(top.puntaje)}` : '🏆 Récord mundial: ¡sé el primero!');
+    }
+  }
+
+  /**
+   * Coloca los botones visibles de MÁS uno debajo de otro: «Ranking» solo aparece si el ranking público respondió (desde el
+   * ZIP, con npm run dev o sin red no sale y los demás suben).
+   */
+  _colocarSubmenu() {
+    const s = M.submenu;
+    let fila = 0;
+    for (const b of this.botonesMas) {
+      const ver = this.submenu && (b.texto.text !== 'Ranking' || ranking.disponible === true);
+      b.setVisible(ver);
+      if (!ver) continue;
+      b.y = s.y + fila * s.paso + s.alto / 2;
+      b.contenedor.setY(b.y);
+      fila++;
+    }
+  }
+
+  /** MÁS → Ranking: abre el panel y pide la tabla al servidor. */
+  _verRanking(ver) {
+    this.panelRanking.setVisible(ver);
+    if (!ver) return;
+    this._dibujarRanking();
+    ranking.cargar().then(() => this.panelRanking.visible && this._dibujarRanking()).catch(() => {});
+  }
+
+  _dibujarRanking() {
+    if (ranking.disponible === false) return this._verRanking(false);
+    this.panelRanking.dibujar(ranking.datos, ranking.datos ? 'listo' : 'cargando');
   }
 
   /** MÁS → Estadísticas: abre el panel y pide datos frescos al servidor (si no hay servidor, un aviso). */

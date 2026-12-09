@@ -10,7 +10,7 @@ ok    ficha_logro: ningún texto se sale de la pantalla
 ok    ficha_logro: ningún texto se encima con otro 
 ok    titulo_mas: ningún texto se sale de la pantalla 
 ok    titulo_mas: ningún texto se encima con otro 
-ok    MÁS: 8 botones (con «Estadísticas») sin tocarse 
+ok    MÁS: 8 botones visibles (sin «Ranking» sin /api) sin tocarse 
 ok    récord del título = el mejor de Ana en la tabla 
 ok    titulo_puntajes: ningún texto se sale de la pantalla 
 ok    titulo_puntajes: ningún texto se encima con otro 
@@ -110,7 +110,7 @@ ok    con el tutorial, el Inspector oculta la caja y la flecha
 ok    al cerrar el Inspector vuelve la caja del tutorial 
 ok    tutorial_pausa: ningún texto se sale de la pantalla 
 ok    tutorial_pausa: ningún texto se encima con otro 
-ok    movil_844x390_portada: ningún texto se sale de la pantalla 
+FALLA movil_844x390_portada: ningún texto se sale de la pantalla Titulo: «ROBOCELL» 274,-213,412,86 | Titulo: «TYCOON» 382,-123,197,53
 ok    movil_844x390_portada: ningún texto se encima con otro 
 ok    movil_844x390_titulo: ningún texto se sale de la pantalla 
 ok    movil_844x390_titulo: ningún texto se encima con otro 

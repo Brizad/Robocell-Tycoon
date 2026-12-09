@@ -10,7 +10,30 @@ export const CLAVE_VISITA = 'robocell-contador-visita'; // localStorage: día (A
 export const RAFAGA_MS = 3000; // el mismo evento repetido antes de esto no se envía otra vez
 export const PIEZAS_CADA_MS = 20000; // las piezas se juntan y se envían en un solo evento
 export const MAX_PIEZAS = 50;
-const ESPERA_MS = 6000;
+export const ESPERA_MS = 6000;
+
+/**
+ * ¿Se puede hablar con /api? Solo en http(s), con fetch y sin «?contador=0» en la dirección (ni el parámetro extra que se pase,
+ * por ejemplo «ranking»). Lo usan el contador y el ranking público.
+ */
+export function servicioPermitido(ubicacion, fetch, ...parametros) {
+  const p = ubicacion?.protocol;
+  if (p !== 'http:' && p !== 'https:') return false;
+  if (typeof fetch !== 'function') return false;
+  const q = new URLSearchParams(ubicacion?.search ?? '');
+  return ['contador', ...parametros].every((k) => q.get(k) !== '0');
+}
+
+/** fetch con tiempo máximo de espera (6 s) y sin caché. */
+export async function pedirConEspera(fetch, url, opciones = {}, temporizador = { set: (f, ms) => setTimeout(f, ms), clear: (id) => clearTimeout(id) }) {
+  const control = typeof AbortController === 'function' ? new AbortController() : null;
+  const id = control ? temporizador.set(() => control.abort(), ESPERA_MS) : null;
+  try {
+    return await fetch(url, { ...opciones, signal: control?.signal, cache: 'no-store' });
+  } finally {
+    if (id !== null) temporizador.clear(id);
+  }
+}
 
 /** Día local AAAA-MM-DD. */
 export function diaLocal(fecha = new Date()) {
@@ -52,7 +75,7 @@ export function respuestaValida(d) {
     && Array.isArray(d.ultimos30) && Array.isArray(d.recientes) && !!d.anio && typeof d.anio === 'object';
 }
 
-function almacenLocal() {
+export function almacenLocal() {
   try {
     return globalThis.localStorage ?? null;
   } catch {
@@ -85,10 +108,7 @@ export class ContadorPublico {
 
   /** ¿Se puede siquiera intentar? Solo en http(s), con fetch y sin ?contador=0. */
   get permitido() {
-    const p = this.ubicacion?.protocol;
-    if (p !== 'http:' && p !== 'https:') return false;
-    if (typeof this.fetch !== 'function') return false;
-    return new URLSearchParams(this.ubicacion?.search ?? '').get('contador') !== '0';
+    return servicioPermitido(this.ubicacion, this.fetch);
   }
 
   /** Avisa cuando cambian los datos (para la insignia del menú y el panel). Devuelve la función para dejar de escuchar. */
@@ -107,14 +127,8 @@ export class ContadorPublico {
     }
   }
 
-  async _pedir(ruta, opciones = {}) {
-    const control = typeof AbortController === 'function' ? new AbortController() : null;
-    const id = control ? this.temporizador.set(() => control.abort(), ESPERA_MS) : null;
-    try {
-      return await this.fetch(`${this.base}${ruta}`, { ...opciones, signal: control?.signal, cache: 'no-store' });
-    } finally {
-      if (id !== null) this.temporizador.clear(id);
-    }
+  _pedir(ruta, opciones = {}) {
+    return pedirConEspera(this.fetch, `${this.base}${ruta}`, opciones, this.temporizador);
   }
 
   /** GET /api/estadisticas. Devuelve los datos o null (y apaga el contador si el servicio no existe). Nunca lanza. */

@@ -46,8 +46,8 @@ function servidor({ ahora = () => T0, rafagas = new Rafagas() } = {}) {
   return { almacen, manejar, post, get };
 }
 
-test('las rutas de la función son /api/evento y /api/estadisticas', () => {
-  assert.deepEqual(config.path, ['/api/evento', '/api/estadisticas']);
+test('las rutas de la función: contador (/api/evento, /api/estadisticas) y ranking (/api/puntaje, /api/ranking)', () => {
+  assert.deepEqual(config.path, ['/api/evento', '/api/estadisticas', '/api/puntaje', '/api/ranking']);
 });
 
 test('los 8 tipos de la lista cerrada se aceptan', () => {

@@ -53,6 +53,7 @@ function boton(escena, caja, x, y, ancho, etiqueta, color, accion, alto = 44) {
   const t = escena.add.text(x + ancho / 2, y + alto / 2, etiqueta, ESTILO({ fontSize: '14px', fontStyle: 'bold' })).setOrigin(0.5);
   rect.on('pointerup', accion);
   caja.add([rect, t]);
+  rect.etiqueta = t;
   return rect;
 }
 
@@ -96,69 +97,14 @@ export function confirmar(escena, pregunta, alAceptar, { si = 'Sí, borrar', no 
 }
 
 /**
- * Pide el nombre del jugador con un campo de texto real (para que salga el teclado del celular), dibujado sobre el lienzo.
- * Máximo 16 caracteres y sin vacío. Enter o «Entrar» aceptan; Esc o la X cancelan solo si `cancelable`.
- * @param {(nombre:string)=>void} alAceptar Recibe el nombre ya validado por `validar`.
- * @param {{inicial?:string, cancelable?:boolean, validar:(s:string)=>string|null}} opciones
+ * Campo de texto HTML real (para que salga el teclado del celular) colocado sobre un recuadro dibujado en el lienzo; se recoloca
+ * al cambiar el tamaño de la ventana. Sus teclas no llegan a los atajos del juego.
+ * @returns {{elemento:()=>HTMLInputElement|null, quitar:()=>void}}
  */
-export function pedirNombre(escena, alAceptar, { inicial = '', cancelable = false, validar, alCerrar }) {
-  let campo = null;
-  const quitar = () => {
-    globalThis.removeEventListener?.('resize', colocar);
-    campo?.remove();
-    campo = null;
-  };
-  const v = ventana(escena, 480, 236, { color: COLORES.operacion, cerrable: cancelable, alCerrar: () => { quitar(); alCerrar?.(); } });
-  const { caja, x, y, ancho } = v;
-  caja.add(escena.add.text(x + 24, y + 18, '¿Cómo te llamas?', ESTILO({ fontSize: '22px', fontStyle: 'bold' })));
-  caja.add(escena.add.text(x + 24, y + 52, `Tu nombre sale en «Mejores puntajes» y guarda tus logros (máx. ${MAX_NOMBRE} caracteres).`, ESTILO({ fontSize: '12px', color: '#8794a3', wordWrap: { width: ancho - 48 } })));
-  const caj = { x: x + 24, y: y + 84, ancho: ancho - 48, alto: 44 };
-  const borde = escena.add.graphics();
-  borde.fillStyle(0x0d1117, 1).fillRect(caj.x, caj.y, caj.ancho, caj.alto);
-  borde.lineStyle(2, COLORES.espera, 1).strokeRect(caj.x, caj.y, caj.ancho, caj.alto);
-  const error = escena.add.text(x + 24, y + 134, '', ESTILO({ fontSize: '12px', fontStyle: 'bold', color: TEXTO_HEX.fallo }));
-  caja.add([borde, error]);
-  const aceptar = () => {
-    const nombre = validar(campo?.value ?? '');
-    if (!nombre) {
-      error.setText('Escribe un nombre (de 1 a 16 caracteres).');
-      campo?.focus();
-      return;
-    }
-    v.cerrar();
-    alAceptar(nombre);
-  };
-  boton(escena, caja, x + ancho / 2 - 80, y + 168, 160, 'Entrar', COLORES.operacion, aceptar);
-
-  // Campo de texto HTML sobre el recuadro dibujado (se recoloca al cambiar el tamaño de la ventana).
+function campoTexto(escena, caj, { inicial = '', maxLength = MAX_NOMBRE, etiqueta, id, alEnter, alEscape, alEscribir }) {
   const doc = globalThis.document;
   const lienzo = escena.game.canvas;
-  if (doc && lienzo) {
-    campo = doc.createElement('input');
-    campo.type = 'text';
-    campo.maxLength = MAX_NOMBRE;
-    campo.value = inicial;
-    campo.autocomplete = 'off';
-    campo.spellcheck = false;
-    campo.setAttribute('aria-label', 'Nombre del jugador');
-    campo.id = 'campo-nombre';
-    Object.assign(campo.style, {
-      position: 'fixed', zIndex: 5, background: 'transparent', border: 'none', outline: 'none', color: '#e6edf3',
-      fontFamily: 'Arial, sans-serif', fontWeight: 'bold', padding: '0 10px', margin: 0, userSelect: 'text', webkitUserSelect: 'text',
-    });
-    // Las teclas del campo no llegan a los atajos del juego (T, C, Enter del título).
-    campo.addEventListener('keydown', (e) => {
-      e.stopPropagation();
-      if (e.key === 'Enter') aceptar();
-      if (e.key === 'Escape' && cancelable) v.cerrar();
-    });
-    campo.addEventListener('keyup', (e) => e.stopPropagation());
-    campo.addEventListener('input', () => error.setText(''));
-    doc.body.appendChild(campo);
-    colocar();
-    globalThis.addEventListener?.('resize', colocar);
-    setTimeout(() => campo?.focus(), 50);
-  }
+  let campo = null;
   function colocar() {
     if (!campo) return;
     const r = lienzo.getBoundingClientRect();
@@ -168,5 +114,134 @@ export function pedirNombre(escena, alAceptar, { inicial = '', cancelable = fals
       fontSize: `${Math.max(16, 20 * k)}px`, // 16 px o más: así iOS no hace zoom al enfocar
     });
   }
-  return { ...v, campo: () => campo, aceptar };
+  const quitar = () => {
+    globalThis.removeEventListener?.('resize', colocar);
+    campo?.remove();
+    campo = null;
+  };
+  if (doc && lienzo) {
+    campo = doc.createElement('input');
+    campo.type = 'text';
+    campo.maxLength = maxLength;
+    campo.value = inicial;
+    campo.autocomplete = 'off';
+    campo.spellcheck = false;
+    campo.setAttribute('aria-label', etiqueta);
+    campo.id = id;
+    Object.assign(campo.style, {
+      position: 'fixed', zIndex: 5, background: 'transparent', border: 'none', outline: 'none', color: '#e6edf3',
+      fontFamily: 'Arial, sans-serif', fontWeight: 'bold', padding: '0 10px', margin: 0, userSelect: 'text', webkitUserSelect: 'text',
+    });
+    // Las teclas del campo no llegan a los atajos del juego (T, C, Enter del título; las teclas de la planta).
+    campo.addEventListener('keydown', (e) => {
+      e.stopPropagation();
+      if (e.key === 'Enter') alEnter?.();
+      if (e.key === 'Escape') alEscape?.();
+    });
+    campo.addEventListener('keyup', (e) => e.stopPropagation());
+    campo.addEventListener('input', () => alEscribir?.());
+    doc.body.appendChild(campo);
+    colocar();
+    globalThis.addEventListener?.('resize', colocar);
+    setTimeout(() => campo?.focus(), 50);
+  }
+  return { elemento: () => campo, quitar };
+}
+
+/** Recuadro oscuro con borde donde va un campo de texto. */
+function recuadroCampo(escena, caja, caj, color = COLORES.espera) {
+  const borde = escena.add.graphics();
+  borde.fillStyle(0x0d1117, 1).fillRect(caj.x, caj.y, caj.ancho, caj.alto);
+  borde.lineStyle(2, color, 1).strokeRect(caj.x, caj.y, caj.ancho, caj.alto);
+  caja.add(borde);
+  return borde;
+}
+
+/**
+ * Pide el nombre del jugador con un campo de texto real (para que salga el teclado del celular), dibujado sobre el lienzo.
+ * Máximo 16 caracteres y sin vacío. Enter o «Entrar» aceptan; Esc o la X cancelan solo si `cancelable`.
+ * @param {(nombre:string)=>void} alAceptar Recibe el nombre ya validado por `validar`.
+ * @param {{inicial?:string, cancelable?:boolean, validar:(s:string)=>string|null}} opciones
+ */
+export function pedirNombre(escena, alAceptar, { inicial = '', cancelable = false, validar, alCerrar }) {
+  let campo = null;
+  const v = ventana(escena, 480, 236, { color: COLORES.operacion, cerrable: cancelable, alCerrar: () => { campo?.quitar(); alCerrar?.(); } });
+  const { caja, x, y, ancho } = v;
+  caja.add(escena.add.text(x + 24, y + 18, '¿Cómo te llamas?', ESTILO({ fontSize: '22px', fontStyle: 'bold' })));
+  caja.add(escena.add.text(x + 24, y + 52, `Tu nombre sale en «Mejores puntajes» y guarda tus logros (máx. ${MAX_NOMBRE} caracteres).`, ESTILO({ fontSize: '12px', color: '#8794a3', wordWrap: { width: ancho - 48 } })));
+  const caj = { x: x + 24, y: y + 84, ancho: ancho - 48, alto: 44 };
+  recuadroCampo(escena, caja, caj);
+  const error = escena.add.text(x + 24, y + 134, '', ESTILO({ fontSize: '12px', fontStyle: 'bold', color: TEXTO_HEX.fallo }));
+  caja.add(error);
+  const aceptar = () => {
+    const nombre = validar(campo?.elemento()?.value ?? '');
+    if (!nombre) {
+      error.setText('Escribe un nombre (de 1 a 16 caracteres).');
+      campo?.elemento()?.focus();
+      return;
+    }
+    v.cerrar();
+    alAceptar(nombre);
+  };
+  boton(escena, caja, x + ancho / 2 - 80, y + 168, 160, 'Entrar', COLORES.operacion, aceptar);
+  campo = campoTexto(escena, caj, {
+    inicial, etiqueta: 'Nombre del jugador', id: 'campo-nombre', alEnter: aceptar, alEscape: () => cancelable && v.cerrar(), alEscribir: () => error.setText(''),
+  });
+  return { ...v, campo: () => campo?.elemento() ?? null, aceptar };
+}
+
+/**
+ * Ranking público: «Publicar mi puntaje». Apodo ya escrito y editable, el aviso «Tu apodo y tu puntaje serán públicos» y los
+ * botones Publicar / Cancelar. Solo se envía al pulsar Publicar; al terminar dice «¡Quedaste en el puesto N!».
+ * @param {{inicial:string, puntaje:number, turno:number, limpiar:(s:string)=>string|null,
+ *   enviar:(apodo:string)=>Promise<{ok:boolean, puesto?:number, total?:number, error?:string}>, alPublicar?:Function, alCerrar?:Function}} op
+ */
+export function publicarPuntaje(escena, { inicial = '', puntaje, turno, limpiar, enviar, alPublicar, alCerrar }) {
+  let campo = null;
+  let enviando = false;
+  const v = ventana(escena, 500, 290, { color: 0xd4af37, alCerrar: () => { campo?.quitar(); alCerrar?.(); } });
+  const { caja, x, y, ancho } = v;
+  const titulo = escena.add.text(x + 24, y + 18, '🌍 Publicar en el ranking mundial', ESTILO({ fontSize: '20px', fontStyle: 'bold', color: '#ffc12e' }));
+  const datos = escena.add.text(x + 24, y + 52, `Puntaje: ${puntaje} · llegaste al turno ${turno} de 3`, ESTILO({ fontSize: '14px' }));
+  const etiqueta = escena.add.text(x + 24, y + 80, 'Tu apodo (de 1 a 16 letras, números, espacios o guiones):', ESTILO({ fontSize: '12px', color: '#8794a3' }));
+  const caj = { x: x + 24, y: y + 100, ancho: ancho - 48, alto: 44 };
+  const borde = recuadroCampo(escena, caja, caj, 0xd4af37);
+  const aviso = escena.add.text(x + 24, y + 150, 'Tu apodo y tu puntaje serán públicos.', ESTILO({ fontSize: '11px', color: '#8794a3' }));
+  const error = escena.add.text(x + 24, y + 170, '', ESTILO({ fontSize: '12px', fontStyle: 'bold', color: TEXTO_HEX.fallo, wordWrap: { width: ancho - 48 } }));
+  caja.add([titulo, datos, etiqueta, aviso, error]);
+  const botones = [];
+  const publicar = async () => {
+    if (enviando) return;
+    const apodo = limpiar(campo?.elemento()?.value ?? inicial);
+    if (!apodo) {
+      error.setColor(TEXTO_HEX.fallo).setText('El apodo debe tener de 1 a 16 letras, números, espacios o guiones.');
+      campo?.elemento()?.focus();
+      return;
+    }
+    enviando = true;
+    error.setColor('#8794a3').setText('Publicando…');
+    const r = await enviar(apodo);
+    if (!v.abierta()) return;
+    enviando = false;
+    if (!r.ok) {
+      error.setColor(TEXTO_HEX.fallo).setText(r.error ?? 'No se pudo publicar.');
+      return;
+    }
+    // Listo: se quita el campo y se muestra el puesto.
+    campo?.quitar();
+    campo = null;
+    for (const o of [etiqueta, borde, aviso, error, ...botones, ...botones.map((b) => b.etiqueta)]) o.destroy();
+    v.resultado = r;
+    caja.add(escena.add.text(x + ancho / 2, y + 120, `¡Quedaste en el puesto ${r.puesto}!`, ESTILO({ fontSize: '30px', fontStyle: 'bold', color: '#ffc12e', stroke: '#1a1206', strokeThickness: 5 })).setOrigin(0.5));
+    caja.add(escena.add.text(x + ancho / 2, y + 162, `de ${r.total} ${r.total === 1 ? 'partida publicada' : 'partidas publicadas'} · como «${apodo}»`, ESTILO({ fontSize: '13px', color: '#8794a3' })).setOrigin(0.5));
+    boton(escena, caja, x + ancho / 2 - 70, y + 220, 140, 'Cerrar', COLORES.banda, v.cerrar);
+    alPublicar?.(r, apodo);
+  };
+  botones.push(boton(escena, caja, x + 24, y + 222, 200, 'Publicar', COLORES.operacion, publicar));
+  botones.push(boton(escena, caja, x + ancho - 224, y + 222, 200, 'Cancelar', COLORES.banda, () => !enviando && v.cerrar()));
+  campo = campoTexto(escena, caj, {
+    inicial, maxLength: 16, etiqueta: 'Apodo para el ranking', id: 'campo-apodo', alEnter: publicar, alEscape: () => !enviando && v.cerrar(),
+    alEscribir: () => !enviando && error.setText(''),
+  });
+  return { ...v, campo: () => campo?.elemento() ?? null, publicar };
 }

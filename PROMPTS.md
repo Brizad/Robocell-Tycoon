@@ -1480,3 +1480,85 @@ Decisiones:
 - «Estadísticas» va al final de MÁS (antes de «◀ Volver») para no mover los atajos de los demás botones; la columna pasó de 45 a
   42 px por fila para que la insignia quepa debajo.
 - La gráfica muestra visitas (azul) y partidas (verde) lado a lado; el resumen del año usa los meses del año actual.
+
+## Prompt 43 · Funcionó (con decisiones anotadas; 1 prueba de navegador pendiente por memoria)
+
+*Ranking público (tabla de puntajes mundial) en la misma función de Netlify del contador, sin cambiar reglas, modelos, puntaje ni
+el log.*
+
+Fecha: 2026-12-09
+
+```text
+Agrega una TABLA DE PUNTAJES PÚBLICA (ranking global) usando la misma función
+de Netlify del contador (netlify/functions/ y Netlify Blobs). No cambies
+reglas, modelos, puntaje ni el log. Todo en español.
+
+1. SERVIDOR
+   - POST /api/puntaje con: apodo, puntaje, turno alcanzado (1-3),
+     piezas, duración en segundos y un id de partida aleatorio.
+   - Validaciones: apodo de 1 a 16 caracteres (letras, números, espacio,
+     guion), filtro de groserías en español (lista básica, sin mostrar la
+     lista en el juego), puntaje y piezas dentro de lo que es posible en ese
+     turno según el GDD (calcula un máximo razonable y documéntalo),
+     duración mínima realista, un solo envío por id de partida y límite de
+     ráfagas por IP (la IP solo cifrada en memoria, NUNCA guardada).
+   - Guarda solo: apodo, puntaje, turno, piezas, fecha. Nada más.
+   - GET /api/ranking devuelve: top 10 histórico, top 10 de los últimos 7
+     días y últimas 10 partidas publicadas.
+   - Borrado de moderación: DELETE /api/puntaje con una clave secreta que se
+     lea de una variable de entorno de Netlify (ADMIN_KEY). Explícame en el
+     resumen cómo crear esa variable en el panel de Netlify y cómo borrar un
+     puntaje.
+
+2. EN EL JUEGO
+   - En la pantalla de resultados (fin de partida, NO en el tutorial): botón
+     "Publicar mi puntaje", con el apodo del jugador ya escrito y editable, y
+     texto pequeño "Tu apodo y tu puntaje serán públicos". Solo se publica si
+     el jugador lo pulsa. Al publicar: "¡Quedaste en el puesto N!".
+   - MÁS → "Ranking": pestañas Histórico / Esta semana / Recientes, en el
+     estilo caricatura del menú, con medallas 🥇🥈🥉 para los 3 primeros y tu
+     apodo resaltado si aparece.
+   - En el menú principal, junto a la insignia del contador, una línea corta
+     "🏆 Récord mundial: <apodo> · <puntaje>".
+   - La tabla local de "Mejores puntajes" de cada dispositivo se queda como
+     está.
+   - Si /api no responde (ZIP, npm run dev, sin red), se ocultan el botón y
+     el ranking sin errores.
+
+3. PRUEBAS Y CIERRE
+   - Pruebas de la función: envíos válidos, apodo grosero, puntaje
+     imposible, envío repetido, ráfagas, borrado con y sin clave.
+   - Prueba de navegador con /api simulado y sin /api.
+   - npm test completo, actualiza GDD, README y PROMPTS.md, regenera el ZIP
+     de la Fase 2, commit "Ranking publico" y push.
+```
+
+Resultado:
+
+- **Servidor:** rutas `/api/puntaje` (POST y DELETE) y `/api/ranking` en `netlify/functions/estadisticas.mjs`; lógica en
+  `netlify/lib/ranking.mjs` y el filtro de groserías en `netlify/lib/groserias.mjs` (solo servidor; una prueba comprueba que nada
+  de `src/` la contenga y la de navegador, que no esté en el build). Máximo razonable por intento de turno: 1770, 2170 y 2470;
+  duración mínima 44, 55 y 76 s por turno ganado (detalle y fórmula en el GDD 19.20). Un envío por id (marca atómica con su resumen
+  SHA-256), ráfagas por IP (15 s y 10 cada 10 min) y moderación con `ADMIN_KEY` (503 / 401 / 403 / 429).
+- **Juego:** «🌍 Publicar mi puntaje» en Resultados al final de la partida (`src/rankingPublico.js`, ventana en
+  `src/escenas/ventanas.js`), MÁS → Ranking (`src/escenas/panelRanking.js`) y «🏆 Récord mundial» sobre la insignia del contador.
+  Sin /api todo queda oculto y MÁS vuelve a 8 botones sin huecos.
+- **Pruebas:** `npm test` 327 de 327, `npm run pruebas` sin diferencias, `ranking-navegador` 32 de 32 (nuevo, con y sin /api),
+  `estadisticas` 27 de 27, `zip` 9 de 9, `claro` 44 de 44 y `solapes` 130 de 131 (la portada del celular, intermitente).
+  **Pendiente:** `vida`, detenida por falta de memoria del equipo. Detalle en `docs/pruebas.md`, sección o).
+
+Decisiones:
+
+- «Fin de partida» = ganar el turno 3 o perder un turno (después de un turno ganado la partida sigue, así que no sale el botón).
+  Una publicación por partida: si después de publicar se reintenta, el botón queda «Publicado · puesto N»; «Reiniciar la partida»
+  crea otra partida con otro id.
+- `duracion` son los segundos de simulación de todos los intentos (no el tiempo real, que cambia con la pausa y x1–x8).
+- Se aceptan puntajes negativos reales (desde −99 999): perder con penalizaciones también es una partida.
+- Para «un envío por id» se guarda, en una clave aparte y vacía, el resumen SHA-256 del id de la partida (aleatorio, no identifica
+  a nadie); las entradas del ranking siguen teniendo solo los 5 campos.
+- El apodo inicial es el último publicado en ese navegador o el nombre del jugador sin los caracteres no permitidos. Se resaltan
+  los apodos publicados desde ese navegador y el nombre del jugador actual.
+- MÁS pasa a 9 botones (filas de 40 px desde y = 146); mientras está abierto se esconden las dos insignias de abajo.
+- Se guardan hasta 1000 puntajes: si sobran, salen los más bajos de más de 7 días (el top y los de la semana se conservan).
+- La prueba del contador ahora mira las visitas que contó el servidor: al recargar muy rápido el navegador puede reenviar la visita
+  (la marca del día se escribe al confirmarse) y el freno de ráfagas del servidor la rechaza.

@@ -73,20 +73,35 @@ test('menú principal (19.16): logo, 3 botones, jugador, récord, Rocío y su gl
   assert.ok(s.alto + 8 >= BOTON_TACTIL - 2 && s.paso > s.alto);
 });
 
-test('contador público: la insignia «🌍 N partidas · M visitas» va abajo sin tapar nada (ni la columna de MÁS con el foco)', async () => {
+test('insignias públicas (contador y récord mundial): abajo, una sobre otra, sin tapar el récord, Rocío, su globo ni los botones', async () => {
   const { MENU_TITULO: M } = await import('../src/disposicion.js');
-  const s = M.submenu;
-  // Última fila de MÁS con el foco (crece un 8 %, 4 px de contorno y 7 de sombra).
-  const ultima = { x: s.x, y: s.y + (s.filas - 1) * s.paso, ancho: s.ancho, alto: s.alto };
-  const col = { x: s.x - s.ancho * 0.04 - 4, y: s.y - s.alto * 0.04 - 4, ancho: s.ancho * 1.08 + 8, alto: ultima.y + s.alto * 1.04 + 12 - s.y + s.alto * 0.04 + 4 };
-  const i = M.estadisticas;
-  assert.ok(i.y + i.alto <= ALTO_LOGICO - 8 && i.y >= ALTO_LOGICO / 2, 'va abajo y cabe');
-  // El récord puede crecer con su texto hasta unos 200 px; Rocío con su marco; el globo; los 3 botones con el foco.
+  // El récord local puede crecer con su texto hasta unos 210 px; Rocío con su marco; el globo; los 3 botones con el foco.
   const record = { ...M.record, ancho: 210 };
   const rocio = { x: M.rocio.cx - M.rocio.radio - 6, y: M.rocio.cy - M.rocio.radio - 6, ancho: 2 * M.rocio.radio + 12, alto: 2 * M.rocio.radio + 12 };
-  for (const [nombre, r] of Object.entries({ col, record, rocio, globo: M.globo, jugar: M.jugar, tutorial: M.tutorial, mas: { ...M.mas, alto: M.mas.alto + 12 } })) {
-    assert.ok(!seEncima(i, r), `la insignia se encima con ${nombre}`);
+  const masFoco = { x: M.mas.x - 14, y: M.mas.y - 6, ancho: M.mas.ancho + 28, alto: M.mas.alto + 20 };
+  for (const [nombreI, i] of Object.entries({ contador: M.estadisticas, mundial: M.mundial })) {
+    assert.ok(i.y + i.alto <= ALTO_LOGICO - 8 && i.y >= ALTO_LOGICO / 2, `${nombreI}: va abajo y cabe`);
+    for (const [nombre, r] of Object.entries({ record, rocio, globo: M.globo, jugar: M.jugar, tutorial: M.tutorial, mas: masFoco })) {
+      assert.ok(!seEncima(i, r), `la insignia ${nombreI} se encima con ${nombre}`);
+    }
   }
+  assert.ok(!seEncima(M.estadisticas, M.mundial) && M.mundial.y < M.estadisticas.y, 'el récord mundial va justo encima del contador');
+  // Con MÁS abierto (9 botones) las dos se esconden, igual que el globo de Rocío: la columna puede bajar hasta ellas.
+  const s = M.submenu;
+  assert.equal(s.filas, 9);
+  assert.ok(s.paso >= s.alto + 6, 'los botones de MÁS no se tocan');
+});
+
+test('MÁS → Ranking: pestañas, tabla de 10 filas, nota y Cerrar caben en el panel y no se enciman', async () => {
+  const { PANEL_RANKING: P } = await import('../src/disposicion.js');
+  const p = P.panel;
+  const t = P.pestanas;
+  const pestanas = [0, 1, 2].map((i) => ({ x: t.x + i * (t.ancho + t.hueco) - 4, y: t.y - 4, ancho: t.ancho + 8, alto: t.alto + 20 }));
+  assert.ok(Math.abs(t.x + (3 * t.ancho + 2 * t.hueco) / 2 - ANCHO_LOGICO / 2) <= 1, 'pestañas centradas');
+  assert.ok(P.tabla.cabecera + 10 * P.tabla.fila <= P.tabla.alto, 'caben 10 filas');
+  const cajas = [...pestanas, { ...P.tabla, alto: P.tabla.alto + 6 }, P.nota, P.cerrar];
+  for (const r of cajas) assert.ok(r.x >= p.x && r.y >= p.y + 24 && r.x + r.ancho <= p.x + p.ancho && r.y + r.alto <= p.y + p.alto, JSON.stringify(r));
+  for (let a = 0; a < cajas.length; a++) for (let b = a + 1; b < cajas.length; b++) assert.ok(!seEncima(cajas[a], cajas[b]), `${a} y ${b}`);
 });
 
 test('MÁS → Estadísticas: las cajas del panel caben dentro de él y no se enciman', async () => {

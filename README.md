@@ -42,6 +42,7 @@ node scripts/claro-navegador.mjs 5199    # menú con teclado, «Cómo jugar», n
 node scripts/costo-cuadro.mjs 5173       # costo de JS por cuadro (los fps reales se leen con F1)
 node scripts/revisar-tildes.mjs          # busca palabras sin tilde en los textos del juego
 node scripts/estadisticas-navegador.mjs  # contador público: el build con la función (almacén en memoria) y sin /api
+node scripts/ranking-navegador.mjs       # ranking público: récord mundial, MÁS → Ranking y «Publicar mi puntaje», con y sin /api
 ```
 
 Los scripts del navegador necesitan `npm run dev` abierto en el puerto 5199 (`npx vite --port 5199`; otro puerto se pasa como
@@ -130,7 +131,9 @@ src/disposicion.js, src/pantalla.js   Zonas y botones del HUD (con prueba de que
 src/arte/, src/iso/               Íconos, fichas y proyección isométrica 2:1
 src/audio/                        Sonidos con Web Audio
 src/contadorPublico.js            Contador público anónimo (cliente): visitas y partidas en segundo plano; sin /api se apaga
-netlify/functions/estadisticas.mjs   Función de Netlify del contador (POST /api/evento, GET /api/estadisticas) con Netlify Blobs
+src/rankingPublico.js             Ranking público (cliente): récord mundial, MÁS → Ranking y «Publicar mi puntaje»; sin /api se oculta
+netlify/functions/estadisticas.mjs   Función de Netlify: contador (/api/evento, /api/estadisticas) y ranking (/api/puntaje, /api/ranking)
+netlify/lib/                      Lógica del ranking (validación y máximos posibles) y el filtro de groserías (solo en el servidor)
 test/                             Pruebas del núcleo (`npm test`)
 scripts/                          Exportar modelos, pruebas de conformidad, balance, pruebas en el navegador y empaquetado
 tmp-capturas/                     Capturas temporales de las pruebas (ignorada por git)
@@ -154,8 +157,8 @@ PROMPTS.md                        Prompts usados, en orden, y cuáles hubo que c
   `.venv`), `netlify/`, `README.md`, `PROMPTS.md`, `package.json`, `index.html` y los archivos para volver a construirlo (`package-lock.json`,
   `vite.config.js`, `netlify.toml`). Sin `node_modules`, `dist` ni `docs/mockups/`. Máximo 25 MB: **solo dentro de este ZIP** las
   capturas PNG de `docs/capturas/` van como JPG de calidad 85, con el mismo nombre y carpeta (extensión `.jpg`), y si aun así pasara
-  de 25 MB, también al 75 % de su tamaño. Las del repositorio siguen en PNG. Última regeneración (2026-12-09): 214 capturas en JPG a
-  su tamaño original, **19,3 MB**; el ZIP del juego, 0,48 MB.
+  de 25 MB, también al 75 % de su tamaño. Las del repositorio siguen en PNG. Última regeneración (2026-12-09, ranking): 223 capturas en JPG a
+  su tamaño original, **19,7 MB**; el ZIP del juego, 0,49 MB.
 
 El ZIP del juego se abre con un servidor local (por ejemplo `python -m http.server` dentro de la carpeta descomprimida) o en la
 previsualización del aula virtual. Con doble clic (`file://`) el navegador bloquea el script de tipo módulo que genera Vite.
@@ -183,6 +186,42 @@ evento, la hora y el turno (1-3); nunca el nombre del jugador ni la IP. No cambi
   *Blobs* (almacén `robocell-estadisticas`) y los registros de la función en *Logs → Functions*.
 - **Probar la función en local:** `npm test` (con un almacén simulado) o `node scripts/estadisticas-navegador.mjs` (el build con la
   función real y un almacén en memoria). Con la CLI de Netlify, `npx netlify-cli dev` levanta el juego y `/api` juntos.
+
+## Ranking público (tabla de puntajes mundial)
+
+La misma función de Netlify guarda un ranking mundial (GDD, sección 19.20). No cambia reglas, modelos, puntaje ni el log, y la tabla
+local «Mejores puntajes» sigue igual.
+
+- **Publicar:** al terminar una partida (ganar el turno 3 o perder un turno; nunca en el tutorial), Resultados muestra
+  **«🌍 Publicar mi puntaje»**. El apodo sale ya escrito y se puede cambiar; solo se publica al pulsar *Publicar* y el juego dice
+  «¡Quedaste en el puesto N!». Una vez por partida.
+- **Ver:** **MÁS → Ranking** (Histórico / Esta semana / Recientes, medallas 🥇🥈🥉 y tus apodos resaltados) y, en el menú,
+  «🏆 Récord mundial: apodo · puntaje».
+- **Servidor:** `POST /api/puntaje` valida el apodo (1 a 16 letras, números, espacio o guion, sin groserías), que el puntaje, las
+  piezas y la duración sean posibles para el turno alcanzado (máximos en el GDD 19.20), un solo envío por id de partida y ráfagas por
+  IP (cifrada en memoria, nunca guardada). Guarda solo apodo, puntaje, turno, piezas y fecha. `GET /api/ranking` da el top 10
+  histórico, el de los últimos 7 días y las últimas 10.
+- **Sin servidor** (ZIP, `npm run dev`, sin red) el botón, el ranking y el récord mundial no aparecen; el juego sigue igual.
+
+### Moderación: borrar un puntaje
+
+1. **Crear la clave (una vez):** en [app.netlify.com](https://app.netlify.com), abrir el sitio → **Site configuration → Environment
+   variables → Add a variable → Add a single variable**. Key: `ADMIN_KEY`; Value: una clave larga y secreta (por ejemplo, la que da
+   `node -e "console.log(require('crypto').randomBytes(24).toString('hex'))"`); Scopes: al menos *Functions*. Guardar y volver a
+   publicar (**Deploys → Trigger deploy → Deploy site**) para que la función la lea. No se escribe en el repositorio.
+2. **Ver qué borrar:** abrir `https://flourishing-caramel-127c26.netlify.app/api/ranking`; cada entrada trae `apodo` y `fecha`.
+3. **Borrar** (PowerShell; en Git Bash vale el mismo `curl.exe` con `-H` y `-d`):
+
+```powershell
+# Todas las entradas de un apodo:
+Invoke-RestMethod -Method Delete -Uri https://flourishing-caramel-127c26.netlify.app/api/puntaje `
+  -Headers @{ 'x-admin-key' = 'TU_CLAVE' } -ContentType 'application/json' -Body '{"apodo": "Apodo feo"}'
+# Solo una (apodo y fecha exactos, como salen en /api/ranking):
+Invoke-RestMethod -Method Delete -Uri https://flourishing-caramel-127c26.netlify.app/api/puntaje `
+  -Headers @{ 'x-admin-key' = 'TU_CLAVE' } -ContentType 'application/json' -Body '{"apodo": "Ana", "fecha": "2026-12-09T21:13:42.701Z"}'
+```
+
+Responde `{"borrados": N}`. Sin `ADMIN_KEY` configurada responde 503; sin clave, 401; con clave equivocada, 403.
 
 ## Fase 2: Cadenas de Markov y minería de procesos
 

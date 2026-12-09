@@ -4,10 +4,10 @@
   "ok    A: el juego carga y muestra el menú ",
   "ok    A: el contador encuentra el servicio ",
   "ok    A: la insignia del menú se ve con partidas y visitas 🌍 161 partidas · 134 visitas",
-  "ok    A: la visita se cuenta una vez (1)",
+  "ok    A: la visita se cuenta una vez (1; envíos 2)",
   "ok    A: la marca del día queda en localStorage ",
-  "ok    A: la insignia queda abajo, sin tapar el récord, el globo ni Rocío {\"x\":232,\"y\":494,\"w\":216,\"h\":28}",
-  "ok    A: MÁS tiene el botón «Estadísticas» Controles | Logros | Mejores puntajes | Créditos | Ver historia | Generar log (300 casos) | Estadísticas | ◀ Volver",
+  "ok    A: la insignia queda abajo, sin tapar el récord, el globo ni Rocío {\"x\":228,\"y\":494,\"w\":216,\"h\":28}",
+  "ok    A: MÁS tiene el botón «Estadísticas» Controles | Logros | Mejores puntajes | Créditos | Ver historia | Generar log (300 casos) | Ranking | Estadísticas | ◀ Volver",
   "ok    A: el panel se abre con datos ",
   "ok    A: totales, gráfica de 30 días, resumen del año y actividad ",
   "ok    A: 30 barras en la gráfica ",
@@ -18,7 +18,7 @@
   "ok    A: al recargar vuelve el menú ",
   "ok    A: recargar el mismo día no cuenta otra visita (1)",
   "ok    A: el turno empieza ",
-  "ok    A: se envía «partida_iniciada» del turno 1 {\"tipo\":\"visita\"} {\"tipo\":\"partida_iniciada\",\"turno\":1}",
+  "ok    A: se envía «partida_iniciada» del turno 1 {\"tipo\":\"visita\"} {\"tipo\":\"visita\"} {\"tipo\":\"partida_iniciada\",\"turno\":1}",
   "ok    A: ningún envío lleva el nombre del jugador ni campos extra ",
   "ok    A: nada quedó guardado con nombre o IP ",
   "ok    B: el juego carga y muestra el menú ",
@@ -30,6 +30,7 @@
   "ok    sin excepciones en las dos pruebas "
  ],
  "enviados": [
+  "{\"tipo\":\"visita\"}",
   "{\"tipo\":\"visita\"}",
   "{\"tipo\":\"partida_iniciada\",\"turno\":1}"
  ]
