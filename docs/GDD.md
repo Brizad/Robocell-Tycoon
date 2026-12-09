@@ -1306,3 +1306,42 @@ solo lee la Celda y sus eventos. Detalle visual en `docs/arte.md`, sección 17; 
 áreas, cada transición con su flecha y su etiqueta, inicial, marcados y no controlables), `test/disposicion.test.js` (panel de 36 %
 bajo el HUD y sobre la barra) y `scripts/brazo-navegador.mjs` (brazo: pausa, x4, eventos, profundidad, etiquetas; panel: posición,
 deslizamiento, cámara, textos reales sin encimarse, HUD sin texto debajo, Esc, X, clic fuera y celular).
+
+### 19.19 Contador público de visitas y partidas
+
+Pedido del docente: medir el **impacto del juego en el portafolio** a corto y largo plazo. **No cambia reglas, modelos, puntaje, teclas
+ni el Event Log**: el contador solo escucha los mismos eventos de la Celda y del menú y los manda en segundo plano.
+
+1. **Servidor** (`netlify/functions/estadisticas.mjs`, Netlify Functions + Netlify Blobs, gratis en el mismo sitio; se despliega solo con
+   cada push gracias a `netlify.toml`):
+   - `POST /api/evento` con `{"tipo": …}` de una **lista cerrada**: `visita`, `partida_iniciada`, `turno_ganado`, `turno_perdido`,
+     `deadlock`, `pieza`, `tutorial_completo`, `log_exportado`. Opcional `turno` (1 a 3, solo en partida, turno ganado o perdido y
+     deadlock) y `cantidad` (1 a 50, solo en `pieza`, porque el juego junta las piezas). Todo lo demás (otro tipo, otro campo como un
+     nombre, JSON roto, más de 256 bytes) se rechaza con 400 o 413.
+   - Guarda en un solo blob los **totales históricos**, los conteos **por día** (AAAA-MM-DD, hora de Colombia, los últimos 400 días) y
+     **por mes** (AAAA-MM, para siempre) y las **últimas 20 actividades** (solo tipo, hora y turno). Sin nombres, sin datos personales
+     y **sin IP guardada**. Escritura condicional con ETag: si dos eventos llegan a la vez, se reintenta y no se pierde ninguno.
+   - `GET /api/estadisticas`: totales, los últimos 30 días, el resumen del año actual y la actividad reciente.
+   - **Anti-abuso básico:** cuerpo validado y limitado; en la memoria de la función (nunca en Blobs) un resumen SHA-256 de la IP
+     frena el mismo evento repetido en 2 s, la visita repetida en 1 min y más de 120 eventos en 10 min (responde 429).
+2. **En el juego** (`src/contadorPublico.js`): primero pide `GET /api/estadisticas`; **solo si responde el servicio del juego** se
+   envían eventos. Desde el ZIP (`file://` o un servidor sin `/api`), con `npm run dev` o sin red, el contador queda apagado en
+   silencio: sin errores, sin insignia y sin envíos. Una **visita** por navegador por día (marca en `localStorage` cuando el servidor
+   la contó); empezar un turno (no el tutorial) cuenta una **partida**; el fin del turno, **ganado o perdido**; el **deadlock**; las
+   **piezas** se juntan y se envían cada 20 s o al terminar el turno; el **tutorial completo** una vez; y **log exportado** con E / Log
+   en la partida o con «Generar log» en el título. El mismo evento repetido en menos de 3 s no se envía. Nunca se envía el nombre del
+   jugador. `?contador=0` lo apaga (pruebas).
+3. **Menú principal:** insignia pequeña **«🌍 N partidas · M visitas»** abajo, entre el récord y el globo de Rocío (no toca la
+   columna de MÁS); tocarla abre Estadísticas.
+4. **MÁS → Estadísticas** (`src/escenas/panelEstadisticas.js`, placa «🌍 ESTADÍSTICAS»): totales grandes (partidas jugadas y
+   visitas), **gráfica de barras de los últimos 30 días** en el estilo caricatura de los botones (visitas en azul y partidas en verde,
+   lado a lado, contorno grueso, bisel y sombra; al pasar el mouse, «9 dic · 3 partidas · 2 visitas»), **resumen del año** (partidas,
+   turnos ganados, piezas fabricadas, deadlocks y logs exportados) y **actividad reciente** («hace 5 min · alguien ganó el turno 2»).
+   Abajo, en pequeño: «Contamos partidas de forma anónima para medir el uso del juego.» Sin servidor, el panel explica que las
+   estadísticas se ven en la versión publicada y que el juego funciona igual.
+
+**Pruebas:** `test/estadisticas.test.js` (la función con un almacén simulado: los 8 tipos, 21 cuerpos inválidos, 405/404/413, día y mes
+en hora de Colombia, años, 400 días, actividad sin IP ni nombres, ráfagas y tope por IP, escritura condicional con choques),
+`test/contador.test.js` (el cliente sin `/api` en ZIP, dev, 404, JSON ajeno y sin red; visita una vez por día; ráfagas; piezas
+juntas; ningún nombre; geometría de la gráfica), `test/disposicion.test.js` (insignia y panel sin encimarse) y
+`scripts/estadisticas-navegador.mjs` (el build con la función conectada y sin `/api`).

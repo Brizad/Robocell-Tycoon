@@ -35,6 +35,7 @@ import { ZONAS, BOTONES, BOTON_TACTIL, BOTON_DE_VERBO, LISTA_LOG, MENU_EXPORTAR,
 import { exportarCSV } from '../telemetria/exportarCSV.js';
 import { exportarXES } from '../telemetria/exportarXES.js';
 import { descargar, nombreArchivo } from '../telemetria/descarga.js';
+import { contarEvento } from '../contadorPublico.js';
 
 const ANCHO_HUD = 960;
 /** Textura circular de la cara de Rocío (feliz o preocupada) para su marco dorado; null si no hay imagen. */
@@ -229,6 +230,7 @@ export class HUDGeneral extends Phaser.Scene {
     const nombre = nombreArchivo(reg, formato, this.soloCerrados ? '_cerrados' : '');
     descargar(nombre, contenido, formato === 'csv' ? 'text/csv' : 'application/xml');
     this.planta.exportaciones = (this.planta.exportaciones ?? 0) + 1;
+    contarEvento('log_exportado'); // contador público (anónimo, en segundo plano)
     const casos = new Set(reg.filas(op).map((f) => f.Case_ID)).size;
     this.planta.logros?.alExportar?.(reg.cerrados); // L10 «Analista»: 200 casos cerrados o más
     this.alertas.avisar(`Log exportado: ${nombre} (${casos} casos)`, 'operacion');

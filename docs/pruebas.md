@@ -377,3 +377,26 @@ Notas:
   el deslizamiento de 260 ms tarda más).
 - Capturas: `docs/capturas/brazo_*.png` (ciclo del brazo, `brazo_panel_brazo`, `brazo_panel_fresadora`, `brazo_panel_carrito` y
   `brazo_panel_celular`).
+
+## n) Contador público de visitas y partidas (GDD 19.19)
+
+| Prueba | Script | Resultado |
+|---|---|---|
+| Pruebas unitarias | `npm test` | 302 de 302. Nuevas: `test/estadisticas.test.js` (16: la función con un almacén simulado como Netlify Blobs), `test/contador.test.js` (13: el cliente y la gráfica) y 2 de disposición (insignia y panel) |
+| Modelo de la Fase 1 y 2 | `npm run pruebas` | 68 comparaciones sin diferencias; 16 de 16 criterios |
+| Contador en el navegador | `scripts/estadisticas-navegador.mjs` (nuevo) | 27 de 27, 0 excepciones |
+| ZIP de entrega sin `/api` | `scripts/zip-navegador.mjs` | 9 de 9: el contador queda apagado, el único 404 es `GET /api/estadisticas` y no se envía nada; el log descargado sigue idéntico al de Node |
+| Juego más claro (MÁS con 8 botones) | `scripts/claro-navegador.mjs` con `npm run dev` | 44 de 44 |
+| Textos encimados o fuera de pantalla | `scripts/solapes-navegador.mjs` con `npm run dev` | 131 de 131 (en una de tres corridas falló «portada: el logo se sale», tomado a mitad de su caída: el título no cambió) |
+| Vida de videojuego | `scripts/vida-navegador.mjs` con `npm run dev` | sin fallas |
+
+Qué comprueba `estadisticas-navegador` (sirve `dist/` y conecta `/api/*` a la función real con un almacén en memoria sembrado con
+30 días de **datos simulados**, solo para la prueba y las capturas `docs/capturas/contador_*.png`):
+
+- **Con `/api`:** el contador encuentra el servicio; la insignia «🌍 N partidas · M visitas» sale abajo sin tapar el récord, el globo
+  ni Rocío; la visita se cuenta **una vez** y recargar el mismo día no la repite; MÁS tiene «Estadísticas»; el panel muestra
+  totales, 30 barras, el resumen del año, la actividad («hace 5 min · alguien empezó el turno 3») y la nota anónima; al pasar el
+  mouse por una barra sale su día; Esc lo cierra; empezar el turno 1 envía `{"tipo":"partida_iniciada","turno":1}`; ningún envío
+  lleva el nombre del jugador y en el almacén no queda ni el nombre ni la IP.
+- **Sin `/api` (404, como el ZIP en un servidor estático):** el contador queda apagado, no hay insignia, «Estadísticas» muestra el
+  aviso, el turno empieza igual y no se envía ningún evento.

@@ -1400,3 +1400,83 @@ Resultado:
   la presentación y la vista inicial siguen como cuando la prueba pasó 97 de 97.
 - Ajuste en `scripts/juego-navegador.mjs`: ahora espera la llegada de la cámara hasta 15 s y la vuelta hasta 20 s, igual que
   `claro-navegador`. La segunda corrida, sola, pasó **97 de 97, 0 errores de página**. Anotado en `docs/pruebas.md`, sección m).
+
+## Prompt 42 · Funcionó (con decisiones anotadas)
+
+*Contador público y anónimo de visitas y partidas, pedido por el docente para medir el impacto del juego en el portafolio, sin
+cambiar reglas, modelos, puntaje ni el log.*
+
+Fecha: 2026-12-09
+
+```text
+El docente pidió agregar un contador PÚBLICO de visitas y partidas para medir
+el impacto del juego en el portafolio (corto y largo plazo), con actividad
+reciente y resumen anual. No cambies reglas, modelos, puntaje ni el log.
+Todo en español.
+
+1. BACKEND (gratis, en el mismo Netlify)
+   - Crea netlify/functions/estadisticas.mjs (Netlify Functions) que guarde
+     los contadores con Netlify Blobs (@netlify/blobs). Configura
+     netlify.toml para que se despliegue solo con el push.
+   - POST /api/evento con un tipo de una lista cerrada: visita,
+     partida_iniciada, turno_ganado, turno_perdido, deadlock, pieza,
+     tutorial_completo, log_exportado. Rechaza todo lo demás.
+   - Guarda totales históricos, conteos por día (AAAA-MM-DD) y por mes, y las
+     últimas 20 actividades (solo tipo y hora, SIN nombres ni datos
+     personales, sin IP guardada).
+   - GET /api/estadisticas devuelve: totales, últimos 30 días, resumen del
+     año actual y actividad reciente.
+   - Anti-abuso básico: valida el cuerpo, limita el tamaño y no cuentes más
+     de una "visita" por navegador por día (marca en localStorage) ni eventos
+     repetidos en ráfaga.
+
+2. EN EL JUEGO
+   - Al abrir el juego se cuenta una visita; al empezar un turno, una partida;
+     y los demás eventos cuando ocurren. Todo en segundo plano: si falla la
+     red o se juega desde el ZIP sin servidor, el juego sigue igual, sin
+     errores y sin mostrar el contador.
+   - Menú principal: insignia pequeña "🌍 N partidas · M visitas" (abajo, sin
+     tapar nada).
+   - MÁS → "Estadísticas": totales grandes, gráfica de barras de los últimos
+     30 días (dibujada en el mismo estilo caricatura), resumen del año
+     (partidas, turnos ganados, piezas, deadlocks, logs exportados) y lista de
+     actividad reciente ("hace 5 min · alguien ganó el turno 2").
+   - Texto pequeño: "Contamos partidas de forma anónima para medir el uso del
+     juego."
+
+3. PRUEBAS Y CIERRE
+   - Pruebas de la función (eventos válidos e inválidos, conteo por día y
+     mes) con un almacenamiento simulado, más npm test completo.
+   - Que el juego no se rompa si /api no existe (ZIP y npm run dev).
+   - Explícame en el resumen si tengo que activar algo en el panel de Netlify.
+   - Actualiza GDD, README y PROMPTS.md, regenera el ZIP de la Fase 2,
+     commit "Contador publico de partidas" y push.
+```
+
+Resultado:
+
+- **Función** (`netlify/functions/estadisticas.mjs`, rutas en `export const config`): lista cerrada de 8 tipos; `turno` (1-3) y
+  `cantidad` (1-50, solo piezas) opcionales; cualquier otro campo, tipo o cuerpo de más de 256 bytes se rechaza. Un blob con totales,
+  días (hora de Colombia, últimos 400), meses y las últimas 20 actividades (tipo, hora y turno). Escritura condicional con ETag para
+  no perder conteos. Ráfagas frenadas en memoria con un resumen SHA-256 de la IP, que nunca se guarda. `netlify.toml` declara la
+  carpeta de funciones; `@netlify/blobs` pasó a `dependencies`.
+- **Juego** (`src/contadorPublico.js`): primero `GET /api/estadisticas` y solo si responde el servicio del juego se envían eventos
+  (en el ZIP, `npm run dev` o sin red queda apagado en silencio). Visita una vez por navegador por día; partida al empezar cada
+  turno; turno ganado o perdido, deadlock, piezas (juntas), tutorial completo y log exportado (E, botón Log y «Generar log»).
+- **Menú:** insignia «🌍 N partidas · M visitas» abajo y **MÁS → Estadísticas** (`src/escenas/panelEstadisticas.js`): totales,
+  gráfica caricatura de 30 días con ayuda al pasar el mouse, resumen del año, actividad reciente y la nota anónima.
+- **Pruebas:** `npm test` 302 de 302 (16 de la función con almacén simulado, 13 del cliente y la gráfica, 2 de disposición),
+  `npm run pruebas` 68 sin diferencias y 16 de 16, `estadisticas-navegador` 27 de 27 (nuevo: con `/api` y sin `/api`),
+  `zip-navegador` 9 de 9, `claro` 44 de 44, `solapes` 131 de 131 y `vida` sin fallas (estas tres contra `npm run dev`).
+  Detalle en `docs/pruebas.md`, sección n).
+
+Decisiones:
+
+- Empezar el tutorial no cuenta como partida, y en el tutorial solo se cuenta `tutorial_completo` (sus piezas y su deadlock
+  provocado no entran en las estadísticas).
+- Las piezas se juntan en un envío cada 20 s o al terminar el turno (con `cantidad`), para no mandar una petición por pieza a x8.
+- La marca diaria de la visita se escribe cuando el servidor la contó (si no hubo red, se reintenta en la próxima carga).
+- El día y el mes se cuentan en hora de Colombia (UTC-5); los días se guardan 400 días y los meses para siempre.
+- «Estadísticas» va al final de MÁS (antes de «◀ Volver») para no mover los atajos de los demás botones; la columna pasó de 45 a
+  42 px por fila para que la insignia quepa debajo.
+- La gráfica muestra visitas (azul) y partidas (verde) lado a lado; el resumen del año usa los meses del año actual.

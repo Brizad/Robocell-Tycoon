@@ -1,4 +1,11 @@
-# Despliegue en Netlify (opcional, guía 5.11). No se publica desde aquí: Netlify ejecuta el comando y sirve la carpeta.
+# Despliegue en Netlify (opcional, guía 5.11). No se publica desde aquí: con el repositorio conectado, Netlify ejecuta el
+# comando, sirve la carpeta dist/ y despliega la función del contador público (netlify/functions/) en cada push.
 [build]
   command = "npm run build"
   publish = "dist"
+
+# Contador público de visitas y partidas: POST /api/evento y GET /api/estadisticas (las rutas van en la propia función,
+# export const config). Guarda los conteos en Netlify Blobs: no hay que crear nada en el panel.
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"

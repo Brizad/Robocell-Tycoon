@@ -1,0 +1,36 @@
+{
+ "fecha": "2026-12-09",
+ "filas": [
+  "ok    A: el juego carga y muestra el menú ",
+  "ok    A: el contador encuentra el servicio ",
+  "ok    A: la insignia del menú se ve con partidas y visitas 🌍 161 partidas · 134 visitas",
+  "ok    A: la visita se cuenta una vez (1)",
+  "ok    A: la marca del día queda en localStorage ",
+  "ok    A: la insignia queda abajo, sin tapar el récord, el globo ni Rocío {\"x\":232,\"y\":494,\"w\":216,\"h\":28}",
+  "ok    A: MÁS tiene el botón «Estadísticas» Controles | Logros | Mejores puntajes | Créditos | Ver historia | Generar log (300 casos) | Estadísticas | ◀ Volver",
+  "ok    A: el panel se abre con datos ",
+  "ok    A: totales, gráfica de 30 días, resumen del año y actividad ",
+  "ok    A: 30 barras en la gráfica ",
+  "ok    A: actividad como «hace 5 min · alguien …» hace un momento | · alguien abrió el juego ",
+  "ok    A: la nota de privacidad ",
+  "ok    A: al pasar el mouse por una barra sale su día 9 dic · 1 partida · 1 visita",
+  "ok    A: Esc cierra el panel ",
+  "ok    A: al recargar vuelve el menú ",
+  "ok    A: recargar el mismo día no cuenta otra visita (1)",
+  "ok    A: el turno empieza ",
+  "ok    A: se envía «partida_iniciada» del turno 1 {\"tipo\":\"visita\"} {\"tipo\":\"partida_iniciada\",\"turno\":1}",
+  "ok    A: ningún envío lleva el nombre del jugador ni campos extra ",
+  "ok    A: nada quedó guardado con nombre o IP ",
+  "ok    B: el juego carga y muestra el menú ",
+  "ok    B: el contador queda apagado ",
+  "ok    B: la insignia no se muestra ",
+  "ok    B: «Estadísticas» muestra el aviso sin contador ",
+  "ok    B: el turno empieza igual ",
+  "ok    B: no se envió ningún evento ",
+  "ok    sin excepciones en las dos pruebas "
+ ],
+ "enviados": [
+  "{\"tipo\":\"visita\"}",
+  "{\"tipo\":\"partida_iniciada\",\"turno\":1}"
+ ]
+}

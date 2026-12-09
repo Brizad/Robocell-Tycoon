@@ -16,6 +16,7 @@ import { Ayuda } from './escenas/Ayuda.js';
 import { PanelMarkov } from './escenas/PanelMarkov.js';
 import { Historia } from './escenas/Historia.js';
 import { Final } from './escenas/Final.js';
+import { contador } from './contadorPublico.js';
 
 // Textos nítidos al agrandar: resolución del texto = densidad de pantalla (mínimo 2).
 const RESOLUCION_TEXTO = RES;
@@ -41,6 +42,11 @@ const configuracion = {
 
 // Se deja accesible para las pruebas en el navegador (consola y scripts de verificación).
 window.juego = new Phaser.Game(configuracion);
+
+// Contador público de visitas y partidas (anónimo, en segundo plano). Sin /api (ZIP, npm run dev o sin red) queda apagado en
+// silencio y el juego sigue igual.
+window.contadorPublico = contador; // para las pruebas en el navegador
+contador.iniciar().catch(() => {});
 
 // En el celular, al girar o al mostrarse/ocultarse la barra del navegador, el área visible cambia sin que siempre
 // llegue un «resize» a tiempo: se vuelve a ajustar el juego para que entre completo (en PC no cambia nada).

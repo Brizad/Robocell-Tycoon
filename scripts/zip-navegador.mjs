@@ -92,6 +92,10 @@ const lineas = nuevo ? fs.readFileSync(path.join(descargas, nuevo), 'utf8').trim
 ok('5.11: en una partida, el botón CSV del menú Log descarga el log con una fila por evento', !!nuevo && lineas === eventos && eventos > 0, `${nuevo} · ${lineas} filas`);
 
 ok('5.11: sin errores de JavaScript', errs.length === 0, errs.join(' | '));
-ok('5.11: sin respuestas 404 ni otros errores de red', faltan.length === 0 && malas.length === 0, [...faltan, ...malas].join(' '));
+// Contador público: el ZIP no trae /api, así que su único 404 esperado es GET /api/estadisticas (y nada se envía después).
+const deApi = (u) => /\/api\//.test(u);
+ok('contador público: sin /api queda apagado, sin insignia y sin enviar eventos', (await ev('window.contadorPublico.disponible')) === false
+  && (await ev('window.contadorPublico.datos === null')) && ![...faltan, ...malas].some((u) => /\/api\/evento/.test(u)), [...faltan, ...malas].filter(deApi).join(' '));
+ok('5.11: sin respuestas 404 ni otros errores de red (fuera de /api)', faltan.filter((u) => !deApi(u)).length === 0 && malas.filter((u) => !deApi(u)).length === 0, [...faltan, ...malas].join(' '));
 fs.writeFileSync('docs/datos/zip_511.json', JSON.stringify({ zip: ZIP, mb: +mb.toFixed(3), filas }, null, 1));
 salir(filas.some((f) => f.startsWith('FALLA')) ? 1 : 0);

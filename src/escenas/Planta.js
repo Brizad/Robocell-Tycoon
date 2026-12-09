@@ -37,6 +37,7 @@ import { DESCRIPCION_MAQUINA } from '../textos.js';
 import { etiquetaMaquina } from '../nombres.js';
 import { prepararSprites } from '../arte/sprites.js';
 import { VISTA_INICIAL, VISTA_CON_PANEL } from '../disposicion.js';
+import { contador, contarEvento } from '../contadorPublico.js';
 
 const ALTO_MURO = ALTOS.MURO; // px (docs/arte.md, sección 3)
 const ZOOM_MIN = 0.8;
@@ -113,6 +114,8 @@ export class Planta extends Phaser.Scene {
     this._dibujarSuelo();
     this._dibujarMuros();
     this._crearCelda();
+    // Contador público (anónimo, en segundo plano): empezar un turno cuenta como una partida. El tutorial no.
+    if (!this.partida.tutorial) contarEvento('partida_iniciada', { turno: this.partida.turno + 1 });
     this._crearTextos();
 
     // Entrada unificada: mouse, teclado y táctil emiten las mismas acciones.
@@ -156,6 +159,7 @@ export class Planta extends Phaser.Scene {
       this.sonidos.musica(false);
       this._bajaTemblor();
       this.logros.detener();
+      contador.vaciarPiezas(); // las piezas que quedaban por enviar al contador público
       this.scene.stop('Resultados');
       this.scene.stop('GameOver');
       this.scene.stop('MenuPausa');
@@ -403,8 +407,21 @@ export class Planta extends Phaser.Scene {
         this._guardarPuntaje(e.resumen.puntaje); // victoria o derrota: "Mejores puntajes"
         this.scene.launch('Resultados');
       }
+      this._contarPublico(e);
       this._sonar(e);
     });
+  }
+
+  /** Contador público (anónimo, en segundo plano; nunca cambia el juego): piezas, deadlocks y turnos ganados o perdidos. */
+  _contarPublico(e) {
+    if (this.partida.tutorial) return;
+    const turno = this.partida.turno + 1;
+    if (e.tipo === 'puntos' && e.motivo === 'pieza descargada') contarEvento('pieza');
+    else if (e.tipo === 'deadlock') contarEvento('deadlock', { turno });
+    else if (e.tipo === 'finTurno') {
+      contador.vaciarPiezas();
+      contarEvento(e.resultado === 'victoria' ? 'turno_ganado' : 'turno_perdido', { turno });
+    }
   }
 
   /** Guarda el resultado de la partida en "Mejores puntajes" (una fila por partida: reintentar la actualiza). Nunca en el tutorial. */

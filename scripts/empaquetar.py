@@ -3,6 +3,7 @@
 1. entrega/Grupo2_RoboCell_Fase2.zip: el contenido de dist/ (index.html en la raíz, rutas con /), con las 3 imágenes en img/.
    Máximo 5 MB porque Moodle lo limita (la guía permite 25 MB).
 2. entrega/Grupo2_RoboCell_Fase2_completo.zip: modelos/, .agents/skills/, docs/, src/, test/, scripts/, analisis/ (sin .venv), public/,
+   netlify/ (la función del contador público),
    README.md, PROMPTS.md, package.json e index.html, más los archivos que hacen falta para volver a construir el juego
    (package-lock.json, vite.config.js y netlify.toml). Sin node_modules, dist ni docs/mockups/ (referencias del diseño, muy pesadas).
    Las capturas PNG de docs/capturas/ van SOLO dentro de este ZIP como JPG de calidad 85 (mismo nombre y carpeta, extensión .jpg);
@@ -70,7 +71,7 @@ with zipfile.ZipFile(salida) as z:
 
 # 2. Proyecto completo.
 completo = []
-for carpeta in ['modelos', os.path.join('.agents', 'skills'), 'docs', 'src', 'test', 'scripts', 'analisis', 'public']:
+for carpeta in ['modelos', os.path.join('.agents', 'skills'), 'docs', 'src', 'test', 'scripts', 'analisis', 'public', 'netlify']:
     assert os.path.isdir(os.path.join(raiz, carpeta)), f'falta la carpeta {carpeta}'
     completo += recorrer(carpeta)
 for archivo in ['README.md', 'PROMPTS.md', 'package.json', 'index.html', 'package-lock.json', 'vite.config.js', 'netlify.toml']:
@@ -115,7 +116,7 @@ with zipfile.ZipFile(salida) as z:
                       'docs/modelo/markov.md', 'docs/log.md', '.agents/skills/ingeniero-estocastico/SKILL.md',
                       '.agents/skills/analista-procesos/SKILL.md', 'src/sed/markov.js', 'src/telemetria/registrador.js',
                       'src/telemetria/exportarXES.js', 'analisis/markov_validacion.py', 'analisis/resultados_python.json',
-                      'analisis/mineria.py', 'public/img/fondo_inicio.webp', 'src/escenas/Historia.js', 'analisis/mineria.ipynb', 'analisis/modelo_normativo.pnml', 'analisis/requirements.txt',
+                      'analisis/mineria.py', 'public/img/fondo_inicio.webp', 'netlify/functions/estadisticas.mjs', 'src/contadorPublico.js', 'src/escenas/Historia.js', 'analisis/mineria.ipynb', 'analisis/modelo_normativo.pnml', 'analisis/requirements.txt',
                       'analisis/logs/entrega/base.csv', 'analisis/logs/entrega/base.xes', 'analisis/logs/entrega/mejorado.csv',
                       'analisis/logs/entrega/mejorado.xes', 'analisis/salidas/mineria_resultados.json']:
         assert necesario in nombres, f'falta {necesario} en el ZIP completo'

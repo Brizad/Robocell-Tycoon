@@ -26,7 +26,7 @@ Phaser 4.2.1 (por CDN, no se instala con npm), Vite y JavaScript. Mouse, teclado
 Requisitos: Node.js 20.19 o más nuevo y npm. Python 3 solo para empaquetar el ZIP.
 
 ```bash
-npm install            # instala Vite (Phaser llega por CDN)
+npm install            # instala Vite y @netlify/blobs (Phaser llega por CDN)
 npm run dev            # servidor de desarrollo: http://localhost:5173
 npm test               # pruebas del núcleo y del juego (node --test)
 npm run build          # compila a dist/
@@ -41,6 +41,7 @@ node scripts/juego-navegador.mjs 5173    # recorrido de los controles paso a pas
 node scripts/claro-navegador.mjs 5199    # menú con teclado, «Cómo jugar», nombres sencillos, etiqueta y presentación del tutorial
 node scripts/costo-cuadro.mjs 5173       # costo de JS por cuadro (los fps reales se leen con F1)
 node scripts/revisar-tildes.mjs          # busca palabras sin tilde en los textos del juego
+node scripts/estadisticas-navegador.mjs  # contador público: el build con la función (almacén en memoria) y sin /api
 ```
 
 Los scripts del navegador necesitan `npm run dev` abierto en el puerto 5199 (`npx vite --port 5199`; otro puerto se pasa como
@@ -128,6 +129,8 @@ src/textos.js, src/guardado.js    Textos de ayuda (controles, leyenda, aviso de 
 src/disposicion.js, src/pantalla.js   Zonas y botones del HUD (con prueba de que no se encimen) y pantalla completa
 src/arte/, src/iso/               Íconos, fichas y proyección isométrica 2:1
 src/audio/                        Sonidos con Web Audio
+src/contadorPublico.js            Contador público anónimo (cliente): visitas y partidas en segundo plano; sin /api se apaga
+netlify/functions/estadisticas.mjs   Función de Netlify del contador (POST /api/evento, GET /api/estadisticas) con Netlify Blobs
 test/                             Pruebas del núcleo (`npm test`)
 scripts/                          Exportar modelos, pruebas de conformidad, balance, pruebas en el navegador y empaquetado
 tmp-capturas/                     Capturas temporales de las pruebas (ignorada por git)
@@ -148,16 +151,38 @@ PROMPTS.md                        Prompts usados, en orden, y cuáles hubo que c
 - `Grupo2_RoboCell_Fase2.zip`: contenido de `dist/` con `index.html` en la raíz, para el aula virtual. El script falla si pasa de
   **5 MB** (límite de Moodle; la guía permite 25 MB). La descarga del log (CSV y XES) funciona dentro del ZIP: no necesita servidor.
 - `Grupo2_RoboCell_Fase2_completo.zip`: `modelos/`, `.agents/skills/`, `docs/`, `src/`, `test/`, `scripts/`, `analisis/` (sin
-  `.venv`), `README.md`, `PROMPTS.md`, `package.json`, `index.html` y los archivos para volver a construirlo (`package-lock.json`,
+  `.venv`), `netlify/`, `README.md`, `PROMPTS.md`, `package.json`, `index.html` y los archivos para volver a construirlo (`package-lock.json`,
   `vite.config.js`, `netlify.toml`). Sin `node_modules`, `dist` ni `docs/mockups/`. Máximo 25 MB: **solo dentro de este ZIP** las
   capturas PNG de `docs/capturas/` van como JPG de calidad 85, con el mismo nombre y carpeta (extensión `.jpg`), y si aun así pasara
-  de 25 MB, también al 75 % de su tamaño. Las del repositorio siguen en PNG. Última regeneración (2026-12-06): 194 capturas en JPG a
-  su tamaño original, **17,4 MB** (con PNG pesaba 33,2 MB).
+  de 25 MB, también al 75 % de su tamaño. Las del repositorio siguen en PNG. Última regeneración (2026-12-09): 214 capturas en JPG a
+  su tamaño original, **19,3 MB**; el ZIP del juego, 0,48 MB.
 
 El ZIP del juego se abre con un servidor local (por ejemplo `python -m http.server` dentro de la carpeta descomprimida) o en la
 previsualización del aula virtual. Con doble clic (`file://`) el navegador bloquea el script de tipo módulo que genera Vite.
 
-Versión publicada: https://flourishing-caramel-127c26.netlify.app (`netlify.toml`: comando `npm run build`, carpeta `dist`).
+Versión publicada: https://flourishing-caramel-127c26.netlify.app (`netlify.toml`: comando `npm run build`, carpeta `dist` y la
+función del contador en `netlify/functions/`).
+
+## Contador público de visitas y partidas
+
+Pedido del docente para medir el uso del juego en el portafolio (GDD, sección 19.19). Es **anónimo**: solo se guardan el tipo de
+evento, la hora y el turno (1-3); nunca el nombre del jugador ni la IP. No cambia reglas, modelos, puntaje ni el Event Log.
+
+- **Servidor:** `netlify/functions/estadisticas.mjs` (Netlify Functions + Netlify Blobs, gratis). `POST /api/evento` acepta solo
+  `visita`, `partida_iniciada`, `turno_ganado`, `turno_perdido`, `deadlock`, `pieza`, `tutorial_completo` y `log_exportado`;
+  `GET /api/estadisticas` da totales, los últimos 30 días, el año actual y las últimas 20 actividades. Guarda totales, conteos por
+  día (AAAA-MM-DD, hora de Colombia) y por mes. Frena ráfagas por IP solo en memoria.
+- **Juego:** al abrirlo cuenta una visita (una por navegador por día), al empezar un turno una partida, y los demás eventos cuando
+  ocurren. En el menú sale la insignia «🌍 N partidas · M visitas» y en **MÁS → Estadísticas** los totales, la gráfica de 30 días, el
+  resumen del año y la actividad reciente.
+- **Sin servidor** (ZIP, `npm run dev`, sin red) el contador se apaga en silencio: no hay insignia, no se envía nada y el juego sigue
+  igual. `?contador=0` en la dirección también lo apaga.
+- **Netlify:** con el repositorio conectado al sitio, cada push despliega la función; Blobs se activa solo (no hay que crear nada en
+  el panel). Si el sitio se publicó arrastrando la carpeta `dist/`, la función no se despliega: hay que conectar el repositorio
+  (Site configuration → Build & deploy → Continuous deployment → Link repository) o publicar con `npx netlify-cli deploy --prod`. Los datos se ven en el panel de Netlify en
+  *Blobs* (almacén `robocell-estadisticas`) y los registros de la función en *Logs → Functions*.
+- **Probar la función en local:** `npm test` (con un almacén simulado) o `node scripts/estadisticas-navegador.mjs` (el build con la
+  función real y un almacén en memoria). Con la CLI de Netlify, `npx netlify-cli dev` levanta el juego y `/api` juntos.
 
 ## Fase 2: Cadenas de Markov y minería de procesos
 

@@ -8,6 +8,7 @@ import { Partida } from '../sed/partida.js';
 import { camaraLogica } from './camara.js';
 import { resaltable } from './resaltar.js';
 import { Siglas } from '../nombres.js';
+import { contarEvento } from '../contadorPublico.js';
 
 const CAJA = { x: 8, y: 56, ancho: 410, alto: 70 };
 const FIN_SUPERADO = 'Celda destrabada: atiende un AGV a la vez. Presiona O para ver la teoría (red, radar y Markov).';
@@ -23,6 +24,7 @@ export class Tutorial extends Phaser.Scene {
     this.celda = this.planta.celda;
     this.guia = new GuiaTutorial();
     this.activo = true;
+    this._contado = false; // «tutorial_completo» se cuenta una vez por tutorial
     this._mensaje = '';
     this.siglas = new Siglas();
 
@@ -108,6 +110,10 @@ export class Tutorial extends Phaser.Scene {
       this.tweens.add({ targets: this.texto, alpha: 1, duration: 300 });
     }
     const fin = this.guia.terminado;
+    if (fin && !this._contado) {
+      this._contado = true;
+      contarEvento('tutorial_completo'); // contador público (anónimo, en segundo plano)
+    }
     this.botonesFin.forEach((o) => o.setVisible(fin));
     this.salir.setVisible(!fin);
 

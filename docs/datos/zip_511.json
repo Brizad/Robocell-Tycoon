@@ -1,14 +1,15 @@
 {
  "zip": "entrega/Grupo2_RoboCell_Fase2.zip",
- "mb": 0.465,
+ "mb": 0.482,
  "filas": [
-  "ok    5.11: el ZIP pesa menos de 5 MB y tiene index.html en la raíz 0.465 MB",
+  "ok    5.11: el ZIP pesa menos de 5 MB y tiene index.html en la raíz 0.482 MB",
   "ok    5.11: el juego carga desde el ZIP (Phaser por CDN) y muestra el título 4.2.1",
   "ok    5.11: «Generar log» descarga el CSV a la carpeta de descargas robocell_semilla2026_2026-01-01.csv · 300 casos",
   "ok    5.11: y también el XES, con una traza por caso robocell_semilla2026_2026-01-01.xes · 300 trazas",
   "ok    5.11: el CSV descargado desde el ZIP es idéntico al log base de Node 196122 = 196122 caracteres",
   "ok    5.11: en una partida, el botón CSV del menú Log descarga el log con una fila por evento robocell_semilla2026_2026-01-01.csv · 21 filas",
   "ok    5.11: sin errores de JavaScript ",
-  "ok    5.11: sin respuestas 404 ni otros errores de red "
+  "ok    contador público: sin /api queda apagado, sin insignia y sin enviar eventos /api/estadisticas /api/estadisticas 404 http://127.0.0.1:61676/api/estadisticas 404 http://127.0.0.1:61676/api/estadisticas",
+  "ok    5.11: sin respuestas 404 ni otros errores de red (fuera de /api) /api/estadisticas /api/estadisticas 404 http://127.0.0.1:61676/api/estadisticas 404 http://127.0.0.1:61676/api/estadisticas"
  ]
 }

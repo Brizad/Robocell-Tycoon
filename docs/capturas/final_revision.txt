@@ -10,7 +10,7 @@ ok    ficha_logro: ningún texto se sale de la pantalla
 ok    ficha_logro: ningún texto se encima con otro 
 ok    titulo_mas: ningún texto se sale de la pantalla 
 ok    titulo_mas: ningún texto se encima con otro 
-ok    MÁS: 7 botones sin tocarse 
+ok    MÁS: 8 botones (con «Estadísticas») sin tocarse 
 ok    récord del título = el mejor de Ana en la tabla 
 ok    titulo_puntajes: ningún texto se sale de la pantalla 
 ok    titulo_puntajes: ningún texto se encima con otro 

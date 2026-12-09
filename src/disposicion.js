@@ -168,7 +168,21 @@ export const MENU_TITULO = {
   record: { x: 16, y: 482, ancho: 200, alto: 42 },
   rocio: { x: 808, y: 392, ancho: 132, alto: 132, cx: 874, cy: 458, radio: 60 },
   globo: { x: 478, y: 428, ancho: 314, alto: 62 }, // crece hacia arriba desde y + alto; la cola apunta a Rocío
-  submenu: { x: 335, y: 150, ancho: 290, alto: 34, paso: 45, filas: 7 },
+  submenu: { x: 335, y: 150, ancho: 290, alto: 34, paso: 42, filas: 8 },
+  // Contador público: insignia «🌍 N partidas · M visitas» abajo, entre el récord y el globo de Rocío (fuera de la columna de MÁS).
+  estadisticas: { x: 232, y: 494, ancho: 236, alto: 28 },
+};
+
+// MÁS → «Estadísticas» (contador público): totales, gráfica de 30 días, resumen del año y actividad reciente. Píxeles lógicos.
+export const PANEL_ESTADISTICAS = {
+  panel: { x: 40, y: 22, ancho: 880, alto: 496 },
+  partidas: { x: 64, y: 78, ancho: 212, alto: 90 },
+  visitas: { x: 292, y: 78, ancho: 212, alto: 90 },
+  grafica: { x: 64, y: 186, ancho: 440, alto: 262 }, // título y leyenda arriba, fechas abajo
+  anio: { x: 528, y: 78, ancho: 368, alto: 170 },
+  actividad: { x: 528, y: 262, ancho: 368, alto: 186 },
+  nota: { x: 64, y: 466, ancho: 560, alto: 36 },
+  cerrar: { x: 756, y: 462, ancho: 140, alto: 44 },
 };
 
 // «Cómo jugar» (docs/GDD.md, sección 19.16; mockup_como_jugar.png y mockup_tu_fabrica.png): panel con borde dorado, placa del

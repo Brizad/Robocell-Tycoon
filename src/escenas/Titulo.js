@@ -3,7 +3,9 @@
 // principal (mockup_menu.png): la fábrica completa y con vida, con un degradado suave en los bordes; el logo arriba al centro;
 // solo 3 botones centrados («▶ JUGAR», «TUTORIAL» y «MÁS ▾» con su submenú); el jugador arriba a la derecha («👤 nombre ▾»); la
 // insignia «🏆 Récord» abajo a la izquierda y la Ing. Rocío en un marco circular dorado abajo a la derecha, con su saludo.
-// MÁS ▾: Controles, Logros, Mejores puntajes (top 10 y «Borrar puntajes»), Créditos, Ver historia y Generar log (300 casos).
+// MÁS ▾: Controles, Logros, Mejores puntajes (top 10 y «Borrar puntajes»), Créditos, Ver historia, Generar log (300 casos) y
+// Estadísticas (contador público anónimo: totales, 30 días, el año y la actividad reciente). Abajo, la insignia «🌍 N partidas ·
+// M visitas» (solo si el servidor del contador responde: desde el ZIP o sin red no sale).
 // Mouse o flechas / W-S mueven el foco (el botón se agranda, brilla y suena); Enter lo activa; Esc vuelve.
 // Al entrar por primera vez pide el nombre (máx. 16 caracteres, sin vacío) y recuerda el último.
 // Fase 2 (guía 5.7.6): «Generar log» corre solo el núcleo, sin dibujar, hasta 300 casos cerrados y descarga CSV y XES.
@@ -28,6 +30,8 @@ import { GeneradorLog } from '../telemetria/generarLog.js';
 import { exportarCSV } from '../telemetria/exportarCSV.js';
 import { exportarXES } from '../telemetria/exportarXES.js';
 import { descargar, nombreArchivo } from '../telemetria/descarga.js';
+import { contador, contarEvento } from '../contadorPublico.js';
+import { PanelEstadisticas, numero } from './panelEstadisticas.js';
 
 /** Casos cerrados del modo rápido (guía 5.7.6: 300 por defecto). */
 export const CASOS_LOG = 300;
@@ -67,6 +71,12 @@ export class Titulo extends Phaser.Scene {
     if (this.registry.get('portadaVista') || SIN_INTRO()) this._mostrarMenu(true);
     else this._portada();
     this.events.once('shutdown', () => this.input.keyboard?.removeAllListeners());
+    // Contador público: la insignia y el panel se actualizan cuando llegan datos (y se deja de escuchar al salir).
+    const dejar = contador.alCambiar(() => {
+      this._refrescarInsignia();
+      if (this.panelEstadisticas?.visible) this._dibujarEstadisticas();
+    });
+    this.events.once('shutdown', dejar);
   }
 
   /** Degradado suave en los 4 bordes: oscurece las orillas para que se lean el logo, el jugador, el récord y Rocío. */
@@ -109,6 +119,7 @@ export class Titulo extends Phaser.Scene {
   _mostrarMenu(inmediato) {
     this.registry.set('portadaVista', true);
     this._fase = 'transicion'; // la misma tecla que cerró la portada no activa un botón del menú
+    this._refrescarInsignia();
     const listo = () => {
       this._fase = 'menu';
       if (!jugadorActual()) this._pedirNombre(false); // primera vez: se pide el nombre (sin cancelar)
@@ -139,7 +150,12 @@ export class Titulo extends Phaser.Scene {
 
   /** ¿El menú acepta botones y teclas? (no en la portada, ni con un panel o una ventana abiertos). */
   libre() {
-    return this._fase === 'menu' && !this._modal && ![this.panel, this.panelLogros, this.panelCreditos, this.panelPuntajes].some((p) => p?.visible);
+    return this._fase === 'menu' && !this._modal && !this._paneles().some((p) => p?.visible);
+  }
+
+  /** Los paneles que se abren sobre el menú. */
+  _paneles() {
+    return [this.panel, this.panelLogros, this.panelCreditos, this.panelPuntajes, this.panelEstadisticas];
   }
 
   /** Menú principal: 3 botones, el submenú de MÁS, el jugador, el récord y Rocío. */
@@ -165,6 +181,7 @@ export class Titulo extends Phaser.Scene {
       ['Créditos', 'azul', () => this._creditos(true)],
       ['Ver historia', 'naranja', () => this._verHistoria()],
       [`Generar log (${CASOS_LOG} casos)`, 'morado', () => this._generarLog()],
+      ['Estadísticas', 'verde', () => this._verEstadisticas(true)],
       ['◀ Volver', 'gris', () => this._verSubmenu(false)],
     ];
     this.botonesMas = opciones.map(([texto, tono, accion], i) => boton(fila(i), texto, tono, accion, { tamano: 17, radio: 10 }).setVisible(false));
@@ -176,15 +193,17 @@ export class Titulo extends Phaser.Scene {
     this._jugadorChip();
     this._recordInsignia();
     this._rocio();
+    this._insigniaMundo();
 
     this._panelPuntajes();
     this._panel();
     this._panelLogros();
     this._panelCreditos();
+    this.panelEstadisticas = new PanelEstadisticas(this, { alCerrar: () => this._verEstadisticas(false) });
     this._actualizarJugador();
     // Atajos (sin la línea que los listaba, sección 19.16): siguen funcionando para quien los conoce.
     const libre = () => this.libre();
-    const sinOtro = (panel) => this._fase === 'menu' && !this._modal && [this.panel, this.panelLogros, this.panelCreditos, this.panelPuntajes].every((p) => p === panel || !p.visible);
+    const sinOtro = (panel) => this._fase === 'menu' && !this._modal && this._paneles().every((p) => p === panel || !p.visible);
     this.input.keyboard?.on('keydown-T', () => libre() && this._iniciar(true));
     this.input.keyboard?.on('keydown-G', () => libre() && this._generarLog());
     this.input.keyboard?.on('keydown-H', () => libre() && this._verHistoria());
@@ -193,11 +212,12 @@ export class Titulo extends Phaser.Scene {
     this.input.keyboard?.on('keydown-R', () => sinOtro(this.panelCreditos) && this._creditos(!this.panelCreditos.visible));
     this.input.keyboard?.on('keydown-ESC', () => {
       if (this._fase !== 'menu' || this._modal) return;
-      const habia = [this.panel, this.panelLogros, this.panelCreditos, this.panelPuntajes].some((p) => p.visible);
+      const habia = this._paneles().some((p) => p.visible);
       this._controles(false);
       this._verLogros(false);
       this._creditos(false);
       this._verPuntajes(false);
+      this._verEstadisticas(false);
       if (!habia && this.submenu) this._verSubmenu(false); // Esc en el submenú vuelve a los 3 botones
     });
   }
@@ -262,6 +282,53 @@ export class Titulo extends Phaser.Scene {
     this.rocio = rocioCircular(this, M.rocio.cx, M.rocio.cy, M.rocio.radio, 'feliz');
     this.tweens.add({ targets: this.rocio, angle: { from: -3, to: 3 }, duration: 1600, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     this.globo = globoCaricatura(this, M.globo.x, M.globo.y + M.globo.alto, M.globo.ancho, saludoRocio(jugadorActual()), { cola: 'derecha' });
+  }
+
+  /**
+   * Insignia «🌍 N partidas · M visitas» abajo (entre el récord y el globo de Rocío, sin tapar nada). Solo sale si el contador
+   * público respondió; tocarla abre «Estadísticas».
+   */
+  _insigniaMundo() {
+    const z = M.estadisticas;
+    this.insigniaMundo = this.add.container(z.x, z.y).setVisible(false);
+    this.fondoMundo = this.add.graphics();
+    this.txtMundo = this.add.text(12, z.alto / 2, '', {
+      fontFamily: 'Arial', fontSize: '14px', fontStyle: 'bold', color: '#ffffff', stroke: '#1a1206', strokeThickness: 3,
+    }).setOrigin(0, 0.5);
+    this.zonaMundo = this.add.rectangle(0, 0, z.ancho, z.alto, 0xffffff, 0).setOrigin(0).setInteractive({ useHandCursor: true });
+    this.zonaMundo.on('pointerup', () => this.libre() && this._verEstadisticas(true));
+    this.insigniaMundo.add([this.fondoMundo, this.txtMundo, this.zonaMundo]);
+  }
+
+  _refrescarInsignia() {
+    const d = contador.datos;
+    const ver = !!d && this._fase !== 'portada';
+    this.insigniaMundo.setVisible(ver);
+    if (!d) return;
+    const z = M.estadisticas;
+    const p = d.totales.partida_iniciada ?? 0;
+    const v = d.totales.visita ?? 0;
+    this.txtMundo.setText(`🌍 ${numero(p)} ${p === 1 ? 'partida' : 'partidas'} · ${numero(v)} ${v === 1 ? 'visita' : 'visitas'}`);
+    this.txtMundo.setScale(Math.min(1, (z.ancho - 24) / this.txtMundo.width));
+    const ancho = Math.min(z.ancho, this.txtMundo.displayWidth + 24);
+    this.fondoMundo.clear();
+    this.fondoMundo.fillStyle(CONTORNO, 0.85).fillRoundedRect(0, 0, ancho, z.alto, z.alto / 2);
+    this.fondoMundo.lineStyle(2, 0x5aa6f5, 1).strokeRoundedRect(0, 0, ancho, z.alto, z.alto / 2);
+    this.zonaMundo.setSize(ancho, z.alto);
+    this.zonaMundo.input?.hitArea.setSize(ancho, z.alto);
+  }
+
+  /** MÁS → Estadísticas: abre el panel y pide datos frescos al servidor (si no hay servidor, un aviso). */
+  _verEstadisticas(ver) {
+    this.panelEstadisticas.setVisible(ver);
+    if (!ver) return;
+    this._dibujarEstadisticas(contador.datos ? null : 'cargando');
+    contador.cargar().then(() => this.panelEstadisticas.visible && this._dibujarEstadisticas()).catch(() => {});
+  }
+
+  _dibujarEstadisticas(forzar = null) {
+    const estado = forzar ?? (contador.datos ? 'listo' : contador.disponible === false ? 'sin_servicio' : 'cargando');
+    this.panelEstadisticas.dibujar(contador.datos, estado);
   }
 
   /** Créditos: integrantes, curso, universidad y año, y la nota de las imágenes generadas con IA. */
@@ -522,6 +589,7 @@ export class Titulo extends Phaser.Scene {
       titulo.setText('Event Log listo');
       txt.setText([`${CASOS_LOG} casos cerrados · ${r.eventos} eventos · ${Math.round(r.segundos)} s simulados`, 'Descargados:', ...nombres].join('\n'));
       this.ultimoLog = { nombres, ...r };
+      contarEvento('log_exportado'); // contador público (anónimo, en segundo plano)
       if (this.jugador) {
         guardarLogros(this.jugador, ['analista']); // L10: un log de 300 casos cerrados
         this._actualizarJugador();

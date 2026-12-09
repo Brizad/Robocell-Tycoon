@@ -65,12 +65,39 @@ test('menú principal (19.16): logo, 3 botones, jugador, récord, Rocío y su gl
   // JUGAR es el más grande y los 3 van centrados.
   assert.ok(M.jugar.ancho > M.tutorial.ancho && M.jugar.alto > M.tutorial.alto);
   for (const b of [M.jugar, M.tutorial, M.mas]) assert.equal(b.x + b.ancho / 2, ANCHO_LOGICO / 2);
-  // El submenú (7 botones) cabe bajo el logo y no toca a Rocío ni al récord; cada botón mide al menos 34 px (táctil con el contorno).
+  // El submenú (8 botones, con «Estadísticas») cabe bajo el logo y no toca a Rocío ni al récord; cada botón mide al menos 34 px.
   const s = M.submenu;
   const col = { x: s.x, y: s.y, ancho: s.ancho, alto: (s.filas - 1) * s.paso + s.alto };
   assert.ok(col.y >= M.logo.y + M.logo.alto && col.y + col.alto <= ALTO_LOGICO - 20);
   assert.ok(!seEncima(col, M.rocio) && !seEncima(col, M.record) && !seEncima(col, M.jugador));
   assert.ok(s.alto + 8 >= BOTON_TACTIL - 2 && s.paso > s.alto);
+});
+
+test('contador público: la insignia «🌍 N partidas · M visitas» va abajo sin tapar nada (ni la columna de MÁS con el foco)', async () => {
+  const { MENU_TITULO: M } = await import('../src/disposicion.js');
+  const s = M.submenu;
+  // Última fila de MÁS con el foco (crece un 8 %, 4 px de contorno y 7 de sombra).
+  const ultima = { x: s.x, y: s.y + (s.filas - 1) * s.paso, ancho: s.ancho, alto: s.alto };
+  const col = { x: s.x - s.ancho * 0.04 - 4, y: s.y - s.alto * 0.04 - 4, ancho: s.ancho * 1.08 + 8, alto: ultima.y + s.alto * 1.04 + 12 - s.y + s.alto * 0.04 + 4 };
+  const i = M.estadisticas;
+  assert.ok(i.y + i.alto <= ALTO_LOGICO - 8 && i.y >= ALTO_LOGICO / 2, 'va abajo y cabe');
+  // El récord puede crecer con su texto hasta unos 200 px; Rocío con su marco; el globo; los 3 botones con el foco.
+  const record = { ...M.record, ancho: 210 };
+  const rocio = { x: M.rocio.cx - M.rocio.radio - 6, y: M.rocio.cy - M.rocio.radio - 6, ancho: 2 * M.rocio.radio + 12, alto: 2 * M.rocio.radio + 12 };
+  for (const [nombre, r] of Object.entries({ col, record, rocio, globo: M.globo, jugar: M.jugar, tutorial: M.tutorial, mas: { ...M.mas, alto: M.mas.alto + 12 } })) {
+    assert.ok(!seEncima(i, r), `la insignia se encima con ${nombre}`);
+  }
+});
+
+test('MÁS → Estadísticas: las cajas del panel caben dentro de él y no se enciman', async () => {
+  const { PANEL_ESTADISTICAS: P } = await import('../src/disposicion.js');
+  const p = P.panel;
+  assert.ok(p.x >= 0 && p.y >= 0 && p.x + p.ancho <= ANCHO_LOGICO && p.y + p.alto <= ALTO_LOGICO);
+  // Cada tarjeta lleva 3 px de contorno y 5 de sombra.
+  const cajas = Object.entries(P).filter(([n]) => n !== 'panel').map(([nombre, r]) => ({ nombre, x: r.x - 3, y: r.y - 3, ancho: r.ancho + 6, alto: r.alto + 9 }));
+  for (const r of cajas) assert.ok(r.x >= p.x && r.y >= p.y + 24 && r.x + r.ancho <= p.x + p.ancho && r.y + r.alto <= p.y + p.alto, `${r.nombre} se sale`);
+  for (let a = 0; a < cajas.length; a++) for (let b = a + 1; b < cajas.length; b++) assert.ok(!seEncima(cajas[a], cajas[b]), `${cajas[a].nombre} y ${cajas[b].nombre}`);
+  assert.ok(P.cerrar.alto >= BOTON_TACTIL && P.cerrar.ancho >= BOTON_TACTIL);
 });
 
 test('«Cómo jugar» (19.16): pestañas, tarjetas, teclado, Rocío y botones dentro del panel y sin encimarse', async () => {

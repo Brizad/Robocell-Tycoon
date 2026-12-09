@@ -29,5 +29,8 @@
   "homepage": "https://github.com/Brizad/CORTE-3-JUEGO#readme",
   "devDependencies": {
     "vite": "^8.3.8"
+  },
+  "dependencies": {
+    "@netlify/blobs": "^11.1.12"
   }
 }

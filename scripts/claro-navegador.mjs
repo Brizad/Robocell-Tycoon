@@ -68,7 +68,7 @@ ok('↓ pasa el foco a TUTORIAL', (await ev(`${T}.navPrincipal.indice`)) === 1 &
 await tecla('s'); await esperar(`${T}.navPrincipal.indice===2`, 10000);
 ok('S pasa el foco a MÁS', (await ev(`${T}.navPrincipal.indice`)) === 2);
 await tecla('Enter'); await esperar(`${T}.submenu===true`, 10000);
-ok('Enter en MÁS abre el submenú con Controles, Logros, Mejores puntajes, Créditos, Ver historia y Generar log', (await ev(`${T}.submenu`)) === true && (await ev(`${T}.botones.map(b=>b.texto.text).join('|')`)) === 'Controles|Logros|Mejores puntajes|Créditos|Ver historia|Generar log (300 casos)|◀ Volver');
+ok('Enter en MÁS abre el submenú con Controles, Logros, Mejores puntajes, Créditos, Ver historia, Generar log y Estadísticas', (await ev(`${T}.submenu`)) === true && (await ev(`${T}.botones.map(b=>b.texto.text).join('|')`)) === 'Controles|Logros|Mejores puntajes|Créditos|Ver historia|Generar log (300 casos)|Estadísticas|◀ Volver');
 await sl(600); await foto('mas');
 await tecla('ArrowDown'); await tecla('ArrowDown'); await esperar(`${T}.navMas.indice===2`, 10000);
 ok('↓ ↓ llega a «Mejores puntajes»', (await ev(`${T}.navMas.indice`)) === 2);
